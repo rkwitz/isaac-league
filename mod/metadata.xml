@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Isaac League</name>
+    <directory>isaac-league</directory>
+    <description>League of Legends champions, playable with League controls. Starts with Aatrox.</description>
+    <version>0.0.1</version>
+    <visibility>Private</visibility>
+</metadata>

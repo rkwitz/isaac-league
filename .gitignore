@@ -1,0 +1,34 @@
+# Machine-local settings
+.env
+
+# Build output: sprites generated from your own League files land here, never committed
+build/
+mod/resources/gfx/generated/
+dist/
+
+# Never commit game files, extracted League or Isaac assets, or anything under reference/
+reference/
+*.wad
+*.wad.client
+*.bnk
+*.wpk
+*.skn
+*.skl
+*.anm
+*.tex
+*.dds
+*.png
+!docs/**/*.png
+!mod/resources/gfx/placeholder/**/*.png
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# Logs from play runs
+logs/

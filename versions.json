@@ -1,0 +1,29 @@
+{
+  "_comment": "Pinned versions. Bump these deliberately and commit the change. TBD entries get filled in from the player's install.",
+  "game": {
+    "_comment": "Target is Afterbirth+ with its built-in Lua API only. No Repentance, no REPENTOGON (both need the Repentance DLC).",
+    "name": "The Binding of Isaac: Afterbirth+",
+    "dlc_required": [
+      "Afterbirth",
+      "Afterbirth+"
+    ],
+    "build": "TBD (read from the title screen / log.txt)",
+    "lua": "5.3 (game-embedded)"
+  },
+  "api_docs": {
+    "_comment": "Afterbirth+ section of the community Lua docs. The rep/ section describes Repentance and does NOT apply.",
+    "url": "https://wofsauge.github.io/IsaacDocs/abp/"
+  },
+  "league": {
+    "_comment": "Patch Aatrox's files and kit numbers were extracted from (Game/content-metadata.json).",
+    "patch": "16.1",
+    "build": "16.1.7374870"
+  },
+  "tools": {
+    "cdtb": {
+      "_comment": "CommunityDragon Toolbox, reads WAD/BIN. pip install cdtb==1.3.0",
+      "version": "1.3.0",
+      "repo": "https://github.com/CommunityDragon/CDTB"
+    }
+  }
+}

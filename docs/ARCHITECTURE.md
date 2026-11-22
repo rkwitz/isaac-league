@@ -1,0 +1,35 @@
+# Architecture
+
+## Layout
+```
+isaac-league/
+  mod/                  the Isaac mod folder (linked into <Isaac>/mods/isaac-league)
+    metadata.xml
+    main.lua            registers the mod, loads modules
+    lua/                one module per system: input, movement, cursor, hud, abilities/q.lua ...
+    content/players.xml Aatrox as a selectable character (Afterbirth+ custom character)
+    resources/gfx/placeholder/   our own placeholder art (committable)
+    resources/gfx/generated/     sprites built from your League files (ignored by git)
+  scripts/
+    extract_league.py   copies a champion out of your League install into ../reference/league/<champ>
+    setup.py            doctor (find Isaac, check DLC/version), link the mod folder
+    build_assets.py     reads ../reference/league, writes Isaac sprite sheets + .anm2 into mod/resources/gfx/generated
+  docs/
+```
+
+## Data flow
+1. `python scripts/extract_league.py aatrox` extracts Aatrox's WAD into `../reference/league/aatrox/`.
+   League champions are 3D (.skn mesh, .skl skeleton, .anm animations), so step 2 renders them to 2D frames.
+2. `python scripts/build_assets.py` turns them into Isaac-sized sprite sheets and animation files.
+3. `python scripts/setup.py link` points `<Isaac>/mods/isaac-league` at `mod/` (a directory junction), so edits
+   show up after `luamod isaac-league` in the debug console, with no copying.
+
+## Runtime systems (all vanilla Afterbirth+ callbacks)
+- **Input**: `MC_INPUT_ACTION` owns every vanilla action (section 1 of DESIGN.md). Raw keys via `Input.IsButton*`,
+  mouse via `Input.IsMouseBtnPressed` / `Input.GetMousePosition`.
+- **Movement**: right-click target; steering returned as action values so Speed is respected.
+- **Abilities**: state machine per ability, ticked in `MC_POST_PLAYER_UPDATE`; damage through `Entity:TakeDamage`
+  with the player as source so on-hit items still count it.
+- **Stats**: `MC_EVALUATE_CACHE` turns Isaac stats into Aatrox numbers.
+- **HUD**: `MC_POST_RENDER` draws cooldown icons, Blood Well meter and the cursor.
+- **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
