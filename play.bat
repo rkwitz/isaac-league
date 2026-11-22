@@ -28,6 +28,9 @@ if errorlevel 8 (
     exit /b 1
 )
 
+rem Diagnostics: what the game will see in its mods folder.
+(echo Mods folder: "%ISAAC_MODS_DIR%" & dir /s /b "%ISAAC_MODS_DIR%") > "%LOGS%\mods_folder.txt" 2>&1
+
 echo Launching Isaac. Leave this window open: it saves the log when the game closes.
 start "" "steam://rungameid/250900"
 
