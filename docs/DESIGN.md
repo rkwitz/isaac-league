@@ -25,6 +25,10 @@ League style. Controller support is out of scope for now.
 
 ## 2. Aatrox's kit in Isaac
 
+Implemented in `mod/main.lua` ("Aatrox's kit" section), which also explains how League levels, AD and healing map onto
+Isaac. All numbers come from `aatrox.json`; only the hitbox shapes (Q lengths/widths, W tether radius) are from the wiki.
+The text below is the original design.
+
 Vanilla tears are turned off (shoot actions blocked). Aatrox only deals damage through his blade.
 
 **Auto-attack.** Short melee swing at the locked target. Rate comes from the Tears stat.

@@ -234,7 +234,8 @@ static const Anim* find_anim(const char* name) {
 static void draw_model(const DrawRequest& r, int w, int h) {
     const Anim* a = find_anim(r.anim);
     if (!a || a->frames == 0) return;
-    unsigned frame = (unsigned)std::max(0.0f, r.time * a->fps) % a->frames;
+    unsigned raw = (unsigned)std::max(0.0f, r.time * a->fps);
+    unsigned frame = r.loop ? raw % a->frames : std::min(raw, a->frames - 1);
     const float* M = &a->mats[(size_t)frame * g_model.joints * 12];
 
     // Isaac points -> window pixels: Isaac's screen is ~270 points tall at any window size.
@@ -296,7 +297,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glColorPointer(4, GL_FLOAT, 0, g_col.data());
     glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
     for (auto& s : g_model.sub) {
-        if (s.hidden || s.tex >= g_model.tex.size()) continue;
+        if ((s.hidden && !r.show_hidden) || s.tex >= g_model.tex.size()) continue;
         glBindTexture(GL_TEXTURE_2D, g_model.tex[s.tex]);
         glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
     }

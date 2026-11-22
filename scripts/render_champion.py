@@ -416,9 +416,9 @@ def main():
         pack(args)
         return
     if args.mode == "speed":
-        for name, anm_name, _, _ in SHEET_ANIMS:
-            if name == "Walk":
-                print(anm_name, "ground speed (League units/s at 1x):", round(ground_speed(m, anm_name), 1))
+        names = [args.anim] if args.anim != "aatrox_idle1" else [a for n, a, _, _ in SHEET_ANIMS if n == "Walk"]
+        for anm_name in names:
+            print(anm_name, "ground speed (League units/s at 1x):", round(ground_speed(m, anm_name), 1))
         return
 
     def frame(anim, f, yaw, tag):

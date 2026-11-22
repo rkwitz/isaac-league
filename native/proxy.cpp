@@ -78,7 +78,7 @@ static DrawRequest g_req;
 static bool g_has_req = false;
 static int g_frames = 0;
 
-// IsaacLeagueNative.draw(x, y, yaw, anim, time, scale)
+// IsaacLeagueNative.draw(x, y, yaw, anim, time, scale, flags)
 //   x, y   Isaac screen points (Isaac.WorldToScreen)
 //   yaw    radians, 0 = facing the camera (down), pi/2 = facing right
 //   anim   animation name, time = seconds into it, scale = model size multiplier
@@ -90,6 +90,9 @@ static int l_draw(lua_State* L) {
     strncpy(g_req.anim, anim, sizeof(g_req.anim) - 1);
     g_req.time = (float)luaL_optnumber(L, 5, 0.0);
     g_req.scale = (float)luaL_optnumber(L, 6, 1.0);
+    int flags = (int)luaL_optnumber(L, 7, 0.0);   // 1 = show hidden submeshes (wings), 2 = play once (no loop)
+    g_req.show_hidden = (flags & 1) != 0;
+    g_req.loop = (flags & 2) == 0;
     g_has_req = true;
     return 0;
 }
@@ -100,7 +103,7 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.1");
+    lua_pushstring(L, "isaac-league-native 0.2");
     return 1;
 }
 
@@ -179,6 +182,9 @@ extern "C" __declspec(dllexport) lua_State* luaL_newstate(void) {
     lua_State* L = real_luaL_newstate();
     nlog("luaL_newstate -> %p", (void*)L);
     install_hooks();
+    // Isaac opens its libs one by one with luaL_requiref (luaL_openlibs only with --luadebug), so register here:
+    // the base lib later adds its functions to this same global table without replacing it.
+    if (L) register_native(L);
     return L;
 }
 
@@ -186,7 +192,7 @@ extern "C" __declspec(dllexport) void luaL_openlibs(lua_State* L) {
     real_luaL_openlibs(L);
     nlog("luaL_openlibs(%p)", (void*)L);
     install_hooks();
-    register_native(L);
+    register_native(L);   // again, harmless: replaces the table with an identical one
 }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {

@@ -6,6 +6,8 @@ struct DrawRequest {
     char anim[48] = {0};
     float time = 0;         // seconds
     float scale = 1;
+    bool show_hidden = false;   // draw submeshes the champion normally hides (Aatrox's wings during R)
+    bool loop = true;           // false: hold the last frame instead of wrapping
 };
 
 void nlog(const char* fmt, ...);
