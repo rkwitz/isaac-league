@@ -20,3 +20,5 @@ Read `README.md`, then `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `docs/ROADMA
   `Documents\My Games\Binding of Isaac Afterbirth+\` (NOT the install folder; see `<Isaac>/savedatapath.txt`).
 - Install for testing: `play.bat` (copies + launches + saves logs to logs/), or `python scripts/setup.py link` / `copy`. Debug console command `aatrox` forces
   the controls on any character.
+- The 3D model is drawn by `native/` (a proxy `Lua5.3.3r.dll`, see ARCHITECTURE.md). Rebuild with `native/build.sh`
+  (mingw i686) and re-export the model with `scripts/export_model.py`. Keep the sprite path working as the fallback.

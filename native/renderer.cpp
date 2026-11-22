@@ -1,0 +1,404 @@
+// OpenGL renderer for League models inside Isaac's frame.
+//
+// Called from the SwapBuffers hook, after Isaac has drawn everything. Skins the model on the CPU from baked
+// joint matrices (written by scripts/export_model.py), draws it into an 8x MSAA framebuffer with its League
+// textures, resolves that, and composites it over Isaac's image with premultiplied alpha.
+// All GL state we touch is saved and restored so Isaac's renderer never notices.
+
+#include <windows.h>
+#include <shlobj.h>
+#include <GL/gl.h>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+#include "renderer.h"
+
+// ------------------------------------------------------------------------------------------------
+// GL entry points beyond 1.1
+// ------------------------------------------------------------------------------------------------
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#define GL_RENDERBUFFER 0x8D41
+#define GL_COLOR_ATTACHMENT0 0x8CE0
+#define GL_DEPTH_ATTACHMENT 0x8D00
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6
+#define GL_READ_FRAMEBUFFER_BINDING 0x8CAA
+#define GL_RENDERBUFFER_BINDING 0x8CA7
+#define GL_CURRENT_PROGRAM 0x8B8D
+#define GL_VERTEX_ARRAY_BINDING 0x85B5
+#define GL_ARRAY_BUFFER 0x8892
+#define GL_ELEMENT_ARRAY_BUFFER 0x8893
+#define GL_ARRAY_BUFFER_BINDING 0x8894
+#define GL_ACTIVE_TEXTURE 0x84E0
+#define GL_TEXTURE0 0x84C0
+#define GL_SAMPLER_BINDING 0x8919
+#define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_GENERATE_MIPMAP 0x8191
+#define GL_CLAMP_TO_EDGE 0x812F
+#define GL_MAX_SAMPLES 0x8D57
+#define GL_CONTEXT_PROFILE_MASK 0x9126
+#define GL_RGBA8 0x8058
+
+typedef void (APIENTRY* PFNGENFB)(GLsizei, GLuint*);
+typedef void (APIENTRY* PFNBINDFB)(GLenum, GLuint);
+typedef void (APIENTRY* PFNFBRB)(GLenum, GLenum, GLenum, GLuint);
+typedef void (APIENTRY* PFNFBTEX)(GLenum, GLenum, GLenum, GLuint, GLint);
+typedef void (APIENTRY* PFNRBSTORAGEMS)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+typedef GLenum (APIENTRY* PFNCHECKFB)(GLenum);
+typedef void (APIENTRY* PFNBLITFB)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+typedef void (APIENTRY* PFNDELFB)(GLsizei, const GLuint*);
+typedef void (APIENTRY* PFNUSEPROGRAM)(GLuint);
+typedef void (APIENTRY* PFNBINDVAO)(GLuint);
+typedef void (APIENTRY* PFNBINDBUFFER)(GLenum, GLuint);
+typedef void (APIENTRY* PFNACTIVETEX)(GLenum);
+typedef void (APIENTRY* PFNBINDSAMPLER)(GLuint, GLuint);
+
+static PFNGENFB glGenFramebuffers_, glGenRenderbuffers_;
+static PFNBINDFB glBindFramebuffer_, glBindRenderbuffer_;
+static PFNFBRB glFramebufferRenderbuffer_;
+static PFNFBTEX glFramebufferTexture2D_;
+static PFNRBSTORAGEMS glRenderbufferStorageMultisample_;
+static PFNCHECKFB glCheckFramebufferStatus_;
+static PFNBLITFB glBlitFramebuffer_;
+static PFNDELFB glDeleteFramebuffers_, glDeleteRenderbuffers_;
+static PFNUSEPROGRAM glUseProgram_;
+static PFNBINDVAO glBindVertexArray_;
+static PFNBINDBUFFER glBindBuffer_;
+static PFNACTIVETEX glActiveTexture_;
+static PFNBINDSAMPLER glBindSampler_;
+
+template <class T> static bool load(T& fn, const char* name) {
+    fn = (T)wglGetProcAddress(name);
+    return fn != nullptr;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Model file (.l3d, written by scripts/export_model.py)
+// ------------------------------------------------------------------------------------------------
+struct Vtx { float p[3], n[3], uv[2]; unsigned char j[4]; float w[4]; };
+struct Submesh { unsigned start, count, tex; unsigned char hidden; };
+struct Anim { std::string name; unsigned frames; float fps; std::vector<float> mats; };   // frames*joints*12
+struct Model {
+    std::vector<Vtx> v;
+    std::vector<unsigned short> idx;
+    std::vector<Submesh> sub;
+    std::vector<GLuint> tex;
+    std::vector<Anim> anims;
+    unsigned joints = 0;
+    float selfillum = 0.7f, pitch_deg = 30.0f, units_to_points = 0.13f;
+};
+
+static Model g_model;
+static bool g_loaded = false, g_load_failed = false, g_gl_ok = false;
+static char g_status[256] = "native: idle";
+
+template <class T> static bool rd(FILE* f, T& out) { return fread(&out, sizeof(T), 1, f) == 1; }
+
+static bool load_model(const std::string& path) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { nlog("model not found: %s", path.c_str()); return false; }
+    char magic[4];
+    unsigned ver, nv, ni, nj, ns, nt, na;
+    bool ok = fread(magic, 1, 4, f) == 4 && memcmp(magic, "IL3D", 4) == 0 && rd(f, ver) && ver == 1;
+    ok = ok && rd(f, nv) && rd(f, ni) && rd(f, nj) && rd(f, ns) && rd(f, nt) && rd(f, na);
+    ok = ok && rd(f, g_model.selfillum) && rd(f, g_model.pitch_deg) && rd(f, g_model.units_to_points);
+    if (!ok) { nlog("bad model header: %s", path.c_str()); fclose(f); return false; }
+    g_model.joints = nj;
+    g_model.v.resize(nv);
+    g_model.idx.resize(ni);
+    ok = fread(g_model.v.data(), sizeof(Vtx), nv, f) == nv && fread(g_model.idx.data(), 2, ni, f) == ni;
+    g_model.sub.resize(ns);
+    for (auto& s : g_model.sub) ok = ok && rd(f, s.start) && rd(f, s.count) && rd(f, s.tex) && rd(f, s.hidden);
+    for (unsigned i = 0; ok && i < nt; i++) {
+        unsigned w, h;
+        ok = rd(f, w) && rd(f, h);
+        std::vector<unsigned char> px((size_t)w * h * 4);
+        ok = ok && fread(px.data(), 1, px.size(), f) == px.size();
+        GLuint t;
+        glGenTextures(1, &t);
+        glBindTexture(GL_TEXTURE_2D, t);
+        glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        g_model.tex.push_back(t);
+    }
+    for (unsigned i = 0; ok && i < na; i++) {
+        Anim a;
+        char name[32];
+        ok = fread(name, 1, 32, f) == 32 && rd(f, a.frames) && rd(f, a.fps);
+        name[31] = 0;
+        a.name = name;
+        a.mats.resize((size_t)a.frames * nj * 12);
+        ok = ok && fread(a.mats.data(), 4, a.mats.size(), f) == a.mats.size();
+        g_model.anims.push_back(std::move(a));
+    }
+    fclose(f);
+    nlog("model %s: %s, %u verts, %u tris, %u joints, %u textures, %u anims", path.c_str(), ok ? "ok" : "TRUNCATED",
+         nv, ni / 3, nj, nt, na);
+    for (auto& a : g_model.anims) nlog("  anim %s: %u frames @ %.1f fps", a.name.c_str(), a.frames, a.fps);
+    return ok;
+}
+
+static std::string model_path(const char* dll_dir) {
+    char docs[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
+        std::string p = std::string(docs) +
+                        "\\My Games\\Binding of Isaac Afterbirth+ Mods\\isaac-league\\resources\\gfx\\generated\\aatrox.l3d";
+        if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
+    }
+    return std::string(dll_dir) + "aatrox.l3d";
+}
+
+// ------------------------------------------------------------------------------------------------
+// GL setup: MSAA target + resolve target, recreated when the window size changes
+// ------------------------------------------------------------------------------------------------
+static GLuint g_ms_fb = 0, g_ms_color = 0, g_ms_depth = 0, g_res_fb = 0, g_res_tex = 0;
+static int g_fb_w = 0, g_fb_h = 0, g_samples = 8;
+
+static bool init_gl() {
+    bool ok = load(glGenFramebuffers_, "glGenFramebuffers") && load(glGenRenderbuffers_, "glGenRenderbuffers") &&
+              load(glBindFramebuffer_, "glBindFramebuffer") && load(glBindRenderbuffer_, "glBindRenderbuffer") &&
+              load(glFramebufferRenderbuffer_, "glFramebufferRenderbuffer") &&
+              load(glFramebufferTexture2D_, "glFramebufferTexture2D") &&
+              load(glRenderbufferStorageMultisample_, "glRenderbufferStorageMultisample") &&
+              load(glCheckFramebufferStatus_, "glCheckFramebufferStatus") &&
+              load(glBlitFramebuffer_, "glBlitFramebuffer") && load(glDeleteFramebuffers_, "glDeleteFramebuffers") &&
+              load(glDeleteRenderbuffers_, "glDeleteRenderbuffers") && load(glUseProgram_, "glUseProgram") &&
+              load(glBindBuffer_, "glBindBuffer") && load(glActiveTexture_, "glActiveTexture");
+    load(glBindVertexArray_, "glBindVertexArray");   // optional
+    load(glBindSampler_, "glBindSampler");           // optional
+    GLint profile = 0, maxs = 0;
+    glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
+    glGetIntegerv(GL_MAX_SAMPLES, &maxs);
+    glGetError();
+    g_samples = std::min(8, std::max(1, (int)maxs));
+    nlog("GL %s | %s | profile mask %d | max samples %d | entry points %s", (const char*)glGetString(GL_VERSION),
+         (const char*)glGetString(GL_RENDERER), profile, maxs, ok ? "ok" : "MISSING");
+    return ok;
+}
+
+static bool ensure_targets(int w, int h) {
+    if (w == g_fb_w && h == g_fb_h && g_ms_fb) return true;
+    if (g_ms_fb) {
+        glDeleteFramebuffers_(1, &g_ms_fb); glDeleteFramebuffers_(1, &g_res_fb);
+        glDeleteRenderbuffers_(1, &g_ms_color); glDeleteRenderbuffers_(1, &g_ms_depth);
+        glDeleteTextures(1, &g_res_tex);
+    }
+    g_fb_w = w; g_fb_h = h;
+    glGenFramebuffers_(1, &g_ms_fb);
+    glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
+    glGenRenderbuffers_(1, &g_ms_color);
+    glBindRenderbuffer_(GL_RENDERBUFFER, g_ms_color);
+    glRenderbufferStorageMultisample_(GL_RENDERBUFFER, g_samples, GL_RGBA8, w, h);
+    glFramebufferRenderbuffer_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g_ms_color);
+    glGenRenderbuffers_(1, &g_ms_depth);
+    glBindRenderbuffer_(GL_RENDERBUFFER, g_ms_depth);
+    glRenderbufferStorageMultisample_(GL_RENDERBUFFER, g_samples, GL_DEPTH_COMPONENT24, w, h);
+    glFramebufferRenderbuffer_(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_ms_depth);
+    GLenum s1 = glCheckFramebufferStatus_(GL_FRAMEBUFFER);
+    glGenTextures(1, &g_res_tex);
+    glBindTexture(GL_TEXTURE_2D, g_res_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers_(1, &g_res_fb);
+    glBindFramebuffer_(GL_FRAMEBUFFER, g_res_fb);
+    glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_res_tex, 0);
+    GLenum s2 = glCheckFramebufferStatus_(GL_FRAMEBUFFER);
+    nlog("render targets %dx%d, %dx MSAA: %s / %s", w, h, g_samples, s1 == GL_FRAMEBUFFER_COMPLETE ? "ok" : "INCOMPLETE",
+         s2 == GL_FRAMEBUFFER_COMPLETE ? "ok" : "INCOMPLETE");
+    return s1 == GL_FRAMEBUFFER_COMPLETE && s2 == GL_FRAMEBUFFER_COMPLETE;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Skinning + drawing
+// ------------------------------------------------------------------------------------------------
+static std::vector<float> g_pos, g_col, g_uv;
+
+static const Anim* find_anim(const char* name) {
+    for (auto& a : g_model.anims) if (a.name == name) return &a;
+    return g_model.anims.empty() ? nullptr : &g_model.anims[0];
+}
+
+static void draw_model(const DrawRequest& r, int w, int h) {
+    const Anim* a = find_anim(r.anim);
+    if (!a || a->frames == 0) return;
+    unsigned frame = (unsigned)std::max(0.0f, r.time * a->fps) % a->frames;
+    const float* M = &a->mats[(size_t)frame * g_model.joints * 12];
+
+    // Isaac points -> window pixels: Isaac's screen is ~270 points tall at any window size.
+    float px_per_point = h / 270.0f;
+    float k = g_model.units_to_points * px_per_point * r.scale;
+    float cy = cosf(r.yaw), sy = sinf(r.yaw);
+    float pitch = g_model.pitch_deg * 3.14159265f / 180.0f, cp = cosf(pitch), sp = sinf(pitch);
+    float lx = -0.4f, ly = 0.7f, lz = 0.6f, ll = sqrtf(lx * lx + ly * ly + lz * lz);
+    lx /= ll; ly /= ll; lz /= ll;
+
+    size_t nv = g_model.v.size();
+    g_pos.resize(nv * 3); g_col.resize(nv * 4); g_uv.resize(nv * 2);
+    for (size_t i = 0; i < nv; i++) {
+        const Vtx& v = g_model.v[i];
+        float p[3] = {0, 0, 0}, n[3] = {0, 0, 0};
+        for (int k4 = 0; k4 < 4; k4++) {
+            float wgt = v.w[k4];
+            if (wgt <= 0) continue;
+            const float* m = M + v.j[k4] * 12;
+            for (int r3 = 0; r3 < 3; r3++) {
+                p[r3] += wgt * (m[r3 * 4] * v.p[0] + m[r3 * 4 + 1] * v.p[1] + m[r3 * 4 + 2] * v.p[2] + m[r3 * 4 + 3]);
+                n[r3] += wgt * (m[r3 * 4] * v.n[0] + m[r3 * 4 + 1] * v.n[1] + m[r3 * 4 + 2] * v.n[2]);
+            }
+        }
+        // yaw around Y, then pitch around X (same camera as render_champion.py)
+        float x1 = cy * p[0] + sy * p[2], z1 = -sy * p[0] + cy * p[2], y1 = p[1];
+        float y2 = cp * y1 - sp * z1, z2 = sp * y1 + cp * z1;
+        float nx1 = cy * n[0] + sy * n[2], nz1 = -sy * n[0] + cy * n[2], ny1 = n[1];
+        float ny2 = cp * ny1 - sp * nz1, nz2 = sp * ny1 + cp * nz1;
+        float nl = sqrtf(nx1 * nx1 + ny2 * ny2 + nz2 * nz2) + 1e-6f;
+        float lam = std::max(0.0f, (nx1 * lx + ny2 * ly + nz2 * lz) / nl);
+        float rim = powf(1.0f - std::max(0.0f, nz2 / nl), 3.0f) * 0.25f;
+        float shade = g_model.selfillum + (1 - g_model.selfillum) * lam + rim;
+        g_pos[i * 3] = r.x * px_per_point + x1 * k;
+        g_pos[i * 3 + 1] = r.y * px_per_point - y2 * k;
+        g_pos[i * 3 + 2] = z2 * k;
+        g_col[i * 4] = g_col[i * 4 + 1] = g_col[i * 4 + 2] = shade;
+        g_col[i * 4 + 3] = 1;
+        g_uv[i * 2] = v.uv[0];
+        g_uv[i * 2 + 1] = v.uv[1];
+    }
+
+    glMatrixMode(GL_PROJECTION); glLoadIdentity();
+    glOrtho(0, w, h, 0, -100000, 100000);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glMatrixMode(GL_TEXTURE); glLoadIdentity();
+    // glOrtho maps larger z (nearer the camera) to smaller depth, so the usual LESS test keeps the nearest.
+    glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDepthMask(GL_TRUE);
+    glClearDepth(1.0);
+    glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_LIGHTING); glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.5f);
+    glEnable(GL_TEXTURE_2D);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glDisableClientState(GL_NORMAL_ARRAY);
+    glVertexPointer(3, GL_FLOAT, 0, g_pos.data());
+    glColorPointer(4, GL_FLOAT, 0, g_col.data());
+    glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
+    for (auto& s : g_model.sub) {
+        if (s.hidden || s.tex >= g_model.tex.size()) continue;
+        glBindTexture(GL_TEXTURE_2D, g_model.tex[s.tex]);
+        glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+    }
+}
+
+static void draw_marker(const DrawRequest& r, int w, int h) {
+    float s = h / 270.0f, x = r.x * s, y = r.y * s;
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glDisable(GL_DEPTH_TEST); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST);
+    glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glColor4f(1, 0.1f, 0.1f, 1);
+    glLineWidth(3);
+    glBegin(GL_LINES);
+    glVertex2f(x - 20, y); glVertex2f(x + 20, y);
+    glVertex2f(x, y - 20); glVertex2f(x, y + 20);
+    glEnd();
+}
+
+void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
+    if (w <= 0 || h <= 0) return;
+    static bool tried_gl = false;
+    if (!tried_gl) { tried_gl = true; g_gl_ok = init_gl(); }
+    if (!g_gl_ok) { snprintf(g_status, sizeof g_status, "native: GL entry points missing"); return; }
+
+    // ---- save Isaac's GL state
+    GLint prog = 0, vao = 0, abuf = 0, dfb = 0, rfb = 0, rb = 0, atex = 0, sampler = 0, vp[4];
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    if (glBindVertexArray_) glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &abuf);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &dfb);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &rfb);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &atex);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glActiveTexture_(GL_TEXTURE0);
+    if (glBindSampler_) { glGetIntegerv(GL_SAMPLER_BINDING, &sampler); glBindSampler_(0, 0); }
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+    glMatrixMode(GL_TEXTURE); glPushMatrix();
+    glMatrixMode(GL_PROJECTION); glPushMatrix();
+    glMatrixMode(GL_MODELVIEW); glPushMatrix();
+    glUseProgram_(0);
+    if (glBindVertexArray_) glBindVertexArray_(0);
+    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    glBindBuffer_(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    if (!g_loaded && !g_load_failed) {
+        g_loaded = load_model(model_path(dll_dir));
+        g_load_failed = !g_loaded;
+    }
+    if (ensure_targets(w, h)) {
+        // ---- draw into the MSAA target
+        glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
+        glViewport(0, 0, w, h);
+        if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
+        // ---- resolve, then composite over the game's back buffer
+        glBindFramebuffer_(GL_READ_FRAMEBUFFER, g_ms_fb);
+        glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, g_res_fb);
+        glBlitFramebuffer_(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, w, h);
+        glDisable(GL_DEPTH_TEST); glDisable(GL_ALPHA_TEST); glDisable(GL_SCISSOR_TEST); glDisable(GL_CULL_FACE);
+        glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisableClientState(GL_VERTEX_ARRAY);
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, g_res_tex);
+        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);   // resolved MSAA colour is premultiplied
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+        glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, 1, 0, 1, -1, 1);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        glMatrixMode(GL_TEXTURE); glLoadIdentity();
+        glBegin(GL_QUADS);
+        glTexCoord2f(0, 0); glVertex2f(0, 0);
+        glTexCoord2f(1, 0); glVertex2f(1, 0);
+        glTexCoord2f(1, 1); glVertex2f(1, 1);
+        glTexCoord2f(0, 1); glVertex2f(0, 1);
+        glEnd();
+    }
+    snprintf(g_status, sizeof g_status, "native: %s, window %dx%d, anim %s", g_loaded ? "3D model" : "marker (no model)",
+             w, h, req.anim);
+
+    // ---- restore
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_TEXTURE); glPopMatrix();
+    glPopClientAttrib();
+    glPopAttrib();
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, dfb);
+    glBindFramebuffer_(GL_READ_FRAMEBUFFER, rfb);
+    glBindRenderbuffer_(GL_RENDERBUFFER, rb);
+    glBindBuffer_(GL_ARRAY_BUFFER, abuf);
+    if (glBindVertexArray_) glBindVertexArray_(vao);
+    if (glBindSampler_) glBindSampler_(0, sampler);
+    glActiveTexture_(atex);
+    glUseProgram_(prog);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    GLenum err = glGetError();
+    static int errs = 0;
+    if (err != GL_NO_ERROR && errs++ < 10) nlog("GL error 0x%x after draw", err);
+}
+
+const char* renderer_status() { return g_status; }

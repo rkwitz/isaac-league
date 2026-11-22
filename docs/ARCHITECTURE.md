@@ -14,6 +14,8 @@ isaac-league/
     extract_league.py   copies a champion out of your League install into ../reference/league/<champ>
     setup.py            doctor (find Isaac, check DLC/version), link the mod folder
     render_champion.py  renders the League model into Isaac sprite sheets + .anm2 in mod/resources/gfx/generated
+    export_model.py     bakes the model (mesh, textures, animations) into gfx/generated/<champ>.l3d for native/
+  native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
 
@@ -24,6 +26,14 @@ isaac-league/
    from Isaac's camera angle in 4 directions, pixelizes it, and writes a sprite sheet + .anm2 (git-ignored).
 3. `python scripts/setup.py link` points `Documents\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league` at `mod/` (a directory junction), so edits
    show up after `luamod isaac-league` in the debug console, with no copying.
+
+## Native 3D layer
+`isaac-ng.exe` loads `Lua5.3.3r.dll`. Our proxy (`native/proxy.cpp`) forwards every Lua export to the identical
+`Lua5.3.3f.dll` that Isaac ships, registers a Lua table `IsaacLeagueNative` when the game opens its Lua libs, and hooks
+`GDI32!SwapBuffers` in the exe's import table. Each frame the mod calls `IsaacLeagueNative.draw(x, y, yaw, anim, time,
+scale)`; the hook then skins the `.l3d` model on the CPU, draws it with OpenGL into an 8x MSAA framebuffer and composites
+it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod falls back to the 2D sprites.
+`play.bat` installs the DLL (original kept as `Lua5.3.3r.dll.orig`); the native log is `<Isaac>/isaac-league-native.log`.
 
 ## Runtime systems (all vanilla Afterbirth+ callbacks)
 - **Input**: `MC_INPUT_ACTION` owns every vanilla action (section 1 of DESIGN.md). Raw keys via `Input.IsButton*`,

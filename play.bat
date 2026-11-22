@@ -28,6 +28,16 @@ if errorlevel 8 (
     exit /b 1
 )
 
+rem Native 3D layer (native\build.sh): our Lua5.3.3r.dll proxy. The game's original is kept as Lua5.3.3r.dll.orig.
+rem To uninstall, copy Lua5.3.3f.dll over Lua5.3.3r.dll (they are identical in the stock game).
+set "NATIVE_DLL=%~dp0build\native\Lua5.3.3r.dll"
+if exist "%NATIVE_DLL%" (
+    if not exist "%ISAAC_DIR%\Lua5.3.3r.dll.orig" copy /y "%ISAAC_DIR%\Lua5.3.3r.dll" "%ISAAC_DIR%\Lua5.3.3r.dll.orig" >nul
+    copy /y "%NATIVE_DLL%" "%ISAAC_DIR%\Lua5.3.3r.dll" >nul || echo Could not install the native layer into "%ISAAC_DIR%". Sprites will be used.
+) else (
+    echo No native layer built ^(build\native\Lua5.3.3r.dll^). Sprites will be used.
+)
+
 rem Diagnostics: what the game will see in its mods folder.
 (echo Mods folder: "%ISAAC_MODS_DIR%" & dir /s /b "%ISAAC_MODS_DIR%") > "%LOGS%\mods_folder.txt" 2>&1
 
@@ -53,4 +63,5 @@ if not errorlevel 1 goto wait_exit
 
 copy /y "%ISAAC_SAVE_DIR%\log.txt" "%LOGS%\isaac_%STAMP%.log" >nul
 copy /y "%ISAAC_SAVE_DIR%\log.txt" "%LOGS%\latest.log" >nul
+if exist "%ISAAC_DIR%\isaac-league-native.log" copy /y "%ISAAC_DIR%\isaac-league-native.log" "%LOGS%\native_latest.log" >nul
 echo Saved log to logs\isaac_%STAMP%.log

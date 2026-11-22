@@ -1,0 +1,201 @@
+// Isaac League native layer: a proxy for Isaac's Lua5.3.3r.dll.
+//
+// isaac-ng.exe loads Lua5.3.3r.dll at startup. Ours forwards every Lua function to Lua5.3.3f.dll (Isaac ships
+// that identical copy), and adds two things:
+//   1. a Lua table `IsaacLeagueNative` that the mod can call (registered when the game opens its Lua libs);
+//   2. a hook on the game's SwapBuffers call, so we can draw with OpenGL after Isaac finishes each frame.
+//
+// Log: isaac-league-native.log next to this DLL (the Isaac install folder).
+
+#include <windows.h>
+#include <GL/gl.h>
+#include <cstdio>
+#include <cstdarg>
+#include <cstring>
+#include <cmath>
+#include <string>
+
+#include "renderer.h"
+
+// ------------------------------------------------------------------------------------------------
+// Minimal Lua 5.3 declarations (calls go through our own thunks to Lua5.3.3f.dll)
+// ------------------------------------------------------------------------------------------------
+extern "C" {
+typedef struct lua_State lua_State;
+typedef int (*lua_CFunction)(lua_State*);
+typedef double lua_Number;
+typedef long long lua_Integer;
+void lua_pushcclosure(lua_State*, lua_CFunction, int);
+void lua_createtable(lua_State*, int, int);
+void lua_setfield(lua_State*, int, const char*);
+void lua_setglobal(lua_State*, const char*);
+void lua_pushstring(lua_State*, const char*);
+void lua_pushboolean(lua_State*, int);
+void lua_pushnumber(lua_State*, lua_Number);
+int lua_gettop(lua_State*);
+lua_Number luaL_checknumber(lua_State*, int);
+lua_Number luaL_optnumber(lua_State*, int, lua_Number);
+const char* luaL_checklstring(lua_State*, int, size_t*);
+const char* luaL_optlstring(lua_State*, int, const char*, size_t*);
+}
+
+// The real luaL_newstate / luaL_openlibs in Lua5.3.3f.dll, through its import table.
+extern "C" lua_State* (*real_luaL_newstate)(void) __asm__("__imp__F_luaL_newstate");
+extern "C" void (*real_luaL_openlibs)(lua_State*) __asm__("__imp__F_luaL_openlibs");
+
+// ------------------------------------------------------------------------------------------------
+// Logging
+// ------------------------------------------------------------------------------------------------
+static FILE* g_log = nullptr;
+static char g_dir[MAX_PATH] = {0};
+
+void nlog(const char* fmt, ...) {
+    if (!g_log) return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    fprintf(g_log, "%02d:%02d:%02d.%03d ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(g_log, fmt, ap);
+    va_end(ap);
+    fputc('\n', g_log);
+    fflush(g_log);
+}
+
+static void open_log(HMODULE self) {
+    GetModuleFileNameA(self, g_dir, MAX_PATH);
+    char* slash = strrchr(g_dir, '\\');
+    if (slash) *(slash + 1) = 0;
+    std::string path = std::string(g_dir) + "isaac-league-native.log";
+    g_log = fopen(path.c_str(), "w");
+    nlog("Isaac League native layer loaded from %s", g_dir);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Draw requests from Lua, consumed by the SwapBuffers hook
+// ------------------------------------------------------------------------------------------------
+static DrawRequest g_req;
+static bool g_has_req = false;
+static int g_frames = 0;
+
+// IsaacLeagueNative.draw(x, y, yaw, anim, time, scale)
+//   x, y   Isaac screen points (Isaac.WorldToScreen)
+//   yaw    radians, 0 = facing the camera (down), pi/2 = facing right
+//   anim   animation name, time = seconds into it, scale = model size multiplier
+static int l_draw(lua_State* L) {
+    g_req.x = (float)luaL_checknumber(L, 1);
+    g_req.y = (float)luaL_checknumber(L, 2);
+    g_req.yaw = (float)luaL_optnumber(L, 3, 0.0);
+    const char* anim = luaL_optlstring(L, 4, "", nullptr);
+    strncpy(g_req.anim, anim, sizeof(g_req.anim) - 1);
+    g_req.time = (float)luaL_optnumber(L, 5, 0.0);
+    g_req.scale = (float)luaL_optnumber(L, 6, 1.0);
+    g_has_req = true;
+    return 0;
+}
+
+static int l_log(lua_State* L) {
+    nlog("[lua] %s", luaL_checklstring(L, 1, nullptr));
+    return 0;
+}
+
+static int l_version(lua_State* L) {
+    lua_pushstring(L, "isaac-league-native 0.1");
+    return 1;
+}
+
+// IsaacLeagueNative.status() -> string with renderer state, for the mod's on-screen debug line
+static int l_status(lua_State* L) {
+    lua_pushstring(L, renderer_status());
+    return 1;
+}
+
+static void register_native(lua_State* L) {
+    lua_createtable(L, 0, 4);
+    lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
+    lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
+    lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
+    lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
+    lua_setglobal(L, "IsaacLeagueNative");
+    nlog("registered IsaacLeagueNative in lua_State %p", (void*)L);
+}
+
+// ------------------------------------------------------------------------------------------------
+// SwapBuffers hook (import table patch on isaac-ng.exe)
+// ------------------------------------------------------------------------------------------------
+typedef BOOL (WINAPI* SwapBuffers_t)(HDC);
+static SwapBuffers_t g_real_swap = nullptr;
+
+static BOOL WINAPI hooked_swap(HDC dc) {
+    g_frames++;
+    if (g_has_req) {
+        HWND wnd = WindowFromDC(dc);
+        RECT rc = {0, 0, 0, 0};
+        if (wnd) GetClientRect(wnd, &rc);
+        renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir);
+        g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops
+    }
+    return g_real_swap(dc);
+}
+
+static bool patch_iat(HMODULE mod, const char* dll, const char* func, void* hook, void** orig) {
+    auto base = (BYTE*)mod;
+    auto dos = (IMAGE_DOS_HEADER*)base;
+    auto nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    auto imp = (IMAGE_IMPORT_DESCRIPTOR*)(base + dir.VirtualAddress);
+    for (; imp->Name; imp++) {
+        if (_stricmp((char*)(base + imp->Name), dll) != 0) continue;
+        auto names = (IMAGE_THUNK_DATA*)(base + imp->OriginalFirstThunk);
+        auto addrs = (IMAGE_THUNK_DATA*)(base + imp->FirstThunk);
+        for (; names->u1.AddressOfData; names++, addrs++) {
+            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+            auto ibn = (IMAGE_IMPORT_BY_NAME*)(base + names->u1.AddressOfData);
+            if (strcmp((char*)ibn->Name, func) != 0) continue;
+            DWORD old;
+            VirtualProtect(&addrs->u1.Function, sizeof(void*), PAGE_READWRITE, &old);
+            *orig = (void*)addrs->u1.Function;
+            addrs->u1.Function = (DWORD_PTR)hook;
+            VirtualProtect(&addrs->u1.Function, sizeof(void*), old, &old);
+            return true;
+        }
+    }
+    return false;
+}
+
+static void install_hooks() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    bool ok = patch_iat(GetModuleHandleA(nullptr), "GDI32.dll", "SwapBuffers", (void*)hooked_swap,
+                        (void**)&g_real_swap);
+    nlog("SwapBuffers hook %s", ok ? "installed" : "FAILED (not found in isaac-ng.exe imports)");
+}
+
+// ------------------------------------------------------------------------------------------------
+// Overridden Lua exports
+// ------------------------------------------------------------------------------------------------
+extern "C" __declspec(dllexport) lua_State* luaL_newstate(void) {
+    lua_State* L = real_luaL_newstate();
+    nlog("luaL_newstate -> %p", (void*)L);
+    install_hooks();
+    return L;
+}
+
+extern "C" __declspec(dllexport) void luaL_openlibs(lua_State* L) {
+    real_luaL_openlibs(L);
+    nlog("luaL_openlibs(%p)", (void*)L);
+    install_hooks();
+    register_native(L);
+}
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(inst);
+        open_log(inst);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        nlog("unloading after %d frames", g_frames);
+        if (g_log) fclose(g_log);
+    }
+    return TRUE;
+}

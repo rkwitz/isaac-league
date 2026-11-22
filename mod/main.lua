@@ -210,6 +210,22 @@ end
 ----------------------------------------------------------------------------------------------------
 local look = { sprite = nil, anim = nil, facing = "Down", ok = false, acc = 0 }
 
+-- 3D look: when our native layer is installed (native/, Lua5.3.3r.dll proxy) the real model is drawn with
+-- OpenGL after Isaac's frame, and the sprite above stays as the fallback.
+local native = IsaacLeagueNative
+local NATIVE_ANIM = { Idle = "aatrox_idle1", Walk = "aatrox_sheath_run01", Attack = "aatrox_attack1" }
+local model = { base = "Idle", time = 0, yaw = 0, goalYaw = 0 }
+if native then log("native layer:", native.version()) else log("native layer not installed: using sprites") end
+
+-- yaw for the native renderer: 0 = facing the camera (down), pi/2 = facing right
+local function yawOf(dx, dy) return math.atan(dx, dy) end
+
+local function turnToward(cur, goal, step)
+    local d = (goal - cur + math.pi) % (2 * math.pi) - math.pi
+    if math.abs(d) <= step then return goal end
+    return cur + (d > 0 and step or -step)
+end
+
 local function loadLook()
     if look.sprite then return end
     look.sprite = Sprite()
@@ -232,10 +248,15 @@ local function updateLook(player)
     if S.attackAnim > 0 then
         S.attackAnim = S.attackAnim - 1
         base = "Attack"
-        if validTarget(t) then look.facing = dirName(t.Position.X - player.Position.X, t.Position.Y - player.Position.Y) end
+        if validTarget(t) then
+            local dx, dy = t.Position.X - player.Position.X, t.Position.Y - player.Position.Y
+            look.facing = dirName(dx, dy)
+            model.goalYaw = yawOf(dx, dy)
+        end
     elseif player.Velocity:Length() > 0.6 then
         base = "Walk"
         look.facing = dirName(player.Velocity.X, player.Velocity.Y)
+        model.goalYaw = yawOf(player.Velocity.X, player.Velocity.Y)
     end
     local name = base .. look.facing
     if name ~= look.anim then
@@ -247,6 +268,11 @@ local function updateLook(player)
     if base == "Walk" then
         rate = (player.Velocity:Length() * 30 / LU) / C.walkCycleSpeed
     end
+    if base ~= model.base or (base == "Attack" and S.attackAnim == C.attackAnimFrames - 1) then
+        model.base, model.time = base, 0
+    end
+    model.time = model.time + rate / 30
+    model.yaw = turnToward(model.yaw, model.goalYaw, 0.5)   -- League turns fast; ~6 updates for a half turn
     look.acc = look.acc + rate
     while look.acc >= 1 do
         look.sprite:Update()
@@ -258,6 +284,11 @@ end
 
 local function onPlayerRender(_, player, offset)
     if not isAatrox(player) or not look.ok then return end
+    if native then
+        local p = Isaac.WorldToScreen(player.Position)
+        native.draw(p.X, p.Y, model.yaw, NATIVE_ANIM[model.base], model.time, 1)
+        return
+    end
     look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))
 end
 addCallback(ModCallbacks.MC_POST_PLAYER_RENDER, onPlayerRender, "playerRender")
@@ -308,6 +339,7 @@ local function onRender()
     end
     Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", you are type " .. player:GetPlayerType()
         .. (on and " [Aatrox controls]" or ""), 50, 30, 1, 1, 1, 0.6)
+    Isaac.RenderText(native and native.status() or "native layer not installed (sprites)", 50, 42, 1, 1, 1, 0.6)
     if not on then return end
     local m = Isaac.WorldToRenderPosition(Input.GetMousePosition(true))
     Isaac.RenderText("+", m.X - 3, m.Y - 6, 1, 0.3, 0.3, 1)

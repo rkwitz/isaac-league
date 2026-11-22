@@ -1,0 +1,14 @@
+#!/bin/sh
+# Cross-compile the proxy Lua DLL (32-bit Windows) with mingw-w64.
+#   sh native/build.sh            -> build/native/Lua5.3.3r.dll
+# Needs i686-w64-mingw32-g++ (Debian/Ubuntu: apt install g++-mingw-w64-i686) and python3.
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=${OUT:-$HERE/../build/native}
+mkdir -p "$OUT/gen"
+python3 "$HERE/gen_thunks.py" "$OUT/gen"
+i686-w64-mingw32-dlltool -d "$OUT/gen/luaf.def" -l "$OUT/gen/libluaf.a" -D Lua5.3.3f.dll
+i686-w64-mingw32-g++ -O2 -std=c++17 -shared -static -static-libgcc -static-libstdc++ \
+  -o "$OUT/Lua5.3.3r.dll" "$HERE/proxy.cpp" "$HERE/renderer.cpp" "$OUT/gen/thunks.S" "$OUT/gen/proxy.def" \
+  "$OUT/gen/libluaf.a" -lopengl32 -lgdi32 -luser32 -lshell32 -Wl,--enable-stdcall-fixup
+echo "built $OUT/Lua5.3.3r.dll"
