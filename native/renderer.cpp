@@ -16,6 +16,7 @@
 #include <algorithm>
 
 #include "renderer.h"
+#include "overlay.h"
 
 // ------------------------------------------------------------------------------------------------
 // GL entry points beyond 1.1
@@ -339,8 +340,6 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.5f);
     glEnable(GL_TEXTURE_2D);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-    glClearColor(0, 0, 0, 0);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_NORMAL_ARRAY);
     glVertexPointer(3, GL_FLOAT, 0, g_pos.data());
@@ -358,7 +357,6 @@ static void draw_marker(const DrawRequest& r, int w, int h) {
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     glDisable(GL_DEPTH_TEST); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST);
-    glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glColor4f(1, 0.1f, 0.1f, 1);
     glLineWidth(3);
     glBegin(GL_LINES);
@@ -367,7 +365,10 @@ static void draw_marker(const DrawRequest& r, int w, int h) {
     glEnd();
 }
 
-void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
+void map_point(float x, float y, float& px, float& py) { px = x * g_map.ax + g_map.bx; py = y * g_map.ay + g_map.by; }
+float map_scale() { return g_map.ay; }
+
+void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HDC dc) {
     if (w <= 0 || h <= 0) return;
     static bool tried_gl = false;
     if (!tried_gl) { tried_gl = true; g_gl_ok = init_gl(); }
@@ -396,14 +397,20 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
     glBindBuffer_(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     if (!g_loaded && !g_load_failed) {
-        g_loaded = load_model(model_path(dll_dir));
+        std::string mp = model_path(dll_dir);
+        g_loaded = load_model(mp);
         g_load_failed = !g_loaded;
+        overlay_load((mp.substr(0, mp.size() - 4) + "_hud.pak").c_str());   // aatrox.l3d -> aatrox_hud.pak
     }
     if (ensure_targets(w, h)) {
         // ---- draw into the MSAA target
         glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
         glViewport(0, 0, w, h);
         update_mapping(req, w, h);
+        glDepthMask(GL_TRUE);
+        glClearColor(0, 0, 0, 0); glClearDepth(1.0);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        overlay_ground(w, h);                       // indicators and move arrows, under the model
         if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
         // ---- resolve, then composite over the game's back buffer
         glBindFramebuffer_(GL_READ_FRAMEBUFFER, g_ms_fb);
@@ -429,6 +436,7 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
         glTexCoord2f(1, 1); glVertex2f(1, 1);
         glTexCoord2f(0, 1); glVertex2f(0, 1);
         glEnd();
+        overlay_screen(w, h, dc);                    // HUD and cursor on top
     }
     snprintf(g_status, sizeof g_status, "native: %s, window %dx%d, scale %.2f %s, anim %s",
              g_loaded ? "3D model" : "marker (no model)", w, h, g_map.ay, g_map.fitted ? "(measured)" : "(guess: move the mouse)",

@@ -15,6 +15,8 @@ isaac-league/
     setup.py            doctor (find Isaac, check DLC/version), link the mod folder
     render_champion.py  renders the League model into Isaac sprite sheets + .anm2 in mod/resources/gfx/generated
     export_model.py     bakes the model (mesh, textures, animations) into gfx/generated/<champ>.l3d for native/
+    extract_league_ui.py  copies League's HUD atlases, cursors and move-click arrow into ../reference/league/ui
+    export_hud.py       cuts the HUD pieces, icons and indicator textures into gfx/generated/<champ>_hud.pak
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
@@ -33,6 +35,10 @@ isaac-league/
 `GDI32!SwapBuffers` in the exe's import table. Each frame the mod calls `IsaacLeagueNative.draw(x, y, yaw, anim, time,
 scale)`; the hook then skins the `.l3d` model on the CPU, draws it with OpenGL into an 8x MSAA framebuffer and composites
 it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod falls back to the 2D sprites.
+`native/overlay.cpp` adds the League overlay: ability indicators and the green move-click arrows on the ground (drawn
+under the model), and the ability bar, health/Blood Well bars, portrait and League cursor on top. Lua queues them each
+frame (`ground`, `marker`, `hud`, `slot`, `cursor`). Isaac points map to window pixels by a fit of the mouse position
+in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn while the game is paused.
 `play.bat` installs the DLL (original kept as `Lua5.3.3r.dll.orig`); the native log is `<Isaac>/isaac-league-native.log`.
 
 ## Runtime systems (all vanilla Afterbirth+ callbacks)

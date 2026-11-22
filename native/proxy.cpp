@@ -16,6 +16,7 @@
 #include <string>
 
 #include "renderer.h"
+#include "overlay.h"
 
 // ------------------------------------------------------------------------------------------------
 // Minimal Lua 5.3 declarations (calls go through our own thunks to Lua5.3.3f.dll)
@@ -109,7 +110,7 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.3");
+    lua_pushstring(L, "isaac-league-native 0.4");
     return 1;
 }
 
@@ -125,6 +126,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
+    overlay_register(L);
     lua_setglobal(L, "IsaacLeagueNative");
     nlog("registered IsaacLeagueNative in lua_State %p", (void*)L);
 }
@@ -148,9 +150,17 @@ static BOOL WINAPI hooked_swap(HDC dc) {
         } else {
             g_req.has_mouse = false;
         }
-        renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir);
-        g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops
+        renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir, dc);
+        g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops (or pauses)
     }
+    // League cursor replaces the system one only while the overlay draws it (not in menus or while paused)
+    static bool cursor_hidden = false;
+    bool want_hidden = overlay_wants_cursor();
+    if (want_hidden != cursor_hidden) {
+        if (want_hidden) { while (ShowCursor(FALSE) >= 0) {} } else { while (ShowCursor(TRUE) < 0) {} }
+        cursor_hidden = want_hidden;
+    }
+    overlay_clear();
     return g_real_swap(dc);
 }
 

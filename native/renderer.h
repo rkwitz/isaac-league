@@ -1,4 +1,5 @@
 #pragma once
+#include <windows.h>
 
 struct DrawRequest {
     float x = 0, y = 0;     // Isaac screen points
@@ -15,5 +16,5 @@ struct DrawRequest {
 };
 
 void nlog(const char* fmt, ...);
-void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll_dir);
+void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll_dir, HDC dc);
 const char* renderer_status();

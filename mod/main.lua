@@ -3,7 +3,7 @@
 -- Aatrox with League controls and his kit (Q W E R + passive).
 --   Right-click ground   move there (hold to keep following the cursor)
 --   Right-click enemy    walk into range and auto-attack it
---   Q / W / E / R        abilities, aimed at the cursor
+--   Q / W / E (hold, release) abilities aimed at the cursor; R casts on press
 --   S                    stop
 --   D / F                bomb / card-pill (were E / Q)
 --   hold Backspace       restart (was R)
@@ -82,6 +82,8 @@ local S = {
     marker = nil,         -- EntityEffect for the move marker
     markerTimer = 0,
     attackAnim = 0,       -- frames of Attack animation left
+    keyDown = {},         -- Q/W/E held last frame
+    aiming = nil,         -- ability whose indicator is showing ("Q", "W", "E")
 }
 
 local function reset()
@@ -118,6 +120,9 @@ local function enemyAt(pos)
 end
 
 local function showMarker(pos)
+    S.clickPos, S.clickTime = pos, Isaac.GetTime and Isaac.GetTime() or 0
+    S.clickFrame = game:GetFrameCount()
+    if IsaacLeagueNative then return end   -- the native overlay draws League's green arrows
     if S.marker and S.marker:Exists() then S.marker:Remove() end
     S.marker = Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.TARGET, 0, pos, Vector(0, 0), nil)
     S.markerTimer = C.markerFrames
@@ -382,7 +387,22 @@ local function qHits(player)
     local tip = shape.kind == "rect" and origin + d * lu(shape.len * 0.8) or origin + d * lu(shape.dist)
     Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_SPLAT, 0, tip, Vector(0, 0), player)
     game:ShakeScreen(Q.stage == 3 and 8 or 4)
-    log("Q" .. Q.stage, "hit", hit)
+    if hit == 0 then
+        local best, bd = nil, 1e9
+        for _, e in ipairs(enemiesNear(origin, 400)) do
+            local dd = e.Position:Distance(origin)
+            if dd < bd then best, bd = e, dd end
+        end
+        if best then
+            local rel = best.Position - origin
+            log("Q" .. Q.stage, "missed: nearest enemy", math.floor(bd), "px away, along", math.floor(rel:Dot(d)),
+                "side", math.floor(math.abs(rel:Dot(perp))), "size", best.Size)
+        else
+            log("Q" .. Q.stage, "missed: no enemy within 400 px")
+        end
+    else
+        log("Q" .. Q.stage, "hit", hit)
+    end
 end
 
 local function updateQ(player)
@@ -612,12 +632,23 @@ end
 
 local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
 
+local CASTS = { Q = castQ, W = castW, E = castE }
+
 local function updateKit(player)
     local ci = player.ControllerIndex
     local aim = Input.GetMousePosition(true)
-    if Input.IsButtonTriggered(KEYS.Q, ci) then castQ(player, aim) end
-    if Input.IsButtonTriggered(KEYS.W, ci) then castW(player, aim) end
-    if Input.IsButtonTriggered(KEYS.E, ci) then castE(player, aim) end
+    -- Q/W/E: holding the key shows the indicator, releasing casts (League's quick cast with indicator).
+    -- Right-click while aiming cancels, as in League.
+    for _, k in ipairs({ "Q", "W", "E" }) do
+        local down = Input.IsButtonPressed(KEYS[k], ci)
+        if down and not S.keyDown[k] then S.aiming = k end
+        if not down and S.keyDown[k] and S.aiming == k then
+            S.aiming = nil
+            CASTS[k](player, aim)
+        end
+        S.keyDown[k] = down
+    end
+    if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
     if Input.IsButtonTriggered(KEYS.R, ci) then castR(player) end
     updateQ(player)
     updateW(player)
@@ -732,6 +763,7 @@ end
 
 local function onPlayerRender(_, player, offset)
     if not isAatrox(player) or not look.ok then return end
+    if native and game:IsPaused() then return end   -- don't draw over the pause menu
     if native then
         local p = Isaac.WorldToScreen(player.Position)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
@@ -774,6 +806,95 @@ local function onPlayerUpdate(_, player)
 end
 addCallback(ModCallbacks.MC_POST_PEFFECT_UPDATE, onPlayerUpdate, "playerUpdate")
 
+
+----------------------------------------------------------------------------------------------------
+-- League overlay (native layer): ability indicators on the ground, move-click arrows, HUD, cursor.
+-- Positions go to the DLL in Isaac screen points; it measures how points map to window pixels.
+----------------------------------------------------------------------------------------------------
+local AIM_COLOR = { 0.85, 0.92, 1.0, 0.55 }     -- League's own-ability indicator: pale blue-white
+local CAST_COLOR = { 1.0, 0.22, 0.16, 0.85 }    -- Aatrox's Q telegraph while it winds up: red
+
+local function screenScale(pos)   -- screen points per world unit around pos
+    local a, b = Isaac.WorldToScreen(pos), Isaac.WorldToScreen(pos + Vector(100, 0))
+    return (b.X - a.X) / 100
+end
+
+local function groundQ(stage, pos, dir, col)
+    local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
+    local sh = K.Q.shapes[stage]
+    if sh.kind == "rect" then
+        -- the texture is a little wider than the hitbox: q1 is a 1:2 image, q2 a square one
+        local w = stage == 1 and sh.len / 2 or sh.len
+        native.ground("q" .. stage, p.X, p.Y, dir.X, dir.Y, lu(sh.len) * k, lu(w) * k, col[1], col[2], col[3], col[4])
+    else
+        local c = Isaac.WorldToScreen(pos + dir * lu(sh.dist))
+        native.ground("q3", c.X, c.Y, 0, 1, lu(sh.radius) * k * 1.05, 0, col[1], col[2], col[3], col[4])
+    end
+end
+
+local function drawIndicators(player)
+    local pos, aim = player.Position, Input.GetMousePosition(true)
+    local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
+    local dir = dirTo(pos, aim)
+    local col = AIM_COLOR
+    if S.aiming == "Q" and A.Q.cd == 0 then
+        groundQ(A.Q.stage, pos, dir, col)
+    elseif S.aiming == "W" and A.W.cd == 0 then
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(K.W.range) * k, lu(K.W.width) * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "E" and A.E.cd == 0 then
+        local dist = math.max(lu(K.E.minRange), math.min(lu(K.E.range), (aim - pos):Length()))
+        native.ground("arrow", p.X, p.Y, dir.X, dir.Y, dist * k, 4 * k, col[1], col[2], col[3], col[4])
+    end
+    if A.Q.windup > 0 and A.Q.dir then groundQ(A.Q.stage, pos, A.Q.dir, CAST_COLOR) end
+    -- W: the chain in flight, then the tether area around where it hit
+    local W = A.W
+    if W.missile and W.missile.delay == 0 then
+        local m = Isaac.WorldToScreen(W.missile.pos)
+        local d = W.missile.pos - pos
+        native.ground("line", p.X, p.Y, d.X, d.Y, d:Length() * k, lu(K.W.width) * 0.5 * k, 0.9, 0.15, 0.1, 0.9)
+    end
+    if W.tethered and validTarget(W.tethered.e) then
+        local a = Isaac.WorldToScreen(W.tethered.anchor)
+        native.ground("ring", a.X, a.Y, 0, 1, lu(K.W.tetherRadius) * k, 2, 0.9, 0.15, 0.1, 0.8)
+        local d = W.tethered.e.Position - W.tethered.anchor
+        native.ground("line", a.X, a.Y, d.X, d.Y, d:Length() * k, 3, 0.9, 0.15, 0.1, 0.9)
+    end
+    -- R: the fear radius while it's being cast
+    if A.R.cast > 0 then
+        native.ground("circle", p.X, p.Y, 0, 1, lu(K.R.fearRadius) * k, 2, 1.0, 0.2, 0.15, 0.7)
+    end
+    -- move click: League's green arrows for half a second
+    if S.clickPos then
+        local age = (game:GetFrameCount() - S.clickFrame) / FPS
+        if age < 0.5 then
+            local c = Isaac.WorldToScreen(S.clickPos)
+            native.marker(c.X, c.Y, age)
+        end
+    end
+end
+
+local function cdSec(frames) return frames / FPS end
+
+local function drawHud(player)
+    local level = charLevel()
+    local hp = player:GetHearts() * BLOOD_WELL_HP
+    local maxhp = player:GetEffectiveMaxHearts() * BLOOD_WELL_HP
+    local shield = player:GetSoulHearts() * BLOOD_WELL_HP
+    native.hud(level, hp, maxhp, shield, A.well, BLOOD_WELL_HP)
+    local rank = rankBasic()
+    native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "")
+    local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
+    native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, rank), A.Q.window > 0 and 1 or 0, "")
+    native.slot(2, "icon_w", cdSec(A.W.cd), at(K.W.cd, rank), 0, "")
+    native.slot(3, "icon_e", cdSec(A.E.cd), at(K.E.cd, rank), 0, "")
+    native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd), at(K.R.cd, rankR()), A.R.active > 0 and 1 or 0,
+        A.R.active > 0 and string.format("%.1f", A.R.active / FPS) or "")
+    native.slot(5, "", 0, 1, 0, "x" .. player:GetNumBombs())
+    local card, pill = player:GetCard(0), player:GetPill(0)
+    native.slot(6, "", 0, 1, 0, (card and card > 0) and "Card" or ((pill and pill > 0) and "Pill" or ""))
+    native.cursor(enemyAt(Input.GetMousePosition(true)) and 1 or 0)
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Render: cursor and debug text (placeholder until the HUD milestone)
 ----------------------------------------------------------------------------------------------------
@@ -786,6 +907,12 @@ local function onRender()
         lastAatroxState = on
         log("Aatrox controls", on and "ON" or "OFF", "| player type =", player:GetPlayerType(), "| Aatrox id =", AATROX,
             "| forced =", forceAatrox)
+    end
+    if native and on then
+        if game:IsPaused() then return end
+        drawIndicators(player)
+        drawHud(player)
+        return
     end
     Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", you are type " .. player:GetPlayerType()
         .. (on and " [Aatrox controls]" or ""), 50, 30, 1, 1, 1, 0.6)
