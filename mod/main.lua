@@ -207,10 +207,38 @@ mod:AddCallback(ModCallbacks.MC_POST_RENDER, onRender)
 ----------------------------------------------------------------------------------------------------
 -- Lifecycle and debug command
 ----------------------------------------------------------------------------------------------------
+-- Auto-start: any NEW run that isn't Aatrox is restarted as Aatrox, so you can pick whoever is highlighted.
+-- Toggle with the `autoaatrox` console command (saved in the mod's save data). Continued runs are left alone.
+local autoAatrox = true
+local pendingRestart = false
+
+local function loadSettings()
+    if Isaac.HasModData and not Isaac.HasModData(mod) then return end
+    local data = Isaac.LoadModData(mod)
+    if data == "autoaatrox=0" then autoAatrox = false end
+end
+
+local function saveSettings()
+    Isaac.SaveModData(mod, autoAatrox and "autoaatrox=1" or "autoaatrox=0")
+end
+
 mod:AddCallback(ModCallbacks.MC_POST_NEW_ROOM, reset)
-mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function()
+mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     reset()
+    loadSettings()
+    local player = getPlayer()
     Isaac.DebugString("[IsaacLeague] loaded, Aatrox player type = " .. tostring(AATROX))
+    if autoAatrox and not continued and AATROX >= 0 and player:GetPlayerType() ~= AATROX then
+        pendingRestart = true   -- run the command next frame, not from inside the start callback
+    end
+end)
+
+mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
+    if pendingRestart then
+        pendingRestart = false
+        Isaac.DebugString("[IsaacLeague] restarting as Aatrox")
+        Isaac.ExecuteCommand("restart " .. AATROX)
+    end
 end)
 
 mod:AddCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
@@ -218,5 +246,9 @@ mod:AddCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
         forceAatrox = not forceAatrox
         reset()
         return "Aatrox controls " .. (forceAatrox and "on" or "off")
+    elseif cmd == "autoaatrox" then
+        autoAatrox = not autoAatrox
+        saveSettings()
+        return "Auto-start as Aatrox " .. (autoAatrox and "on" or "off")
     end
 end)

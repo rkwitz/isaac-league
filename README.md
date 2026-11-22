@@ -16,6 +16,11 @@ Design stage. See `docs/ROADMAP.md`.
 - Python 3.11+ for the build scripts.
 - Your own extracted League sprites in `../reference/league/` (see `docs/ARCHITECTURE.md`).
 
+## Play
+
+Double-click `play.bat`. It copies `mod/` into Isaac's mods folder and launches Isaac. Start a new run as any
+character and the mod restarts it as Aatrox (`autoaatrox` in the debug console turns that off).
+
 ## Docs
 
 - `docs/DESIGN.md`: controls, Aatrox's kit in Isaac, how items map onto it.
