@@ -55,6 +55,7 @@ local C = {
     slowRadius = 24,                -- start easing off inside this radius
     clickEnemyRadius = 24,          -- right-click this close to an enemy targets it
     markerFrames = 12,              -- how long the move marker stays
+    attackAnimFrames = 16,          -- how long the Attack animation plays after an auto (frames)
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -77,6 +78,7 @@ local S = {
     rightWasDown = false,
     marker = nil,         -- EntityEffect for the move marker
     markerTimer = 0,
+    attackAnim = 0,       -- frames of Attack animation left
 }
 
 local function reset()
@@ -197,7 +199,56 @@ local function autoAttack(player)
     t:TakeDamage(player.Damage * C.autoDamageMult, 0, EntityRef(player), 0)
     Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.IMPACT, 0, t.Position, Vector(0, 0), player)
     S.attackCooldown = math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear)
+    S.attackAnim = C.attackAnimFrames
 end
+
+----------------------------------------------------------------------------------------------------
+-- Look: Aatrox's sprite, rendered from his League model by scripts/render_champion.py into
+-- resources/gfx/generated/aatrox.anm2 (git-ignored, built from your own League files).
+----------------------------------------------------------------------------------------------------
+local look = { sprite = nil, anim = nil, facing = "Down", ok = false }
+
+local function loadLook()
+    if look.sprite then return end
+    look.sprite = Sprite()
+    look.sprite:Load("gfx/generated/aatrox.anm2", true)
+    look.sprite:Play("IdleDown", true)
+    look.ok = true
+    log("loaded gfx/generated/aatrox.anm2")
+end
+
+local function dirName(dx, dy)
+    if math.abs(dx) > math.abs(dy) then return dx > 0 and "Right" or "Left" end
+    return dy > 0 and "Down" or "Up"
+end
+
+local function updateLook(player)
+    loadLook()
+    local base = "Idle"
+    local t = S.attackTarget
+    if S.attackAnim > 0 then
+        S.attackAnim = S.attackAnim - 1
+        base = "Attack"
+        if validTarget(t) then look.facing = dirName(t.Position.X - player.Position.X, t.Position.Y - player.Position.Y) end
+    elseif player.Velocity:Length() > 0.6 then
+        base = "Walk"
+        look.facing = dirName(player.Velocity.X, player.Velocity.Y)
+    end
+    local name = base .. look.facing
+    if name ~= look.anim then
+        look.anim = name
+        look.sprite:Play(name, base == "Attack")
+    end
+    look.sprite:Update()
+    -- hide Isaac's own body/head; our sprite is drawn in MC_POST_PLAYER_RENDER
+    player:GetSprite().Color = Color(1, 1, 1, 0, 0, 0, 0)
+end
+
+local function onPlayerRender(_, player, offset)
+    if not isAatrox(player) or not look.ok then return end
+    look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))
+end
+addCallback(ModCallbacks.MC_POST_PLAYER_RENDER, onPlayerRender, "playerRender")
 
 local function onPlayerUpdate(_, player)
     if player.Index ~= getPlayer().Index or not isAatrox(player) then return end
@@ -221,6 +272,7 @@ local function onPlayerUpdate(_, player)
     end
 
     autoAttack(player)
+    updateLook(player)
 
     if S.markerTimer > 0 then
         S.markerTimer = S.markerTimer - 1

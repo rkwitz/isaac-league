@@ -24,6 +24,10 @@
       "_comment": "CommunityDragon Toolbox, reads WAD/BIN. pip install cdtb==1.3.0",
       "version": "1.3.0",
       "repo": "https://github.com/CommunityDragon/CDTB"
+    },
+    "pyritofile": {
+      "_comment": "Reads League .skn/.skl/.anm/.tex for render_champion.py. pip install pyritofile==0.2.6",
+      "version": "0.2.6"
     }
   }
 }

@@ -13,14 +13,15 @@ isaac-league/
   scripts/
     extract_league.py   copies a champion out of your League install into ../reference/league/<champ>
     setup.py            doctor (find Isaac, check DLC/version), link the mod folder
-    build_assets.py     reads ../reference/league, writes Isaac sprite sheets + .anm2 into mod/resources/gfx/generated
+    render_champion.py  renders the League model into Isaac sprite sheets + .anm2 in mod/resources/gfx/generated
   docs/
 ```
 
 ## Data flow
 1. `python scripts/extract_league.py aatrox` extracts Aatrox's WAD into `../reference/league/aatrox/`.
    League champions are 3D (.skn mesh, .skl skeleton, .anm animations), so step 2 renders them to 2D frames.
-2. `python scripts/build_assets.py` turns them into Isaac-sized sprite sheets and animation files.
+2. `python scripts/render_champion.py sheet` skins the model with each League animation, software-renders it
+   from Isaac's camera angle in 4 directions, pixelizes it, and writes a sprite sheet + .anm2 (git-ignored).
 3. `python scripts/setup.py link` points `Documents\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league` at `mod/` (a directory junction), so edits
    show up after `luamod isaac-league` in the debug console, with no copying.
 
