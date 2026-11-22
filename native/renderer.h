@@ -8,6 +8,10 @@ struct DrawRequest {
     float scale = 1;
     bool show_hidden = false;   // draw submeshes the champion normally hides (Aatrox's wings during R)
     bool loop = true;           // false: hold the last frame instead of wrapping
+    // Calibration: the mouse in Isaac screen points (from Lua) and in window pixels (GetCursorPos). Isaac's
+    // points-to-pixels scale and letterbox offset depend on the window and options, so we measure them.
+    bool has_mouse = false;
+    float mouse_pt_x = 0, mouse_pt_y = 0, mouse_px_x = 0, mouse_px_y = 0;
 };
 
 void nlog(const char* fmt, ...);

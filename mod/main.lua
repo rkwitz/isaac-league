@@ -734,7 +734,8 @@ local function onPlayerRender(_, player, offset)
     if not isAatrox(player) or not look.ok then return end
     if native then
         local p = Isaac.WorldToScreen(player.Position)
-        native.draw(p.X, p.Y, model.yaw, model.anim, model.time, model.scale, model.flags)
+        local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
+        native.draw(p.X, p.Y, model.yaw, model.anim, model.time, model.scale, model.flags, m.X, m.Y)
         return
     end
     look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))

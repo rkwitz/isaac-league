@@ -222,6 +222,56 @@ static bool ensure_targets(int w, int h) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Isaac screen points -> window pixels, fitted from (mouse in points, mouse in pixels) pairs
+// ------------------------------------------------------------------------------------------------
+struct AxisFit {
+    double n = 0, sx = 0, sxx = 0, sy = 0, sxy = 0;
+    void add(double x, double y) {
+        const double keep = 0.998;   // forget slowly, so a changed window size takes over
+        n = n * keep + 1; sx = sx * keep + x; sxx = sxx * keep + x * x; sy = sy * keep + y; sxy = sxy * keep + x * y;
+    }
+    bool fit(double& a, double& b) const {
+        if (n < 10) return false;
+        double mx = sx / n, my = sy / n, var = sxx / n - mx * mx;
+        if (var < 20.0 * 20.0) return false;   // the mouse hasn't moved far enough on this axis yet
+        double ca = (sxy / n - mx * my) / var;
+        if (ca < 0.5 || ca > 12) return false;
+        a = ca; b = my - ca * mx;
+        return true;
+    }
+    bool offset_for(double a, double& b) const {
+        if (n < 10) return false;
+        b = sy / n - a * sx / n;
+        return true;
+    }
+};
+static AxisFit g_fx, g_fy;
+static int g_cal_w = 0, g_cal_h = 0, g_cal_frames = 0;
+struct Mapping { float ax, bx, ay, by; bool fitted; };
+static Mapping g_map = {1, 0, 1, 0, false};
+
+static void update_mapping(const DrawRequest& r, int w, int h) {
+    if (w != g_cal_w || h != g_cal_h) { g_fx = AxisFit(); g_fy = AxisFit(); g_cal_w = w; g_cal_h = h; }
+    if (r.has_mouse && r.mouse_px_x >= 0 && r.mouse_px_y >= 0 && r.mouse_px_x < w && r.mouse_px_y < h) {
+        g_fx.add(r.mouse_pt_x, r.mouse_px_x);
+        g_fy.add(r.mouse_pt_y, r.mouse_px_y);
+    }
+    double ax, bx, ay, by;
+    bool okx = g_fx.fit(ax, bx), oky = g_fy.fit(ay, by);
+    if (okx && !oky) { ay = ax; oky = g_fy.offset_for(ay, by); }
+    if (oky && !okx) { ax = ay; okx = g_fx.offset_for(ax, bx); }
+    if (okx && oky) {
+        g_map = {(float)ax, (float)bx, (float)ay, (float)by, true};
+    } else if (!g_map.fitted) {
+        float s = h / 270.0f;   // guess until the mouse has moved
+        g_map = {s, 0, s, 0, false};
+    }
+    if (++g_cal_frames % 600 == 1)
+        nlog("mapping %s: px = %.3f*pt + %.1f, %.3f*pt + %.1f (window %dx%d, %.0f samples)",
+             g_map.fitted ? "fitted" : "guess", g_map.ax, g_map.bx, g_map.ay, g_map.by, w, h, g_fx.n);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Skinning + drawing
 // ------------------------------------------------------------------------------------------------
 static std::vector<float> g_pos, g_col, g_uv;
@@ -238,9 +288,9 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     unsigned frame = r.loop ? raw % a->frames : std::min(raw, a->frames - 1);
     const float* M = &a->mats[(size_t)frame * g_model.joints * 12];
 
-    // Isaac points -> window pixels: Isaac's screen is ~270 points tall at any window size.
-    float px_per_point = h / 270.0f;
+    float px_per_point = g_map.ay;
     float k = g_model.units_to_points * px_per_point * r.scale;
+    float ox = r.x * g_map.ax + g_map.bx, oy = r.y * g_map.ay + g_map.by;
     float cy = cosf(r.yaw), sy = sinf(r.yaw);
     float pitch = g_model.pitch_deg * 3.14159265f / 180.0f, cp = cosf(pitch), sp = sinf(pitch);
     float lx = -0.4f, ly = 0.7f, lz = 0.6f, ll = sqrtf(lx * lx + ly * ly + lz * lz);
@@ -269,8 +319,8 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         float lam = std::max(0.0f, (nx1 * lx + ny2 * ly + nz2 * lz) / nl);
         float rim = powf(1.0f - std::max(0.0f, nz2 / nl), 3.0f) * 0.25f;
         float shade = g_model.selfillum + (1 - g_model.selfillum) * lam + rim;
-        g_pos[i * 3] = r.x * px_per_point + x1 * k;
-        g_pos[i * 3 + 1] = r.y * px_per_point - y2 * k;
+        g_pos[i * 3] = ox + x1 * k;
+        g_pos[i * 3 + 1] = oy - y2 * k;
         g_pos[i * 3 + 2] = z2 * k;
         g_col[i * 4] = g_col[i * 4 + 1] = g_col[i * 4 + 2] = shade;
         g_col[i * 4 + 3] = 1;
@@ -304,7 +354,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
 }
 
 static void draw_marker(const DrawRequest& r, int w, int h) {
-    float s = h / 270.0f, x = r.x * s, y = r.y * s;
+    float x = r.x * g_map.ax + g_map.bx, y = r.y * g_map.ay + g_map.by;
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     glDisable(GL_DEPTH_TEST); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST);
@@ -353,6 +403,7 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
         // ---- draw into the MSAA target
         glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
         glViewport(0, 0, w, h);
+        update_mapping(req, w, h);
         if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
         // ---- resolve, then composite over the game's back buffer
         glBindFramebuffer_(GL_READ_FRAMEBUFFER, g_ms_fb);
@@ -379,8 +430,9 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir) {
         glTexCoord2f(0, 1); glVertex2f(0, 1);
         glEnd();
     }
-    snprintf(g_status, sizeof g_status, "native: %s, window %dx%d, anim %s", g_loaded ? "3D model" : "marker (no model)",
-             w, h, req.anim);
+    snprintf(g_status, sizeof g_status, "native: %s, window %dx%d, scale %.2f %s, anim %s",
+             g_loaded ? "3D model" : "marker (no model)", w, h, g_map.ay, g_map.fitted ? "(measured)" : "(guess: move the mouse)",
+             req.anim);
 
     // ---- restore
     glMatrixMode(GL_MODELVIEW); glPopMatrix();

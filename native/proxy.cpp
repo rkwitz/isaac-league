@@ -78,7 +78,7 @@ static DrawRequest g_req;
 static bool g_has_req = false;
 static int g_frames = 0;
 
-// IsaacLeagueNative.draw(x, y, yaw, anim, time, scale, flags)
+// IsaacLeagueNative.draw(x, y, yaw, anim, time, scale, flags, mouse_x, mouse_y)
 //   x, y   Isaac screen points (Isaac.WorldToScreen)
 //   yaw    radians, 0 = facing the camera (down), pi/2 = facing right
 //   anim   animation name, time = seconds into it, scale = model size multiplier
@@ -93,6 +93,12 @@ static int l_draw(lua_State* L) {
     int flags = (int)luaL_optnumber(L, 7, 0.0);   // 1 = show hidden submeshes (wings), 2 = play once (no loop)
     g_req.show_hidden = (flags & 1) != 0;
     g_req.loop = (flags & 2) == 0;
+    // args 8, 9: the mouse in Isaac screen points, for the points -> pixels calibration
+    g_req.has_mouse = lua_gettop(L) >= 9;
+    if (g_req.has_mouse) {
+        g_req.mouse_pt_x = (float)luaL_checknumber(L, 8);
+        g_req.mouse_pt_y = (float)luaL_checknumber(L, 9);
+    }
     g_has_req = true;
     return 0;
 }
@@ -103,7 +109,7 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.2");
+    lua_pushstring(L, "isaac-league-native 0.3");
     return 1;
 }
 
@@ -135,6 +141,13 @@ static BOOL WINAPI hooked_swap(HDC dc) {
         HWND wnd = WindowFromDC(dc);
         RECT rc = {0, 0, 0, 0};
         if (wnd) GetClientRect(wnd, &rc);
+        POINT cur;
+        if (wnd && GetCursorPos(&cur) && ScreenToClient(wnd, &cur)) {
+            g_req.mouse_px_x = (float)cur.x;
+            g_req.mouse_px_y = (float)cur.y;
+        } else {
+            g_req.has_mouse = false;
+        }
         renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir);
         g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops
     }
