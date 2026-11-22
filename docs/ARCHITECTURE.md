@@ -3,7 +3,7 @@
 ## Layout
 ```
 isaac-league/
-  mod/                  the Isaac mod folder (linked into <Isaac>/mods/isaac-league)
+  mod/                  the Isaac mod folder (copied/linked into My Games\Binding of Isaac Afterbirth+ Mods\isaac-league)
     metadata.xml
     main.lua            registers the mod, loads modules
     lua/                one module per system: input, movement, cursor, hud, abilities/q.lua ...
@@ -21,7 +21,7 @@ isaac-league/
 1. `python scripts/extract_league.py aatrox` extracts Aatrox's WAD into `../reference/league/aatrox/`.
    League champions are 3D (.skn mesh, .skl skeleton, .anm animations), so step 2 renders them to 2D frames.
 2. `python scripts/build_assets.py` turns them into Isaac-sized sprite sheets and animation files.
-3. `python scripts/setup.py link` points `<Isaac>/mods/isaac-league` at `mod/` (a directory junction), so edits
+3. `python scripts/setup.py link` points `Documents\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league` at `mod/` (a directory junction), so edits
    show up after `luamod isaac-league` in the debug console, with no copying.
 
 ## Runtime systems (all vanilla Afterbirth+ callbacks)

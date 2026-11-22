@@ -16,5 +16,7 @@ Read `README.md`, then `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `docs/ROADMA
   `require` resolves mod-relative paths. Keep per-run state in a table saved with `Isaac.SaveModData`.
 - Kit numbers come from `../reference/league/aatrox/data_json/aatrox.json`, never from memory. `LU` in main.lua converts
   League units to Isaac pixels.
-- Install for testing: `python scripts/setup.py link` (junction) or `copy`. Debug console command `aatrox` forces
+- Afterbirth+ loads mods from `Documents\My Games\Binding of Isaac Afterbirth+ Mods\` and writes log.txt to
+  `Documents\My Games\Binding of Isaac Afterbirth+\` (NOT the install folder; see `<Isaac>/savedatapath.txt`).
+- Install for testing: `play.bat` (copies + launches + saves logs to logs/), or `python scripts/setup.py link` / `copy`. Debug console command `aatrox` forces
   the controls on any character.

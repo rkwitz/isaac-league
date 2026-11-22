@@ -1,11 +1,13 @@
 @echo off
 rem Copies the mod into Isaac's mods folder, launches Isaac through Steam, and saves Isaac's log.txt into
 rem logs\ when the game closes. Start a new run as anyone: the mod restarts it as Aatrox.
-rem Set ISAAC_DIR / ISAAC_SAVE_DIR if Isaac or its save folder aren't in the default places.
+rem Afterbirth+ loads mods from Documents\My Games\Binding of Isaac Afterbirth+ Mods (see savedatapath.txt in the game folder).
+rem Set ISAAC_DIR / ISAAC_SAVE_DIR / ISAAC_MODS_DIR if yours differ.
 
 setlocal
 if "%ISAAC_DIR%"=="" set "ISAAC_DIR=C:\Program Files (x86)\Steam\steamapps\common\The Binding of Isaac Rebirth"
-if "%ISAAC_SAVE_DIR%"=="" set "ISAAC_SAVE_DIR=%USERPROFILE%\Documents\My Games\Binding of Isaac Rebirth"
+if "%ISAAC_SAVE_DIR%"=="" set "ISAAC_SAVE_DIR=%USERPROFILE%\Documents\My Games\Binding of Isaac Afterbirth+"
+if "%ISAAC_MODS_DIR%"=="" set "ISAAC_MODS_DIR=%USERPROFILE%\Documents\My Games\Binding of Isaac Afterbirth+ Mods"
 set "LOGS=%~dp0logs"
 
 if not exist "%ISAAC_DIR%\isaac-ng.exe" (
@@ -19,7 +21,7 @@ for /f %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-m
 rem Keep the log from the previous session before the game overwrites it.
 if exist "%ISAAC_SAVE_DIR%\log.txt" copy /y "%ISAAC_SAVE_DIR%\log.txt" "%LOGS%\previous.log" >nul
 
-robocopy "%~dp0mod" "%ISAAC_DIR%\mods\isaac-league" /MIR /NFL /NDL /NJH /NJS /NP >nul
+robocopy "%~dp0mod" "%ISAAC_MODS_DIR%\isaac-league" /MIR /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying the mod failed.
     pause

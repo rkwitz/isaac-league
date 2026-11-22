@@ -53,19 +53,22 @@ def doctor():
         packed = isaac / "resources" / "packed"
         check((packed / "afterbirthp.a").is_file(), "Afterbirth+ installed", "Afterbirth+ DLC missing (needed for Lua mods)")
         check((isaac / "resources" / "scripts" / "enums.lua").is_file(), "Lua API present", "resources/scripts/enums.lua missing")
-        mod = isaac / "mods" / MOD_NAME
+        mod = mods_dir() / MOD_NAME
         check(mod.exists(), f"mod installed at {mod}", "mod not installed; run `setup.py link`")
     ref = pathlib.Path(os.environ.get("LEAGUE_REF_DIR", workspace() / "reference" / "league"))
     check((ref / "aatrox" / "wad").is_dir(), f"Aatrox extracted in {ref}", "Aatrox not extracted; run scripts/extract_league.py aatrox")
     return 0 if ok else 1
 
 
+def mods_dir():
+    # Afterbirth+ loads mods from My Games, not the install folder (savedatapath.txt says "Modding Data Path").
+    default = pathlib.Path.home() / "Documents" / "My Games" / "Binding of Isaac Afterbirth+ Mods"
+    return pathlib.Path(os.environ.get("ISAAC_MODS_DIR", default))
+
+
 def target():
-    isaac = isaac_dir()
-    if isaac is None:
-        sys.exit("Isaac not found; set ISAAC_DIR in .env")
-    mods = isaac / "mods"
-    mods.mkdir(exist_ok=True)
+    mods = mods_dir()
+    mods.mkdir(parents=True, exist_ok=True)
     return mods / MOD_NAME
 
 
