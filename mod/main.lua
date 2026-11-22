@@ -56,6 +56,8 @@ local C = {
     clickEnemyRadius = 24,          -- right-click this close to an enemy targets it
     markerFrames = 12,              -- how long the move marker stays
     attackAnimFrames = 16,          -- how long the Attack animation plays after an auto (frames)
+    spriteDensity = 4,              -- sprite pixels per screen point (render_champion.py --density)
+    walkCycleSpeed = 254.2,         -- League units/s the Walk cycle covers at 1x (render_champion.py speed)
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -206,13 +208,14 @@ end
 -- Look: Aatrox's sprite, rendered from his League model by scripts/render_champion.py into
 -- resources/gfx/generated/aatrox.anm2 (git-ignored, built from your own League files).
 ----------------------------------------------------------------------------------------------------
-local look = { sprite = nil, anim = nil, facing = "Down", ok = false }
+local look = { sprite = nil, anim = nil, facing = "Down", ok = false, acc = 0 }
 
 local function loadLook()
     if look.sprite then return end
     look.sprite = Sprite()
     look.sprite:Load("gfx/generated/aatrox.anm2", true)
     look.sprite:Play("IdleDown", true)
+    look.sprite.Scale = Vector(1 / C.spriteDensity, 1 / C.spriteDensity)
     look.ok = true
     log("loaded gfx/generated/aatrox.anm2")
 end
@@ -239,7 +242,16 @@ local function updateLook(player)
         look.anim = name
         look.sprite:Play(name, base == "Attack")
     end
-    look.sprite:Update()
+    -- Walk plays as fast as he moves (feet stay planted); everything else at normal speed.
+    local rate = 1
+    if base == "Walk" then
+        rate = (player.Velocity:Length() * 30 / LU) / C.walkCycleSpeed
+    end
+    look.acc = look.acc + rate
+    while look.acc >= 1 do
+        look.sprite:Update()
+        look.acc = look.acc - 1
+    end
     -- hide Isaac's own body/head; our sprite is drawn in MC_POST_PLAYER_RENDER
     player:GetSprite().Color = Color(1, 1, 1, 0, 0, 0, 0)
 end

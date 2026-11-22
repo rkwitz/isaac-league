@@ -6,5 +6,5 @@
 - **M3 Rest of the kit**: W, E, passive, R, cooldown HUD, Blood Well.
 - **M4 Generic items**: stat mapping and tear effects on blade hits.
 - **M5 Special items**: the hand-built table in DESIGN.md section 3.
-- **M6 Art**: `scripts/render_champion.py sheet` renders the League model (idle/walk/attack x 4 directions) into
+- **M6 Art**: `scripts/render_champion.py frames` + `pack` render the League model at full resolution (4 px per screen point, no pixelation) (idle/walk/attack x 4 directions) into
   `mod/resources/gfx/generated/aatrox.{png,anm2}`. First pass done; later: Q/W/E/R animations, VFX, tuning.

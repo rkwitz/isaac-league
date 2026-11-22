@@ -7,8 +7,10 @@ Needs: numpy, pillow, pyritofile (`pip install pyritofile`).
 
     python scripts/render_champion.py preview  --out <dir>                 a few test frames
     python scripts/render_champion.py anim     --out <dir> --anim idle1    every frame of one animation
-    python scripts/render_champion.py sheet                                Isaac sprite sheet + .anm2 into
-                                                                           mod/resources/gfx/generated (git-ignored)
+    python scripts/render_champion.py frames [--only Idle Walk Attack]   render frames (slow, ~minutes per anim)
+    python scripts/render_champion.py pack                                 sheets + aatrox.anm2 from rendered frames
+    python scripts/render_champion.py speed                                run-cycle ground speed for main.lua
+  frames/pack write to mod/resources/gfx/generated (git-ignored) unless --out is given.
 """
 import argparse
 import math
@@ -233,21 +235,50 @@ SHEET_ANIMS = [  # (Isaac animation name, League .anm, render every Nth frame, l
     ("Walk", "aatrox_sheath_run01", 2, True),
     ("Attack", "aatrox_attack1", 2, False),
 ]
-DIRS = [("Down", 0), ("Left", 90), ("Up", 180), ("Right", 270)]
+# Yaw that makes the model face each Isaac direction (Left/Right checked in game 2026-11-22).
+DIRS = [("Down", 0), ("Left", 270), ("Up", 180), ("Right", 90)]
+
+# Size: same scale as the gameplay code, so the model is as big relative to his ranges as in League.
+LU = 0.2                 # Isaac world units per League unit (main.lua LU)
+POINTS_PER_WORLD = 0.65  # Isaac screen points per world unit (a 40-unit tile is 26 points)
 
 
-def downscale(img, factor, outline=(20, 8, 8, 255)):
+def joint_world_positions(m, anim, frame, names):
+    tracks = {tr.joint_hash: tr for tr in anim.tracks}
+    glob = [None] * len(m.skl.joints)
+    for i in sorted(range(len(m.skl.joints)), key=lambda i: m.skl.joints[i].id):
+        j = m.skl.joints[i]
+        local = m.local_bind[i]
+        tr = tracks.get(j.hash)
+        if tr is not None and tr.poses:
+            key = min(tr.poses.keys(), key=lambda k: abs(k - frame))
+            p = tr.poses[key]
+            local = trs(p.translate or j.local_translate, p.rotate or j.local_rotate, p.scale or j.local_scale)
+        glob[i] = local if j.parent < 0 else glob[j.parent] @ local
+    by_name = {j.name: i for i, j in enumerate(m.skl.joints)}
+    return {n: glob[by_name[n]][:3, 3].copy() for n in names}
+
+
+def ground_speed(m, anm_name, feet=("L_Toe", "R_Toe")):
+    """League units/second the run cycle covers: how fast a planted foot slides backward at 1x playback."""
+    a = m.load_anim(anm_name)
+    n = int(a.duration)
+    pos = [joint_world_positions(m, a, f, feet) for f in range(n)]
+    speeds = []
+    for foot in feet:
+        ys = np.array([p[foot][1] for p in pos])
+        floor = ys.min()
+        for f in range(n - 1):
+            if ys[f] < floor + 4 and ys[f + 1] < floor + 4:
+                d = pos[f + 1][foot] - pos[f][foot]
+                speeds.append(math.hypot(d[0], d[2]) * a.fps)
+    return float(np.median(speeds)) if speeds else 0.0
+
+
+def soften(img, ss):
+    """Supersampled render -> final size with smooth (premultiplied) edges."""
     w, h = img.size
-    small = img.resize((max(1, round(w * factor)), max(1, round(h * factor))), Image.LANCZOS)
-    a = np.asarray(small).copy()
-    alpha = a[..., 3] > 110
-    a[..., 3] = np.where(alpha, 255, 0)
-    edge = np.zeros_like(alpha)
-    edge[1:, :] |= alpha[:-1, :]; edge[:-1, :] |= alpha[1:, :]
-    edge[:, 1:] |= alpha[:, :-1]; edge[:, :-1] |= alpha[:, 1:]
-    edge &= ~alpha
-    a[edge] = outline
-    return Image.fromarray(a, "RGBA")
+    return img.convert("RGBa").resize((w // ss, h // ss), Image.LANCZOS).convert("RGBA")
 
 
 def anm2_frame_attrs(**kw):
@@ -258,83 +289,97 @@ def anm2_frame_attrs(**kw):
     return " ".join(f'{k}="{v}"' for k, v in base.items())
 
 
-def build_sheet(m, args, scale, center, size):
-    out = args.out
-    W, H = size
-    origin = ((0 - center[0]) * scale + W / 2, H / 2 + center[1] * scale)
+def frames_dir(args):
+    return REPO / "build" / "render_frames" / args.champ   # git-ignored, not copied into the game
+
+
+def build_frames(m, args, only):
+    """Render frames for the chosen animations into build/render_frames/<champ>/<Anim><Dir>/ (+ pivots.json)."""
+    import json
+    ss = args.supersample
+    px_per_unit = LU * POINTS_PER_WORLD * args.density * ss
+    bind_p, _ = m.skin(m.joint_matrices(None))
+    lo, hi = bind_p.min(0), bind_p.max(0)
+    extent = max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 1.6
+    side = int(extent * px_per_unit) // ss * ss
+    size = (side, side)
+    center = (0.0, (lo[1] + hi[1]) / 2)
+    origin = (side / 2, side / 2 + center[1] * px_per_unit)   # model origin (feet) in the hires canvas
     selfillum = m.cfg["self_illumination"]
-
-    def hires(anim, f, yaw):
-        p, n = m.skin(m.joint_matrices(anim, f))
-        return render(m, p, n, yaw, args.pitch, size, scale, center, selfillum)
-
-    ref = hires(m.load_anim(SHEET_ANIMS[0][1]), 0, 0)
-    bbox = ref.getbbox()
-    factor = args.pixel_height / (bbox[3] - bbox[1])
-    print("pixel factor", round(factor, 4))
-
-    frames = []   # (anim_name, img, pivot_x, pivot_y, delay)
-    anims = []    # (name, loop, [frame indices])
     for name, anm_name, every, loop in SHEET_ANIMS:
+        if only and name not in only:
+            continue
         a = m.load_anim(anm_name)
-        n_frames = max(1, int(a.duration))
         for dname, yaw in DIRS:
-            idx = []
-            for f in range(0, n_frames, every):
-                img = downscale(hires(a, f, yaw), factor)
-                bb = img.getbbox() or (0, 0, 1, 1)
-                crop = img.crop(bb)
-                px, py = origin[0] * factor - bb[0], origin[1] * factor - bb[1]
-                idx.append(len(frames))
-                frames.append((crop, round(px), round(py), every))
-            anims.append((name + dname, loop, idx))
-            print(name + dname, len(idx), "frames")
+            d = frames_dir(args) / (name + dname)
+            d.mkdir(parents=True, exist_ok=True)
+            meta = {"loop": loop, "delay": every, "frames": []}
+            for f in range(0, max(1, int(a.duration)), every):
+                png, side_json = d / f"{f:03d}.png", d / f"{f:03d}.json"
+                if not (png.is_file() and side_json.is_file()):      # resumable: skip frames already rendered
+                    p, n = m.skin(m.joint_matrices(a, f))
+                    img = soften(render(m, p, n, yaw, args.pitch, size, px_per_unit, center, selfillum), ss)
+                    bb = img.getbbox() or (0, 0, 1, 1)
+                    img.crop(bb).save(png)
+                    side_json.write_text(json.dumps([round(origin[0] / ss - bb[0]), round(origin[1] / ss - bb[1])]))
+                meta["frames"].append({"file": png.name, "pivot": json.loads(side_json.read_text())})
+            (d / "pivots.json").write_text(json.dumps(meta))
+            print(name + dname, len(meta["frames"]), "frames", flush=True)
 
-    # shelf-pack frames into one sheet
-    sheet_w = 1024
-    x = y = row_h = 0
-    places = []
-    for crop, _, _, _ in frames:
-        w, h = crop.size
-        if x + w > sheet_w:
-            x, y, row_h = 0, y + row_h + 1, 0
-        places.append((x, y))
-        x += w + 1
-        row_h = max(row_h, h)
-    sheet = Image.new("RGBA", (sheet_w, y + row_h + 1), (0, 0, 0, 0))
-    for (crop, _, _, _), (px, py) in zip(frames, places):
-        sheet.paste(crop, (px, py))
-    sheet.save(out / f"{args.champ}.png")
 
+def pack(args):
+    """Pack every build/render_frames/<champ>/<Anim><Dir> into its own sheet and write one .anm2 (one layer per sheet)."""
+    import json
+    out = args.out
+    dirs = sorted(p for p in frames_dir(args).iterdir() if (p / "pivots.json").is_file())
+    sheets, layers, anim_xml = [], [], []
+    for sid, d in enumerate(dirs):
+        meta = json.loads((d / "pivots.json").read_text())
+        crops = [Image.open(d / fr["file"]) for fr in meta["frames"]]
+        sheet_w = 2048
+        x = y = row_h = 0
+        places = []
+        for c in crops:
+            w, h = c.size
+            if x + w > sheet_w:
+                x, y, row_h = 0, y + row_h + 1, 0
+            places.append((x, y))
+            x += w + 1
+            row_h = max(row_h, h)
+        sheet = Image.new("RGBA", (sheet_w if y else x, y + row_h + 1), (0, 0, 0, 0))
+        for c, pl in zip(crops, places):
+            sheet.paste(c, pl)
+        fname = f"{args.champ}_{d.name}.png"
+        sheet.save(out / fname)
+        sheets.append(f'      <Spritesheet Path="{fname}" Id="{sid}"/>')
+        layers.append(f'      <Layer Name="{d.name}" Id="{sid}" SpritesheetId="{sid}"/>')
+        delay = meta["delay"]
+        total = delay * len(crops)
+        anim_xml.append(f'    <Animation Name="{d.name}" FrameNum="{total}" Loop="{str(meta["loop"]).lower()}">')
+        anim_xml.append(f'      <RootAnimation><Frame {anm2_frame_attrs(Delay=total)}/></RootAnimation>')
+        anim_xml.append(f'      <LayerAnimations><LayerAnimation LayerId="{sid}" Visible="true">')
+        for c, (cx, cy), fr in zip(crops, places, meta["frames"]):
+            pvx, pvy = fr["pivot"]
+            anim_xml.append(f'        <Frame {anm2_frame_attrs(XPivot=pvx, YPivot=pvy, XCrop=cx, YCrop=cy, Width=c.size[0], Height=c.size[1], Delay=delay)}/>')
+        anim_xml.append('      </LayerAnimation></LayerAnimations>')
+        anim_xml.append('      <NullAnimations/>')
+        anim_xml.append('      <Triggers/>')
+        anim_xml.append('    </Animation>')
+        print(fname, sheet.size)
     lines = ['<AnimatedActor>',
-             '  <Info CreatedBy="isaac-league render_champion.py" CreatedOn="" Version="1" Fps="30"/>',
-             '  <Content>',
-             f'    <Spritesheets><Spritesheet Path="{args.champ}.png" Id="0"/></Spritesheets>',
-             '    <Layers><Layer Name="body" Id="0" SpritesheetId="0"/></Layers>',
+             f'  <Info CreatedBy="isaac-league render_champion.py density={args.density}" CreatedOn="" Version="1" Fps="30"/>',
+             '  <Content>', '    <Spritesheets>', *sheets, '    </Spritesheets>',
+             '    <Layers>', *layers, '    </Layers>',
              '    <Nulls/>', '    <Events/>', '  </Content>',
-             f'  <Animations DefaultAnimation="IdleDown">']
-    for name, loop, idx in anims:
-        total = sum(frames[i][3] for i in idx)
-        lines.append(f'    <Animation Name="{name}" FrameNum="{total}" Loop="{str(loop).lower()}">')
-        lines.append(f'      <RootAnimation><Frame {anm2_frame_attrs(Delay=total)}/></RootAnimation>')
-        lines.append('      <LayerAnimations><LayerAnimation LayerId="0" Visible="true">')
-        for i in idx:
-            crop, pvx, pvy, delay = frames[i]
-            cx, cy = places[i]
-            lines.append(f'        <Frame {anm2_frame_attrs(XPivot=pvx, YPivot=pvy, XCrop=cx, YCrop=cy, Width=crop.size[0], Height=crop.size[1], Delay=delay)}/>')
-        lines.append('      </LayerAnimation></LayerAnimations>')
-        lines.append('      <NullAnimations/>')
-        lines.append('      <Triggers/>')
-        lines.append('    </Animation>')
-    lines += ['  </Animations>', '</AnimatedActor>', '']
+             '  <Animations DefaultAnimation="IdleDown">', *anim_xml, '  </Animations>', '</AnimatedActor>', '']
     (out / f"{args.champ}.anm2").write_text("\n".join(lines))
-    print("sheet", sheet.size, "frames", len(frames))
+    print("wrote", out / f"{args.champ}.anm2")
 
 
 # --------------------------------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["preview", "anim", "sheet"])
+    ap.add_argument("mode", choices=["preview", "anim", "frames", "pack", "speed"])
     ap.add_argument("--champ", default="aatrox")
     ap.add_argument("--out", type=pathlib.Path, help="default: mod/resources/gfx/generated (git-ignored)")
     ap.add_argument("--anim", default="aatrox_idle1")
@@ -343,6 +388,9 @@ def main():
     ap.add_argument("--hires", type=int, default=384)
     ap.add_argument("--pixel-height", type=int, default=44)
     ap.add_argument("--every", type=int, default=2, help="render every Nth animation frame")
+    ap.add_argument("--density", type=int, default=4, help="sprite pixels per Isaac screen point (mod draws at 1/density)")
+    ap.add_argument("--supersample", type=int, default=3)
+    ap.add_argument("--only", nargs="*", help="frames mode: only these Isaac animations (Idle Walk Attack)")
     args = ap.parse_args()
     generated = REPO / "mod" / "resources" / "gfx" / "generated"
     if args.out is None:
@@ -361,8 +409,16 @@ def main():
     size = (args.hires, args.hires)
     print("bounds", lo.round(1), hi.round(1))
 
-    if args.mode == "sheet":
-        build_sheet(m, args, scale, center, size)
+    if args.mode == "frames":
+        build_frames(m, args, args.only)
+        return
+    if args.mode == "pack":
+        pack(args)
+        return
+    if args.mode == "speed":
+        for name, anm_name, _, _ in SHEET_ANIMS:
+            if name == "Walk":
+                print(anm_name, "ground speed (League units/s at 1x):", round(ground_speed(m, anm_name), 1))
         return
 
     def frame(anim, f, yaw, tag):
