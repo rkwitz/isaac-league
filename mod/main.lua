@@ -14,6 +14,36 @@ local mod = RegisterMod("Isaac League", 1)
 local game = Game()
 
 ----------------------------------------------------------------------------------------------------
+-- Logging. Everything goes to the game's log.txt with an [IsaacLeague] prefix; play.bat copies log.txt
+-- into isaac-league/logs/ after every session. Errors inside callbacks are caught and logged once each.
+----------------------------------------------------------------------------------------------------
+local function log(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+    Isaac.DebugString("[IsaacLeague] " .. table.concat(parts, " "))
+end
+
+local loggedErrors = {}
+local function addCallback(id, fn, name, extra)
+    local function wrapped(...)
+        local ok, r = pcall(fn, ...)
+        if ok then return r end
+        local key = name .. ":" .. tostring(r)
+        if not loggedErrors[key] then
+            loggedErrors[key] = true
+            log("ERROR in", name, r)
+        end
+        return nil
+    end
+    if extra ~= nil then mod:AddCallback(id, wrapped, extra) else mod:AddCallback(id, wrapped) end
+end
+
+local once = {}
+local function logOnce(key, ...)
+    if not once[key] then once[key] = true; log(...) end
+end
+
+----------------------------------------------------------------------------------------------------
 -- Tuning. League numbers come from reference/league/aatrox/data_json/aatrox.json (patch 16.1).
 ----------------------------------------------------------------------------------------------------
 local LU = 0.2                      -- Isaac pixels per League unit (200-unit auto range ~= one 40 px tile)
@@ -30,7 +60,14 @@ local C = {
 ----------------------------------------------------------------------------------------------------
 -- State
 ----------------------------------------------------------------------------------------------------
-local AATROX = Isaac.GetPlayerTypeByName("Aatrox")   -- -1 if content/players.xml didn't load
+-- Custom characters get ids after the vanilla ones; anything else means content/players.xml didn't load.
+local AATROX = -1
+local function resolveAatrox()
+    local id = Isaac.GetPlayerTypeByName("Aatrox")
+    AATROX = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
+    return id
+end
+log("main.lua loaded; GetPlayerTypeByName('Aatrox') at load =", resolveAatrox())
 local forceAatrox = false                              -- set by the `aatrox` console command
 
 local S = {
@@ -137,6 +174,7 @@ local function onInputAction(_, entity, hook, action)
         return false
     end
 
+    logOnce("hook" .. action .. ":" .. hook, "input hook overriding action", action, "hook", hook)
     local key = REMAP[action]
     if key ~= nil then
         if hook == InputHook.IS_ACTION_TRIGGERED then return Input.IsButtonTriggered(key, ci) end
@@ -145,7 +183,7 @@ local function onInputAction(_, entity, hook, action)
     end
     return nil
 end
-mod:AddCallback(ModCallbacks.MC_INPUT_ACTION, onInputAction)
+addCallback(ModCallbacks.MC_INPUT_ACTION, onInputAction, "input")
 
 ----------------------------------------------------------------------------------------------------
 -- Per-frame logic
@@ -189,20 +227,30 @@ local function onPlayerUpdate(_, player)
         if S.markerTimer == 0 and S.marker and S.marker:Exists() then S.marker:Remove() end
     end
 end
-mod:AddCallback(ModCallbacks.MC_POST_PEFFECT_UPDATE, onPlayerUpdate)
+addCallback(ModCallbacks.MC_POST_PEFFECT_UPDATE, onPlayerUpdate, "playerUpdate")
 
 ----------------------------------------------------------------------------------------------------
 -- Render: cursor and debug text (placeholder until the HUD milestone)
 ----------------------------------------------------------------------------------------------------
+local lastAatroxState = nil
 local function onRender()
     local player = getPlayer()
-    if not isAatrox(player) then return end
+    if player == nil then return end
+    local on = isAatrox(player)
+    if on ~= lastAatroxState then
+        lastAatroxState = on
+        log("Aatrox controls", on and "ON" or "OFF", "| player type =", player:GetPlayerType(), "| Aatrox id =", AATROX,
+            "| forced =", forceAatrox)
+    end
+    Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", you are type " .. player:GetPlayerType()
+        .. (on and " [Aatrox controls]" or ""), 50, 30, 1, 1, 1, 0.6)
+    if not on then return end
     local m = Isaac.WorldToRenderPosition(Input.GetMousePosition(true))
     Isaac.RenderText("+", m.X - 3, m.Y - 6, 1, 0.3, 0.3, 1)
     local t = validTarget(S.attackTarget) and "attacking" or (S.moveTarget and "moving" or "idle")
     Isaac.RenderText("Aatrox (M1): " .. t, 50, 250, 1, 0.4, 0.4, 0.8)
 end
-mod:AddCallback(ModCallbacks.MC_POST_RENDER, onRender)
+addCallback(ModCallbacks.MC_POST_RENDER, onRender, "render")
 
 ----------------------------------------------------------------------------------------------------
 -- Lifecycle and debug command
@@ -222,26 +270,32 @@ local function saveSettings()
     Isaac.SaveModData(mod, autoAatrox and "autoaatrox=1" or "autoaatrox=0")
 end
 
-mod:AddCallback(ModCallbacks.MC_POST_NEW_ROOM, reset)
-mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
+addCallback(ModCallbacks.MC_POST_NEW_ROOM, reset, "newRoom")
+addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     reset()
     loadSettings()
+    local raw = resolveAatrox()
     local player = getPlayer()
-    Isaac.DebugString("[IsaacLeague] loaded, Aatrox player type = " .. tostring(AATROX))
+    log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
+        "| Aatrox id used =", AATROX, "| player type =", player:GetPlayerType(), "| autoaatrox =", autoAatrox)
+    if AATROX < 0 then
+        log("Aatrox character not registered: content/players.xml was not loaded or was rejected")
+    end
     if autoAatrox and not continued and AATROX >= 0 and player:GetPlayerType() ~= AATROX then
         pendingRestart = true   -- run the command next frame, not from inside the start callback
     end
-end)
+end, "gameStarted")
 
-mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function()
+addCallback(ModCallbacks.MC_POST_UPDATE, function()
     if pendingRestart then
         pendingRestart = false
-        Isaac.DebugString("[IsaacLeague] restarting as Aatrox")
-        Isaac.ExecuteCommand("restart " .. AATROX)
+        log("restarting as Aatrox: restart", AATROX)
+        log("restart returned:", Isaac.ExecuteCommand("restart " .. AATROX))
     end
-end)
+end, "postUpdate")
 
-mod:AddCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
+addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
+    log("console command:", cmd, params)
     if cmd == "aatrox" then
         forceAatrox = not forceAatrox
         reset()
@@ -251,4 +305,4 @@ mod:AddCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
         saveSettings()
         return "Auto-start as Aatrox " .. (autoAatrox and "on" or "off")
     end
-end)
+end, "command")
