@@ -1,0 +1,4 @@
+<!-- Aatrox as a selectable character. Placeholder art: reuses Isaac's red skin and portraits until the art milestone. -->
+<players root="gfx/characters/costumes/" portraitroot="gfx/ui/boss/" bigportraitroot="gfx/ui/stage/" nameimageroot="gfx/ui/boss/">
+	<player name="Aatrox" skin="character_001_isaac_red.png" portrait="playerportrait_01_isaac.png" bigportrait="playerportraitbig_01_isaac.png" nameimage="playername_01_isaac.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+</players>

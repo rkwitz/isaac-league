@@ -11,5 +11,10 @@ Read `README.md`, then `docs/ARCHITECTURE.md`, `docs/DESIGN.md` and `docs/ROADMA
 - League-style controls are the design (see `docs/DESIGN.md`): right-click to move, QWER at the cursor. Vanilla
   Isaac actions are remapped through `MC_INPUT_ACTION`, never by asking the player to edit their keybinds.
 - Shared tools across projects live in `../tools/`; don't duplicate them here.
-- Lua style: one module per ability/system under `mod/lua/`, loaded from `mod/main.lua` with `include`-style
-  `require`. Keep per-run state in a table saved with `Isaac.SaveModData`.
+- The authoritative API reference is the game's own `<Isaac>/tools/LuaDocs` and `resources/scripts/enums.lua`.
+- Lua style: everything lives in `mod/main.lua` (split into sections) until we've confirmed in-game how Afterbirth+
+  `require` resolves mod-relative paths. Keep per-run state in a table saved with `Isaac.SaveModData`.
+- Kit numbers come from `../reference/league/aatrox/data_json/aatrox.json`, never from memory. `LU` in main.lua converts
+  League units to Isaac pixels.
+- Install for testing: `python scripts/setup.py link` (junction) or `copy`. Debug console command `aatrox` forces
+  the controls on any character.
