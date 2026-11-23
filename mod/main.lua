@@ -13,6 +13,7 @@
 
 local mod = RegisterMod("Isaac League", 1)
 local game = Game()
+local SFX = SFXManager()
 
 ----------------------------------------------------------------------------------------------------
 -- Logging. Everything goes to the game's log.txt with an [IsaacLeague] prefix; play.bat copies log.txt
@@ -130,31 +131,159 @@ end
 
 local autoReach   -- defined with the passive below
 
--- Where the player should be walking this frame (nil to stand still), and whether it's a ground click.
-local function steeringGoal(player)
-    if validTarget(S.attackTarget) then
-        local reach = autoReach(player, S.attackTarget)
-        if player.Position:Distance(S.attackTarget.Position) <= reach then return nil, false end
-        return S.attackTarget.Position, false
-    end
-    S.attackTarget = nil
-    return S.moveTarget, true
+----------------------------------------------------------------------------------------------------
+-- Pathfinding, like League's click-to-move: A* over the room's grid around rocks, pits, poop and blocks
+-- (flying only walls stop him), then the path is pulled tight so he walks straight lines between corners.
+----------------------------------------------------------------------------------------------------
+local function blocked(room, i, flying)
+    if i < 0 or i >= room:GetGridSize() then return true end
+    local c = room:GetGridCollision(i)
+    if c == GridCollisionClass.COLLISION_NONE or c == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER then return false end
+    if flying then return c == GridCollisionClass.COLLISION_WALL end
+    return true
 end
 
--- Movement direction as four 0..1 action values (left, right, up, down).
+-- straight walk from a to b is clear for a body about `radius` wide
+local function clearLine(room, a, b, flying, radius)
+    local d = b - a
+    local len = d:Length()
+    if len < 1 then return true end
+    local px, py = -d.Y / len * radius, d.X / len * radius
+    local n = math.ceil(len / 10)
+    for i = 0, n do
+        local p = a + d * (i / n)
+        if blocked(room, room:GetGridIndex(p), flying)
+            or blocked(room, room:GetGridIndex(Vector(p.X + px, p.Y + py)), flying)
+            or blocked(room, room:GetGridIndex(Vector(p.X - px, p.Y - py)), flying) then
+            return false
+        end
+    end
+    return true
+end
+
+local function findPath(room, from, to, flying)
+    local W = room:GetGridWidth()
+    local start, goal = room:GetGridIndex(from), room:GetGridIndex(to)
+    if start < 0 or goal < 0 then return nil end
+    local exact = not blocked(room, goal, flying)
+    if not exact then   -- clicked on a rock: walk to the nearest open cell next to it
+        local best, bd = nil, math.huge
+        for dy = -3, 3 do
+            for dx = -3, 3 do
+                local i = goal + dx + dy * W
+                local gx, gy = goal % W + dx, math.floor(goal / W) + dy
+                if gx >= 0 and gx < W and gy >= 0 and not blocked(room, i, flying) then
+                    local dd = room:GetGridPosition(i):Distance(to)
+                    if dd < bd then best, bd = i, dd end
+                end
+            end
+        end
+        if not best then return nil end
+        goal = best
+    end
+    -- A* (rooms are at most 28x16 cells, so a plain open list is fine)
+    local function h(i) return room:GetGridPosition(i):Distance(room:GetGridPosition(goal)) / 40 end
+    local open, came, g, closed = { start }, {}, { [start] = 0 }, {}
+    local f = { [start] = h(start) }
+    local found = start == goal
+    local iter = 0
+    while #open > 0 and not found and iter < 2000 do
+        iter = iter + 1
+        local bi = 1
+        for k = 2, #open do if f[open[k]] < f[open[bi]] then bi = k end end
+        local cur = table.remove(open, bi)
+        closed[cur] = true
+        if cur == goal then found = true; break end
+        local cx, cy = cur % W, math.floor(cur / W)
+        for dy = -1, 1 do
+            for dx = -1, 1 do
+                if dx ~= 0 or dy ~= 0 then
+                    local nx = cx + dx
+                    local n = cur + dx + dy * W
+                    local diagOk = dx == 0 or dy == 0 or
+                        (not blocked(room, cur + dx, flying) and not blocked(room, cur + dy * W, flying))
+                    if nx >= 0 and nx < W and not closed[n] and diagOk and (n == start or not blocked(room, n, flying)) then
+                        local ng = g[cur] + ((dx ~= 0 and dy ~= 0) and 1.414 or 1)
+                        if g[n] == nil or ng < g[n] then
+                            if g[n] == nil then open[#open + 1] = n end
+                            g[n], f[n], came[n] = ng, ng + h(n), cur
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if not found then return nil end
+    local cells, c = {}, goal
+    while c ~= start do table.insert(cells, 1, c); c = came[c] end
+    local path = {}
+    for _, i in ipairs(cells) do path[#path + 1] = room:GetGridPosition(i) end
+    if exact then path[#path] = to end
+    if #path == 0 then path[1] = to end
+    return path
+end
+
+-- next point to walk toward on the way to `goal`, re-planning when the goal moves or he gets stuck
+local function followPath(player, goal)
+    local room = game:GetRoom()
+    local flying = player.CanFly
+    local frame = game:GetFrameCount()
+    local stale = S.path == nil or S.pathGoal == nil or S.pathGoal:Distance(goal) > 12 or S.pathFlying ~= flying
+        or (S.stuck or 0) > 12
+    if stale and frame - (S.pathFrame or -99) >= 3 then
+        S.path, S.pathGoal, S.pathFrame, S.pathFlying, S.stuck = findPath(room, player.Position, goal, flying), goal, frame, flying, 0
+    end
+    local path = S.path
+    if not path or #path == 0 then return goal, true end   -- unreachable: head straight at it
+    -- pull the path tight: aim at the farthest waypoint in a clear straight line
+    for k = #path, 2, -1 do
+        if clearLine(room, player.Position, path[k], flying, player.Size * 0.8) then
+            for _ = 1, k - 1 do table.remove(path, 1) end
+            break
+        end
+    end
+    if #path > 1 and player.Position:Distance(path[1]) < 10 then table.remove(path, 1) end
+    return path[1], #path == 1
+end
+
+-- Where the player should be walking this frame (nil to stand still), and whether that's the final point.
+local function steeringGoal(player)
+    local goal, isGround
+    if validTarget(S.attackTarget) then
+        local reach = autoReach(player, S.attackTarget)
+        if player.Position:Distance(S.attackTarget.Position) <= reach then S.path = nil; return nil, false, false end
+        goal, isGround = S.attackTarget.Position, false
+    else
+        S.attackTarget = nil
+        goal, isGround = S.moveTarget, true
+    end
+    if goal == nil then S.path = nil; return nil, false, false end
+    local wp, final = followPath(player, goal)
+    return wp, isGround and final, final
+end
+
+-- Movement direction as four 0..1 action values (left, right, up, down), worked out once per game frame
+-- (the input hook asks for it many times a frame).
+local steerCache = { frame = -1 }
 local function steering(player)
-    if S.moveLocked then return 0, 0, 0, 0 end   -- Q wind-up, E dash, R cast
-    local goal, isGround = steeringGoal(player)
+    if S.moveLocked then return 0, 0, 0, 0 end   -- Q wind-up, E dash
+    local frame = game:GetFrameCount()
+    if steerCache.frame == frame then return table.unpack(steerCache.v) end
+    steerCache.frame = frame
+    steerCache.v = { 0, 0, 0, 0 }
+    local goal, isGround, final = steeringGoal(player)
     if goal == nil then return 0, 0, 0, 0 end
     local dx, dy = goal.X - player.Position.X, goal.Y - player.Position.Y
     local dist = math.sqrt(dx * dx + dy * dy)
-    if dist <= C.arriveRadius then
-        if isGround then S.moveTarget = nil end
+    if dist <= C.arriveRadius and final then
+        if isGround then S.moveTarget, S.path = nil, nil end
         return 0, 0, 0, 0
     end
-    local scale = math.min(1, dist / C.slowRadius) / dist
+    if dist < 0.01 then return 0, 0, 0, 0 end
+    local scale = (final and math.min(1, dist / C.slowRadius) or 1) / dist
     local x, y = dx * scale, dy * scale
-    return math.max(0, -x), math.max(0, x), math.max(0, -y), math.max(0, y)
+    steerCache.v = { math.max(0, -x), math.max(0, x), math.max(0, -y), math.max(0, y) }
+    return table.unpack(steerCache.v)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -206,7 +335,7 @@ addCallback(ModCallbacks.MC_INPUT_ACTION, onInputAction, "input")
 --   * AD is Isaac's Damage stat: League "x% AD" ratios multiply player.Damage, and flat League damage is scaled
 --     by DMG_PER_LEAGUE (Isaac's 3.5 base Damage == Aatrox's 60 base AD).
 --   * League's "champions" are Isaac's bosses and champion enemies; everything else is a minion.
---   * Healing fills the Blood Well in League HP; every BLOOD_WELL_HP restores half a red heart (soul heart when full).
+--   * Aatrox has League HP instead of hearts (see the League health section); BLOOD_WELL_HP = League HP per half heart.
 --   Hitbox shapes (Q lengths/widths, W tether radius) are not in the client data; those are from the League wiki and
 --   marked "wiki" below.
 ----------------------------------------------------------------------------------------------------
@@ -253,19 +382,34 @@ local function resetKit()
     A.E = { cd = 0, dash = 0, dir = nil }
     A.R = { cd = 0, active = 0, total = 0, cast = 0 }
     A.P = { cd = 0, attacks = 0 }
-    A.well = 0
+    A.level, A.xp = 1, 0
+    A.rank = { Q = 0, W = 0, E = 0, R = 0 }   -- League: 1 skill point per level, Ctrl+key spends it
+    A.flashes = {}        -- Q impact flashes drawn on the ground: { stage, pos, dir, age }
+    A.hitstop = 0
     A.combat = 0          -- frames since he last fought (for unsheathed idle/run)
     A.hops = {}           -- knocked-up enemies: { e, frames, total, offset }
 end
 resetKit()
 
-local function charLevel()
-    local stage = game:GetLevel():GetStage()
-    return math.max(1, math.min(18, 1 + math.floor((stage - 1) * 17 / 10)))
+local function charLevel() return A.level end
+local function rankR() return math.max(1, A.rank.R) end
+local function at(t, rank) return t[math.max(1, rank) + 1] end
+
+-- League's experience curve: reaching level n+1 from n takes 180 + 100n XP (280 for level 2).
+local function xpToNext(level) return 180 + 100 * level end
+local function skillPoints()
+    return A.level - (A.rank.Q + A.rank.W + A.rank.E + A.rank.R)
 end
-local function rankBasic() return math.min(5, 1 + math.floor((charLevel() - 1) / 3.4)) end
-local function rankR() local l = charLevel(); return l >= 16 and 3 or (l >= 11 and 2 or 1) end
-local function at(t, rank) return t[rank + 1] end
+-- League's rules: basic abilities max at 5 and rank n needs level 2n-1; R unlocks at 6, 11 and 16.
+local gainXp    -- defined in the Experience section
+local saveRun   -- defined in the Lifecycle section
+
+local function canRankUp(k)
+    if skillPoints() <= 0 then return false end
+    local r = A.rank[k]
+    if k == "R" then return r < 3 and A.level >= 6 + 5 * r end
+    return r < 5 and A.level >= 2 * r + 1
+end
 
 local function isChampion(e)
     if e:IsBoss() then return true end
@@ -276,13 +420,17 @@ end
 local function adMult() return A.R.active > 0 and (1 + at(K.R.adAmp, rankR())) or 1 end
 local function ad(player) return player.Damage * adMult() end
 
+-- League health (see the Health section): H.hp / H.shield in League HP
+local H = { hp = 650, shield = 0, buffer = 0, iframes = 0, dead = false }
+local function maxHp(player)
+    -- Aatrox: 650 base + 114 per level; Isaac heart containers past his 3 add 108 each half heart
+    local bonus = player and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
+    return math.max(100, 650 + 114 * (A.level - 1) + bonus)
+end
+
 local function heal(player, leagueHp)
     if A.R.active > 0 then leagueHp = leagueHp * (1 + at(K.R.healAmp, rankR())) end
-    A.well = A.well + leagueHp
-    while A.well >= BLOOD_WELL_HP do
-        A.well = A.well - BLOOD_WELL_HP
-        if player:GetHearts() < player:GetEffectiveMaxHearts() then player:AddHearts(1) else player:AddSoulHearts(1) end
-    end
+    H.hp = math.min(maxHp(player), H.hp + leagueHp)
 end
 
 -- One blade hit. `ability` = true for Q/W (E's spell vamp, passive cooldown refund).
@@ -343,24 +491,25 @@ end
 ----------------------------------------------------------------------------------------------------
 local function castQ(player, aim)
     local Q = A.Q
-    if Q.cd > 0 or Q.windup > 0 or A.R.cast > 0 then return end
+    if A.rank.Q == 0 or Q.cd > 0 or Q.windup > 0 or A.R.cast > 0 then return end
     Q.dir = dirTo(player.Position, aim)
     Q.windup = frames(K.Q.windup)
     Q.window = 0
     S.attackTarget = nil
     local ult = A.R.active > 0
     playAction((ult and "aatrox_ult_q" or "aatrox_ground_q") .. Q.stage, 1, Q.dir, false)
-    log("Q" .. Q.stage, "rank", rankBasic())
+    log("Q" .. Q.stage, "rank", A.rank.Q)
+    SFX:Play(SoundEffect.SOUND_BIRD_FLAP, 0.9, 0, false, 0.55)   -- the greatsword's swing
 end
 
 local function qHits(player)
     local Q, shape = A.Q, K.Q.shapes[A.Q.stage]
-    local rank = rankBasic()
+    local rank = A.rank.Q
     local dmg = at(K.Q.base, rank) * DMG_PER_LEAGUE + at(K.Q.ratio, rank) * ad(player)
     dmg = dmg * (1 + K.Q.ramp * (Q.stage - 1))
     local origin, d = player.Position, Q.dir
     local perp = Vector(-d.Y, d.X)
-    local hit = 0
+    local hit, sweetHits = 0, 0
     local reach = shape.kind == "rect" and shape.len or (shape.dist + shape.radius)
     for _, e in ipairs(enemiesNear(origin, lu(reach) + 60)) do
         local rel = e.Position - origin
@@ -378,7 +527,15 @@ local function qHits(player)
         if inside then
             hit = hit + 1
             bladeHit(player, e, sweet and dmg * (1 + K.Q.sweet) or dmg, true)
-            if sweet then knockUp(e, K.Q.knockup) end
+            if sweet then
+                knockUp(e, K.Q.knockup)
+            elseif not e:IsBoss() then
+                -- the edge of the blade shoves them back
+                local away = shape.kind == "rect" and d or dirTo(origin + d * lu(shape.dist), e.Position)
+                e.Velocity = e.Velocity + away * 7
+                e:AddFreeze(EntityRef(player), 3)
+            end
+            sweetHits = sweetHits + (sweet and 1 or 0)
             Isaac.Spawn(EntityType.ENTITY_EFFECT, sweet and EffectVariant.BLOOD_EXPLOSION or EffectVariant.IMPACT, 0,
                 e.Position, Vector(0, 0), player)
         end
@@ -386,7 +543,15 @@ local function qHits(player)
     -- the slash itself, so you can see where it landed
     local tip = shape.kind == "rect" and origin + d * lu(shape.len * 0.8) or origin + d * lu(shape.dist)
     Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_SPLAT, 0, tip, Vector(0, 0), player)
-    game:ShakeScreen(Q.stage == 3 and 8 or 4)
+    A.flashes[#A.flashes + 1] = { stage = Q.stage, pos = origin, dir = d, age = 0 }
+    game:ShakeScreen(Q.stage == 3 and 14 or 8)
+    SFX:Play(Q.stage == 3 and SoundEffect.SOUND_HELLBOSS_GROUNDPOUND or SoundEffect.SOUND_FORESTBOSS_STOMPS, 1.0, 0, false,
+        Q.stage == 3 and 0.9 or 1.15)
+    if hit > 0 then
+        SFX:Play(SoundEffect.SOUND_MEAT_IMPACTS, 1.0, 0, false, 0.9)
+        A.hitstop = sweetHits > 0 and 5 or 3             -- the model holds the impact pose for a moment
+    end
+    if sweetHits > 0 then SFX:Play(SoundEffect.SOUND_SATAN_STOMP, 0.7, 0, false, 1.2) end
     if hit == 0 then
         local best, bd = nil, 1e9
         for _, e in ipairs(enemiesNear(origin, 400)) do
@@ -414,12 +579,12 @@ local function updateQ(player)
             if Q.stage < 3 then
                 Q.stage, Q.window = Q.stage + 1, frames(K.Q.window)
             else
-                Q.stage, Q.cd = 1, frames(at(K.Q.cd, rankBasic()))
+                Q.stage, Q.cd = 1, frames(at(K.Q.cd, A.rank.Q))
             end
         end
     elseif Q.window > 0 then
         Q.window = Q.window - 1
-        if Q.window == 0 then Q.stage, Q.cd = 1, frames(at(K.Q.cd, rankBasic())) end
+        if Q.window == 0 then Q.stage, Q.cd = 1, frames(at(K.Q.cd, A.rank.Q)) end
     elseif Q.cd > 0 then
         Q.cd = Q.cd - 1
     end
@@ -430,16 +595,17 @@ end
 ----------------------------------------------------------------------------------------------------
 local function castW(player, aim)
     local W = A.W
-    if W.cd > 0 or A.R.cast > 0 then return end
+    if A.rank.W == 0 or W.cd > 0 or A.R.cast > 0 then return end
     local d = dirTo(player.Position, aim)
-    W.cd = frames(at(K.W.cd, rankBasic()))
+    W.cd = frames(at(K.W.cd, A.rank.W))
     W.missile = { pos = player.Position + d * 0, dir = d, travelled = 0, delay = frames(K.W.castTime) }
     playAction("aatrox_channel", 2, d, true)
-    log("W rank", rankBasic())
+    log("W rank", A.rank.W)
+    SFX:Play(SoundEffect.SOUND_BONE_SNAP, 0.8, 0, false, 0.7)
 end
 
 local function wDamage(player)
-    return at(K.W.base, rankBasic()) * DMG_PER_LEAGUE + K.W.ratio * ad(player)
+    return at(K.W.base, A.rank.W) * DMG_PER_LEAGUE + K.W.ratio * ad(player)
 end
 
 local function updateW(player)
@@ -458,7 +624,8 @@ local function updateW(player)
                 for _, e in ipairs(enemiesNear(m.pos, lu(K.W.width) / 2 + 40)) do
                     if e.Position:Distance(m.pos) <= lu(K.W.width) / 2 + e.Size then
                         bladeHit(player, e, wDamage(player), true)
-                        local rank = rankBasic()
+                        local rank = A.rank.W
+                        SFX:Play(SoundEffect.SOUND_MEAT_IMPACTS, 0.9, 0, false, 0.8)
                         e:AddSlowing(EntityRef(player), frames(K.W.slowTime), 1 - at(K.W.slow, rank), Color(0.6, 0.2, 0.2, 1, 0, 0, 0))
                         W.tethered = { e = e, anchor = e.Position, left = frames(K.W.tether) }
                         W.missile = nil
@@ -493,15 +660,17 @@ end
 ----------------------------------------------------------------------------------------------------
 local function castE(player, aim)
     local E = A.E
-    if E.cd > 0 or E.dash > 0 or A.R.cast > 0 then return end
+    if A.rank.E == 0 or E.cd > 0 or E.dash > 0 or A.R.cast > 0 then return end
     local d = aim - player.Position
     local dist = math.max(lu(K.E.minRange), math.min(lu(K.E.range), d:Length()))
     E.dir = dirTo(player.Position, aim)
     local speed = perFrame(K.E.speed) + player.MoveSpeed * 4.5   -- League: 800 + his move speed
     E.speed = speed
     E.dash = math.max(1, math.floor(dist / speed + 0.5))
-    E.cd = frames(at(K.E.cd, rankBasic()))
-    S.attackTarget, S.moveTarget = S.attackTarget, nil
+    E.cd = frames(at(K.E.cd, A.rank.E))
+    S.attackTarget, S.moveTarget, S.path = S.attackTarget, nil, nil
+    E.gridColl, E.entColl = player.GridCollisionClass, player.EntityCollisionClass
+    SFX:Play(SoundEffect.SOUND_BIRD_FLAP, 1.0, 0, false, 0.8)
     if A.Q.windup == 0 then playAction(A.R.active > 0 and "aatrox_ult_spell_dash" or "aatrox_spell3_dash", 1, E.dir, false) end
     log("E")
 end
@@ -511,8 +680,20 @@ local function updateE(player)
     if E.cd > 0 then E.cd = E.cd - 1 end
     if E.dash > 0 then
         E.dash = E.dash - 1
+        -- over rocks, pits and enemies; only the room's outer walls stop him
+        player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
+        player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
         player.Velocity = E.dir * E.speed
-        if E.dash == 0 then player.Velocity = E.dir * 2 end
+        if E.dash == 0 then
+            player.Velocity = E.dir * 2
+            player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+            player.EntityCollisionClass = E.entColl or EntityCollisionClass.ENTCOLL_ALL
+            local room = game:GetRoom()
+            local coll = room:GetGridCollisionAtPos(player.Position)
+            if coll ~= GridCollisionClass.COLLISION_NONE and not (player.CanFly and coll == GridCollisionClass.COLLISION_PIT) then
+                player.Position = room:FindFreeTilePosition(player.Position, 0)   -- landed in a rock or pit
+            end
+        end
     end
 end
 
@@ -521,31 +702,40 @@ end
 ----------------------------------------------------------------------------------------------------
 local function castR(player)
     local R = A.R
-    if R.cd > 0 or R.active > 0 or R.cast > 0 then return end
-    R.cast = frames(K.R.castTime)
+    if A.rank.R == 0 or R.cd > 0 or R.active > 0 then return end
     R.cd = frames(at(K.R.cd, rankR()))
-    playAction("aatrox_spell4", 1, nil, false)
-    log("R rank", rankR())
+    -- League: no cast time; he keeps moving while the transformation plays
+    R.active, R.total = frames(K.R.duration), frames(K.R.duration)
+    for _, e in ipairs(enemiesNear(player.Position, lu(K.R.fearRadius))) do
+        e:AddFear(EntityRef(player), frames(isChampion(e) and K.R.champFear or K.R.minionFear))
+    end
+    A.rFlash = 0
+    game:ShakeScreen(12)
+    game:Darken(0.6, 40)
+    SFX:Play(SoundEffect.SOUND_SATAN_GROW, 1.0, 0, false, 1.0)
+    SFX:Play(SoundEffect.SOUND_MONSTER_ROAR_2, 0.8, 4, false, 0.8)
+    player:AddCacheFlags(CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED | CacheFlag.CACHE_FLYING)
+    player:EvaluateItems()
+    playAction("aatrox_spell4", 1.3, nil, true)
+    log("R rank", A.rank.R)
 end
 
 local function updateR(player)
     local R = A.R
     if R.cd > 0 then R.cd = R.cd - 1 end
-    if R.cast > 0 then
-        R.cast = R.cast - 1
-        if R.cast == 0 then
-            R.active, R.total = frames(K.R.duration), frames(K.R.duration)
-            for _, e in ipairs(enemiesNear(player.Position, lu(K.R.fearRadius))) do
-                e:AddFear(EntityRef(player), frames(isChampion(e) and K.R.champFear or K.R.minionFear))
-            end
-            game:ShakeScreen(10)
-            player:AddCacheFlags(CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED)
-            player:EvaluateItems()
-        end
-    elseif R.active > 0 then
+    if A.rFlash then A.rFlash = A.rFlash + 1; if A.rFlash > 20 then A.rFlash = nil end end
+    if R.active > 0 then
         R.active = R.active - 1
         if R.active % 10 == 0 or R.active == 0 then   -- speed decays over the first seconds
-            player:AddCacheFlags(CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED)
+            local flags = CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED
+            if R.active == 0 then
+                flags = flags | CacheFlag.CACHE_FLYING
+                local room = game:GetRoom()
+                if room:GetGridCollisionAtPos(player.Position) ~= GridCollisionClass.COLLISION_NONE then
+                    player.Position = room:FindFreeTilePosition(player.Position, 0)   -- R ended over a rock or pit
+                end
+            end
+            player:AddCacheFlags(flags)
             player:EvaluateItems()
         end
     end
@@ -561,17 +751,32 @@ local function rSpeedBonus()
 end
 
 addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
-    if not isAatrox(player) or A.R.active <= 0 then return end
-    if flag == CacheFlag.CACHE_DAMAGE then player.Damage = player.Damage * adMult() end
+    if not isAatrox(player) then return end
+    if flag == CacheFlag.CACHE_DAMAGE then
+        -- League: +5 AD per level (Aatrox's AD growth), then R's AD amp
+        player.Damage = (player.Damage + 5 * (A.level - 1) * DMG_PER_LEAGUE) * adMult()
+    end
+    if A.R.active <= 0 then return end
     if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * (1 + rSpeedBonus()) end
+    if flag == CacheFlag.CACHE_FLYING then player.CanFly = true end   -- R: wings, flies over rocks and pits
 end, "cache")
 
 -- Takedowns on champions (bosses / champion enemies) extend R
 if ModCallbacks.MC_POST_NPC_DEATH then
     addCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
+        local player = getPlayer()
+        if not isAatrox(player) then return end
         if A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
+        end
+        -- Experience: like League, every enemy that dies near you counts. Bigger enemies give more; bosses a lot.
+        if npc:IsEnemy() and not npc:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) and npc.MaxHitPoints > 0 then
+            local xp
+            if npc:IsBoss() then xp = 150 + npc.MaxHitPoints * 0.8
+            else xp = math.max(15, math.min(90, 8 + npc.MaxHitPoints * 1.6)) end
+            if npc:IsChampion() then xp = xp * 2 end
+            gainXp(player, xp)
         end
     end, "npcDeath")
 end
@@ -599,6 +804,140 @@ function autoReach(player, t)
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
+end
+
+----------------------------------------------------------------------------------------------------
+-- League health. Aatrox has League HP instead of hearts: Isaac's hearts are kept full and hidden
+-- (mod/resources/gfx/ui/ui_hearts.png is blank). A hit costs League HP (half a heart = 108 HP, more on later
+-- floors), red hearts heal, soul/black hearts become a shield. Hits are soaked with a temporary soul heart so
+-- Isaac still plays its hurt effects and gives its invincibility frames. At 0 HP Isaac's own death runs, so
+-- extra lives still work.
+----------------------------------------------------------------------------------------------------
+local function damageScale() return 1 + 0.12 * (game:GetLevel():GetStage() - 1) end
+local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / 650 end   -- a heart heals the same share as in Isaac
+
+addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, source, countdown)
+    local player = ent:ToPlayer()
+    if not player or not isAatrox(player) or H.dead then return nil end
+    local dmg = amount * BLOOD_WELL_HP * damageScale()
+    local fromShield = math.min(H.shield, dmg)
+    H.shield = H.shield - fromShield
+    H.hp = H.hp - (dmg - fromShield)
+    A.combat = frames(5)
+    log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
+    if H.hp <= 0 then
+        H.hp, H.dead = 0, true
+        player:AddSoulHearts(-player:GetSoulHearts())
+        player:AddHearts(-(player:GetHearts() - 1))   -- this hit takes the last half heart
+        return nil
+    end
+    player:AddSoulHearts(amount)
+    H.buffer = H.buffer + amount
+    return nil
+end, "takeDamage", EntityType.ENTITY_PLAYER)
+
+-- Red hearts heal League HP (hearts are always "full", so Isaac would refuse them)
+local RED_HEAL = { [HeartSubType.HEART_FULL] = 2, [HeartSubType.HEART_HALF] = 1, [HeartSubType.HEART_DOUBLEPACK] = 4,
+                   [HeartSubType.HEART_SCARED] = 2 }
+addCallback(ModCallbacks.MC_PRE_PICKUP_COLLISION, function(_, pickup, collider)
+    local player = collider:ToPlayer()
+    if not player or not isAatrox(player) or pickup.Variant ~= PickupVariant.PICKUP_HEART then return nil end
+    local halves = RED_HEAL[pickup.SubType]
+    if not halves or pickup.Price ~= 0 then return nil end
+    if H.hp >= maxHp(player) - 1 then return false end   -- full: leave it on the floor, like Isaac does
+    heal(player, halves * heartValue(player))
+    SFX:Play(SoundEffect.SOUND_VAMP_GULP, 1.0, 0, false, 1.0)
+    pickup:Remove()
+    return false
+end, "pickup")
+
+local function syncHealth(player)
+    local maxh = player:GetEffectiveMaxHearts()
+    if H.dead then
+        -- still standing a while after the killing blow: an extra life (or a blocked hit) brought him back
+        if player:IsDead() then H.deadFrames = 0 else H.deadFrames = (H.deadFrames or 0) + 1 end
+        if H.deadFrames > 45 then
+            H.dead, H.hp, H.shield, H.buffer, H.deadFrames = false, maxHp(player), 0, 0, 0
+            log("revived")
+        end
+        return
+    end
+    local soul = player:GetSoulHearts()
+    if soul > 0 and maxh > 0 then
+        local soaked = math.min(soul, H.buffer)
+        local picked = soul - soaked
+        if picked > 0 then H.shield = H.shield + picked * heartValue(player) end
+        player:AddSoulHearts(-soul)
+    end
+    H.buffer = 0
+    if player:GetHearts() < maxh then player:AddHearts(maxh - player:GetHearts()) end
+    -- League HP regen: Aatrox 3 HP per 5 s, +0.5 per level
+    H.hp = math.min(maxHp(player), H.hp + (3 + 0.5 * (A.level - 1)) / 5 / FPS)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Experience: League's curve; every enemy that dies counts (see MC_POST_NPC_DEATH above)
+----------------------------------------------------------------------------------------------------
+function gainXp(player, xp)
+    if A.level >= 18 then return end
+    A.xp = A.xp + xp
+    local up = false
+    while A.level < 18 and A.xp >= xpToNext(A.level) do
+        A.xp = A.xp - xpToNext(A.level)
+        A.level = A.level + 1
+        H.hp = H.hp + 114   -- levelling up grants the new HP, as in League
+        up = true
+    end
+    if up then
+        A.levelFlash = 0
+        SFX:Play(SoundEffect.SOUND_HOLY, 0.7, 0, false, 1.1)
+        player:AddCacheFlags(CacheFlag.CACHE_DAMAGE)
+        player:EvaluateItems()
+        log("level up:", A.level, "| skill points", skillPoints())
+        saveRun()
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Ability tooltips (shown when hovering the ability bar), with the current rank's numbers
+----------------------------------------------------------------------------------------------------
+local function fmt(v) return string.format(v >= 10 and "%.0f" or "%.1f", v) end
+
+local function rankLine(k, max)
+    local r = A.rank[k]
+    local line = "Rank " .. r .. "/" .. max
+    if canRankUp(k) then line = line .. "   (Ctrl+" .. k .. " to level up)" end
+    if r == 0 then line = line .. "   Not learned yet" end
+    return line
+end
+
+local function tooltips(player)
+    local adNow = ad(player)
+    local t = {}
+    t[0] = { "Deathbringer Stance", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(lerpLevel(K.P.cdFrom, K.P.cdTo)), fmt(100 * lerpLevel(K.P.hpFrom, K.P.hpTo))) }
+    local rq = A.rank.Q
+    local qd = at(K.Q.base, rq) * DMG_PER_LEAGUE + at(K.Q.ratio, rq) * adNow
+    t[1] = { "The Darkin Blade", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(qd), rankLine("Q", 5), fmt(at(K.Q.cd, rq))) }
+    local rw = A.rank.W
+    t[2] = { "Infernal Chains", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(K.W.base, rw) * DMG_PER_LEAGUE + K.W.ratio * adNow), fmt(100 * at(K.W.slow, rw)), rankLine("W", 5),
+        fmt(at(K.W.cd, rw))) }
+    t[3] = { "Umbral Dash", string.format(
+        "Passive: Aatrox heals for 16%% of the damage his abilities deal.\nActive: dashes toward the cursor, over rocks, pits and enemies. Can be used while winding up The Darkin Blade.\n%s   Cooldown %ss",
+        rankLine("E", 5), fmt(at(K.E.cd, A.rank.E))) }
+    local rr = rankR()
+    t[4] = { "World Ender", string.format(
+        "Aatrox unleashes his demonic form for 10s, fearing nearby enemies (3s, bosses 1s). He gains %s%% damage, %s%% movement speed decaying to %s%%, %s%% more healing, and flies over rocks and pits.\nKilling a boss or champion enemy extends it by 5s.\n%s   Cooldown %ss",
+        fmt(100 * at(K.R.adAmp, rr)), fmt(100 * (at(K.R.ms, rr) + at(K.R.msBurst, rr))), fmt(100 * at(K.R.ms, rr)),
+        fmt(100 * at(K.R.healAmp, rr)), rankLine("R", 3), fmt(at(K.R.cd, rr))) }
+    t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
+    t[6] = { "Card / Pill", "Press F to use your card or pill." }
+    return t
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -639,6 +978,19 @@ local function updateKit(player)
     local aim = Input.GetMousePosition(true)
     -- Q/W/E: holding the key shows the indicator, releasing casts (League's quick cast with indicator).
     -- Right-click while aiming cancels, as in League.
+    local ctrl = Input.IsButtonPressed(Keyboard.KEY_LEFT_CONTROL, ci) or Input.IsButtonPressed(Keyboard.KEY_RIGHT_CONTROL, ci)
+    if ctrl then
+        for _, k in ipairs({ "Q", "W", "E", "R" }) do
+            if Input.IsButtonTriggered(KEYS[k], ci) and canRankUp(k) then
+                A.rank[k] = A.rank[k] + 1
+                SFX:Play(SoundEffect.SOUND_POWERUP1, 0.6, 0, false, 1.3)
+                log("ranked up", k, "to", A.rank[k], "| level", A.level)
+                saveRun()
+            end
+        end
+        S.keyDown = {}
+        return true
+    end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -650,6 +1002,10 @@ local function updateKit(player)
     end
     if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
     if Input.IsButtonTriggered(KEYS.R, ci) then castR(player) end
+    return false
+end
+
+local function tickKit(player)
     updateQ(player)
     updateW(player)
     updateE(player)
@@ -658,6 +1014,11 @@ local function updateKit(player)
     if A.combat > 0 then A.combat = A.combat - 1 end
     updateHops()
     S.moveLocked = A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
+    for i = #A.flashes, 1, -1 do
+        A.flashes[i].age = A.flashes[i].age + 1
+        if A.flashes[i].age > 9 then table.remove(A.flashes, i) end
+    end
+    if A.hitstop > 0 then A.hitstop = A.hitstop - 1 end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -696,7 +1057,7 @@ local function updateModel(player, moving)
     if act then
         model.anim, model.time, model.flags = act.anim, act.t, 2
         if act.dir then model.goalYaw = yawOf(act.dir.X, act.dir.Y) end
-        act.t = act.t + act.rate / FPS
+        if A.hitstop == 0 then act.t = act.t + act.rate / FPS end
         if act.t >= act.len then S.action = nil end
     else
         local anim, cycle = locomotion(moving)
@@ -728,6 +1089,15 @@ end
 
 local function updateLook(player)
     loadLook()
+    -- moving/standing with hysteresis, so bumping into something doesn't flicker between run and idle
+    local v = player.Velocity:Length()
+    if v > 1.0 then S.moving, S.stillFrames = true, 0
+    elseif v < 0.5 then
+        S.stillFrames = (S.stillFrames or 0) + 1
+        if S.stillFrames >= 3 then S.moving = false end
+    end
+    if (S.moveTarget or validTarget(S.attackTarget)) and v < 0.3 and not S.moveLocked then S.stuck = (S.stuck or 0) + 1
+    else S.stuck = 0 end
     local base = "Idle"
     local t = S.attackTarget
     if S.attackAnim > 0 or (S.action and not S.action.interruptible) then
@@ -737,7 +1107,7 @@ local function updateLook(player)
             local dx, dy = t.Position.X - player.Position.X, t.Position.Y - player.Position.Y
             look.facing = dirName(dx, dy)
         end
-    elseif player.Velocity:Length() > 0.6 then
+    elseif S.moving then
         base = "Walk"
         look.facing = dirName(player.Velocity.X, player.Velocity.Y)
     end
@@ -795,7 +1165,9 @@ local function onPlayerUpdate(_, player)
         S.moveTarget, S.attackTarget = nil, nil
     end
 
+    syncHealth(player)
     updateKit(player)
+    tickKit(player)
     autoAttack(player)
     updateLook(player)
 
@@ -846,6 +1218,10 @@ local function drawIndicators(player)
         native.ground("arrow", p.X, p.Y, dir.X, dir.Y, dist * k, 4 * k, col[1], col[2], col[3], col[4])
     end
     if A.Q.windup > 0 and A.Q.dir then groundQ(A.Q.stage, pos, A.Q.dir, CAST_COLOR) end
+    for _, f in ipairs(A.flashes) do   -- the slash landing: a bright burst that fades
+        local a = 1 - f.age / 10
+        groundQ(f.stage, f.pos, f.dir, { 1.0, 0.55 + 0.4 * a, 0.25 + 0.5 * a, a })
+    end
     -- W: the chain in flight, then the tether area around where it hit
     local W = A.W
     if W.missile and W.missile.delay == 0 then
@@ -875,23 +1251,53 @@ end
 
 local function cdSec(frames) return frames / FPS end
 
+-- minimap: the floor's rooms you know about, sent as grid cells (13 wide), refreshed twice a second
+local mini = { frame = -99, rooms = {} }
+local function collectRooms()
+    local level = game:GetLevel()
+    local cur = level:GetCurrentRoomDesc()
+    local curIdx = cur and cur.SafeGridIndex or -1
+    local out = {}
+    local rooms = level:GetRooms()
+    for i = 0, rooms.Size - 1 do
+        local d = rooms:Get(i)
+        if d and d.GridIndex >= 0 then
+            local ok, shape, rtype = pcall(function() return d.Data.Shape, d.Data.Type end)
+            if not ok then shape, rtype = 1, 1 end
+            local visited, seen = d.VisitedCount > 0, d.DisplayFlags ~= 0
+            if visited or seen or d.SafeGridIndex == curIdx then
+                local flags = (visited and 1 or 0) | (d.SafeGridIndex == curIdx and 2 or 0) | (d.Clear and 8 or 0)
+                out[#out + 1] = { d.GridIndex % 13, math.floor(d.GridIndex / 13), shape, flags, rtype }
+            end
+        end
+    end
+    return out
+end
+
 local function drawHud(player)
-    local level = charLevel()
-    local hp = player:GetHearts() * BLOOD_WELL_HP
-    local maxhp = player:GetEffectiveMaxHearts() * BLOOD_WELL_HP
-    local shield = player:GetSoulHearts() * BLOOD_WELL_HP
-    native.hud(level, hp, maxhp, shield, A.well, BLOOD_WELL_HP)
-    local rank = rankBasic()
-    native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "")
+    local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
+    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints())
+    local function flags(k, extra)
+        local f = extra or 0
+        if A.rank[k] == 0 then f = f | 2 end
+        if canRankUp(k) then f = f | 4 end
+        return f
+    end
+    native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
-    native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, rank), A.Q.window > 0 and 1 or 0, "")
-    native.slot(2, "icon_w", cdSec(A.W.cd), at(K.W.cd, rank), 0, "")
-    native.slot(3, "icon_e", cdSec(A.E.cd), at(K.E.cd, rank), 0, "")
-    native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd), at(K.R.cd, rankR()), A.R.active > 0 and 1 or 0,
-        A.R.active > 0 and string.format("%.1f", A.R.active / FPS) or "")
-    native.slot(5, "", 0, 1, 0, "x" .. player:GetNumBombs())
+    native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
+    native.slot(2, "icon_w", cdSec(A.W.cd), at(K.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
+    native.slot(3, "icon_e", cdSec(A.E.cd), at(K.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd), at(K.R.cd, rankR()),
+        flags("R", A.R.active > 0 and 1 or 0), A.R.active > 0 and string.format("%.1f", A.R.active / FPS) or "", A.rank.R, 3)
+    native.slot(5, "isaac_bomb", 0, 1, 0, tostring(player:GetNumBombs()), 0, 0)
     local card, pill = player:GetCard(0), player:GetPill(0)
-    native.slot(6, "", 0, 1, 0, (card and card > 0) and "Card" or ((pill and pill > 0) and "Pill" or ""))
+    local icon = (card and card > 0) and "isaac_card" or ((pill and pill > 0) and "isaac_pill" or "")
+    native.slot(6, icon, 0, 1, 0, "", 0, 0)
+    for i, tt in pairs(tooltips(player)) do native.tooltip(i, tt[1], tt[2]) end
+    local frame = game:GetFrameCount()
+    if frame - mini.frame >= 15 or frame < mini.frame then mini.frame, mini.rooms = frame, collectRooms() end
+    for _, r in ipairs(mini.rooms) do native.room(r[1], r[2], r[3], r[4], r[5]) end
     native.cursor(enemyAt(Input.GetMousePosition(true)) and 1 or 0)
 end
 
@@ -929,7 +1335,7 @@ local function onRender()
     local r = A.R.active > 0 and ("R " .. string.format("%.1f", A.R.active / FPS) .. "s on") or cdText("R", A.R.cd)
     local p = passiveReady() and "Passive ready" or ("Passive " .. string.format("%.1f", A.P.cd / FPS))
     Isaac.RenderText(q .. "   " .. cdText("W", A.W.cd) .. "   " .. cdText("E", A.E.cd) .. "   " .. r, 120, 236, 1, 0.85, 0.75, 1)
-    Isaac.RenderText(p .. "   Blood Well " .. math.floor(100 * A.well / BLOOD_WELL_HP) .. "%   level " .. charLevel(),
+    Isaac.RenderText(p .. "   HP " .. math.floor(H.hp) .. "   level " .. charLevel(),
         120, 248, 1, 0.5, 0.5, 0.9)
 end
 addCallback(ModCallbacks.MC_POST_RENDER, onRender, "render")
@@ -942,18 +1348,42 @@ addCallback(ModCallbacks.MC_POST_RENDER, onRender, "render")
 local autoAatrox = true
 local pendingRestart = false
 
-local function loadSettings()
-    if Isaac.HasModData and not Isaac.HasModData(mod) then return end
-    local data = Isaac.LoadModData(mod)
-    if data == "autoaatrox=0" then autoAatrox = false end
+-- Save data: "key=value;..." with the auto-start setting and this run's level, XP, ranks and HP
+local function readSave()
+    local t = {}
+    if Isaac.HasModData and not Isaac.HasModData(mod) then return t end
+    for k, v in string.gmatch(Isaac.LoadModData(mod) or "", "(%w+)=([%-%d%.]+)") do t[k] = tonumber(v) end
+    return t
 end
 
-local function saveSettings()
-    Isaac.SaveModData(mod, autoAatrox and "autoaatrox=1" or "autoaatrox=0")
+local function loadSettings()
+    local t = readSave()
+    if t.autoaatrox == 0 then autoAatrox = false end
+end
+
+local function saveSettings() saveRun() end
+
+function saveRun()
+    local t = { autoaatrox = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
+                rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield) }
+    local parts = {}
+    for k, v in pairs(t) do parts[#parts + 1] = k .. "=" .. v end
+    Isaac.SaveModData(mod, table.concat(parts, ";"))
+end
+
+local function loadRun()
+    local t = readSave()
+    if not t.level then return end
+    A.level, A.xp = t.level, t.xp or 0
+    A.rank = { Q = t.rq or 0, W = t.rw or 0, E = t.re or 0, R = t.rr or 0 }
+    H.hp, H.shield = t.hp or 650, t.shield or 0
+    log("continued run: level", A.level, "ranks", A.rank.Q, A.rank.W, A.rank.E, A.rank.R, "hp", H.hp)
 end
 
 addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     reset()
+    S.path, mini.frame = nil, -99
+    if isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
     S.action = nil
 end, "newRoom")
@@ -961,7 +1391,9 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     reset()
     resetKit()
     S.action = nil
+    H.hp, H.shield, H.buffer, H.dead = 650, 0, 0, false
     loadSettings()
+    if continued then loadRun() end
     local raw = resolveAatrox()
     local player = getPlayer()
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
@@ -973,6 +1405,8 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
         pendingRestart = true   -- run the command next frame, not from inside the start callback
     end
 end, "gameStarted")
+
+addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function() if isAatrox(getPlayer()) then saveRun() end end, "gameExit")
 
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
     if pendingRestart then
@@ -988,6 +1422,9 @@ addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
         forceAatrox = not forceAatrox
         reset()
         return "Aatrox controls " .. (forceAatrox and "on" or "off")
+    elseif cmd == "aatroxxp" then
+        gainXp(getPlayer(), tonumber(params) or 280)
+        return "Aatrox level " .. A.level
     elseif cmd == "autoaatrox" then
         autoAatrox = not autoAatrox
         saveSettings()

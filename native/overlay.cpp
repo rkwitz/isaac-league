@@ -82,18 +82,22 @@ static const Tex* tex(const char* name) {
 // ------------------------------------------------------------------------------------------------
 struct Ground { std::string kind; float x, y, dx, dy, len, width, r, g, b, a; };
 struct Marker { float x, y, age; };
-struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; bool set = false; };
-struct Hud { bool set = false; int level; float hp, maxhp, shield, well, wellmax; std::string d, f; };
+struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; int rank = 0, maxrank = 0; bool set = false;
+              std::string tip_title, tip_body; };
+struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; };
+struct Room { int col, row, shape, flags, type; };
 
 static std::vector<Ground> g_ground;
 static std::vector<Marker> g_markers;
 static Slot g_slots[7];
 static Hud g_hud;
+static std::vector<Room> g_rooms;
 static bool g_cursor = false, g_cursor_enemy = false;
 
 void overlay_clear() {
     g_ground.clear(); g_markers.clear();
-    for (auto& s : g_slots) s.set = false;
+    for (auto& s : g_slots) { s.set = false; s.tip_title.clear(); }
+    g_rooms.clear();
     g_hud.set = false; g_cursor = false;
 }
 
@@ -119,18 +123,36 @@ static int l_marker(lua_State* L) {
     return 0;
 }
 
-// hud(level, hp, maxhp, shield, well, wellmax, d_text, f_text)   hp numbers in League HP
+// hud(level, hp, maxhp, shield, xp_fraction, skill_points)   hp numbers in League HP
 static int l_hud(lua_State* L) {
     g_hud.set = true;
     g_hud.level = (int)luaL_checknumber(L, 1);
     g_hud.hp = (float)luaL_checknumber(L, 2); g_hud.maxhp = (float)luaL_checknumber(L, 3);
     g_hud.shield = (float)luaL_optnumber(L, 4, 0);
-    g_hud.well = (float)luaL_optnumber(L, 5, 0); g_hud.wellmax = (float)luaL_optnumber(L, 6, 1);
-    g_hud.d = luaL_optlstring(L, 7, "", nullptr); g_hud.f = luaL_optlstring(L, 8, "", nullptr);
+    g_hud.xp = (float)luaL_optnumber(L, 5, 0);
+    g_hud.points = (int)luaL_optnumber(L, 6, 0);
     return 0;
 }
 
-// slot(index 0-6 = passive Q W E R D F, icon, cd, cdmax, flags, label)   flags: 1 highlight, 2 unavailable
+// tooltip(index, title, body)   shown while the cursor is over that slot; body lines split on \n
+static int l_tooltip(lua_State* L) {
+    int i = (int)luaL_checknumber(L, 1);
+    if (i < 0 || i > 6) return 0;
+    g_slots[i].tip_title = luaL_checklstring(L, 2, nullptr);
+    g_slots[i].tip_body = luaL_optlstring(L, 3, "", nullptr);
+    return 0;
+}
+
+// room(col, row, shape, flags, type)   minimap cell on the floor's 13-wide grid; flags 1 visited, 2 current, 8 clear
+static int l_room(lua_State* L) {
+    if (g_rooms.size() < 200)
+        g_rooms.push_back({(int)luaL_checknumber(L, 1), (int)luaL_checknumber(L, 2), (int)luaL_optnumber(L, 3, 1),
+                           (int)luaL_optnumber(L, 4, 0), (int)luaL_optnumber(L, 5, 1)});
+    return 0;
+}
+
+// slot(index 0-6 = passive Q W E R D F, icon, cd, cdmax, flags, label, rank, maxrank)
+//   flags: 1 highlight, 2 not learned (dimmed), 4 can be levelled up (Ctrl+key)
 static int l_slot(lua_State* L) {
     int i = (int)luaL_checknumber(L, 1);
     if (i < 0 || i > 6) return 0;
@@ -140,6 +162,8 @@ static int l_slot(lua_State* L) {
     s.cd = (float)luaL_optnumber(L, 3, 0); s.cdmax = (float)luaL_optnumber(L, 4, 1);
     s.flags = (int)luaL_optnumber(L, 5, 0);
     s.label = luaL_optlstring(L, 6, "", nullptr);
+    s.rank = (int)luaL_optnumber(L, 7, 0);
+    s.maxrank = (int)luaL_optnumber(L, 8, 0);
     return 0;
 }
 
@@ -156,6 +180,8 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_hud, 0);    lua_setfield(L, -2, "hud");
     lua_pushcclosure(L, l_slot, 0);   lua_setfield(L, -2, "slot");
     lua_pushcclosure(L, l_cursor, 0); lua_setfield(L, -2, "cursor");
+    lua_pushcclosure(L, l_tooltip, 0); lua_setfield(L, -2, "tooltip");
+    lua_pushcclosure(L, l_room, 0);   lua_setfield(L, -2, "room");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -383,6 +409,7 @@ static const float SLOT[7][4] = {
     {433, 30, 50, 50}, {489, 30, 50, 50},
 };
 static const char* KEY[7] = {"", "Q", "W", "E", "R", "D", "F"};
+static float g_slot_px[7][4];   // slot rectangles in pixels from the last HUD draw (for tooltips)
 
 static void cooldown_sweep(float x, float y, float w, float h, float frac) {
     // dark wedge over the part still on cooldown, shrinking clockwise from 12 o'clock like League
@@ -428,9 +455,15 @@ static void draw_hud(int w, int h, HDC dc) {
     for (int i = 0; i < 7; i++) {
         const Slot& sl = g_slots[i];
         float x = px + SLOT[i][0] * s, y = py + SLOT[i][1] * s, sw = SLOT[i][2] * s, sh = SLOT[i][3] * s;
+        g_slot_px[i][0] = x; g_slot_px[i][1] = y; g_slot_px[i][2] = sw; g_slot_px[i][3] = sh;
         float inset = 3 * s;
-        if (sl.set && !sl.icon.empty()) {
-            float a = (sl.flags & 2) ? 0.45f : 1.0f;
+        bool has_icon = sl.set && !sl.icon.empty() && tex(sl.icon.c_str());
+        if (sl.set && !sl.icon.empty() && !has_icon && i >= 5) {   // no Isaac icon exported yet: name it
+            text(dc, small, i == 5 ? "Bomb" : (sl.icon == "isaac_card" ? "Card" : "Pill"), x + sw / 2, y + sh * 0.35f, 1,
+                 0.9f, 0.85f, 0.7f);
+        }
+        if (has_icon) {
+            float a = (sl.flags & 2) ? 0.35f : 1.0f;
             image(sl.icon.c_str(), x + inset, y + inset, sw - 2 * inset, sh - 2 * inset, a);
             if (sl.cd > 0 && sl.cdmax > 0) {
                 cooldown_sweep(x + inset, y + inset, sw - 2 * inset, sh - 2 * inset, sl.cd / sl.cdmax);
@@ -448,8 +481,33 @@ static void draw_hud(int w, int h, HDC dc) {
                 glEnd();
             }
         }
-        if (sl.set && !sl.label.empty())
-            text(dc, small, sl.label.c_str(), x + sw / 2, y + sh / 2, 1, 1, 1, 1);
+        if (sl.set && !sl.label.empty()) {
+            if (i >= 5) text(dc, small, sl.label.c_str(), x + 6 * s, y + sh - 7 * s, 0, 1, 1, 1);   // bomb count, corner
+            else text(dc, small, sl.label.c_str(), x + sw / 2, y + sh / 2, 1, 1, 1, 1);
+        }
+        if (sl.set && sl.maxrank > 0) {   // rank pips under the icon, gold when learned
+            float pw2 = (sw - 10 * s) / sl.maxrank, py2 = y + sh + 3 * s;
+            glDisable(GL_TEXTURE_2D);
+            for (int r = 0; r < sl.maxrank; r++) {
+                if (r < sl.rank) glColor4f(0.95f, 0.78f, 0.3f, 1); else glColor4f(0.15f, 0.2f, 0.2f, 1);
+                float px0 = x + 5 * s + r * pw2;
+                glBegin(GL_QUADS);
+                glVertex2f(px0 + 1, py2); glVertex2f(px0 + pw2 - 1, py2);
+                glVertex2f(px0 + pw2 - 1, py2 + 3 * s); glVertex2f(px0 + 1, py2 + 3 * s);
+                glEnd();
+            }
+        }
+        if (sl.set && (sl.flags & 4)) {   // League's level-up "+" above the slot
+            float cx = x + sw / 2, cy = y - 9 * s, r = 8 * s;
+            glDisable(GL_TEXTURE_2D);
+            glColor4f(0.05f, 0.12f, 0.12f, 0.95f);
+            glBegin(GL_QUADS); glVertex2f(cx - r, cy - r); glVertex2f(cx + r, cy - r); glVertex2f(cx + r, cy + r); glVertex2f(cx - r, cy + r); glEnd();
+            glColor4f(0.95f, 0.8f, 0.3f, 1);
+            glLineWidth(std::max(1.0f, 1.2f * s));
+            glBegin(GL_LINE_LOOP); glVertex2f(cx - r, cy - r); glVertex2f(cx + r, cy - r); glVertex2f(cx + r, cy + r); glVertex2f(cx - r, cy + r); glEnd();
+            glLineWidth(std::max(1.5f, 2.5f * s));
+            glBegin(GL_LINES); glVertex2f(cx - r * 0.55f, cy); glVertex2f(cx + r * 0.55f, cy); glVertex2f(cx, cy - r * 0.55f); glVertex2f(cx, cy + r * 0.55f); glEnd();
+        }
         if (KEY[i][0]) text(dc, small, KEY[i], x + sw - 5 * s, y + sh - 6 * s, 2, 0.85f, 0.85f, 0.78f);
     }
 
@@ -469,16 +527,162 @@ static void draw_hud(int w, int h, HDC dc) {
     char buf[64];
     snprintf(buf, sizeof buf, g_hud.shield > 0 ? "%d / %d  (+%d)" : "%d / %d", (int)g_hud.hp, (int)g_hud.maxhp, (int)g_hud.shield);
     text(dc, num, buf, bx + bw / 2, hy + hh / 2, 1, 1, 1, 1);
-    bar("bar_red", bx, wy, bw, wh, g_hud.wellmax > 0 ? g_hud.well / g_hud.wellmax : 0);
-    snprintf(buf, sizeof buf, "Blood Well  %d / %d", (int)g_hud.well, (int)g_hud.wellmax);
-    text(dc, small, buf, bx + bw / 2, wy + wh / 2, 1, 1, 0.9f, 0.9f);
+    (void)wy; (void)wh;   // Aatrox has no resource, so League leaves this bar empty
 
     // portrait ring with the level badge, left of the bar
     float rs = s, rx = px - 118 * rs, ry = py + ph - 167 * rs;
     image("portrait", rx + (65 - 50) * rs, ry + (82 - 50) * rs, 100 * rs, 100 * rs);
     image("ring", rx, ry, 161 * rs, 167 * rs);
+    // experience: a purple arc around the portrait, clockwise from the top
+    {
+        float cx = rx + 65 * rs, cy = ry + 82 * rs, r0 = 53 * rs, r1 = 57 * rs;
+        float frac = std::max(0.0f, std::min(1.0f, g_hud.xp));
+        glDisable(GL_TEXTURE_2D);
+        glColor4f(0.62f, 0.35f, 0.95f, 0.95f);
+        glBegin(GL_TRIANGLE_STRIP);
+        int seg = 64;
+        for (int k = 0; k <= seg * frac; k++) {
+            float a = -1.5707963f + 6.2831853f * k / seg;
+            glVertex2f(cx + cosf(a) * r0, cy + sinf(a) * r0);
+            glVertex2f(cx + cosf(a) * r1, cy + sinf(a) * r1);
+        }
+        glEnd();
+    }
     snprintf(buf, sizeof buf, "%d", g_hud.level);
     text(dc, num, buf, rx + 112 * rs, ry + 132 * rs, 1, 1, 1, 1);
+    if (g_hud.points > 0) {
+        snprintf(buf, sizeof buf, "+%d", g_hud.points);
+        text(dc, small, buf, rx + 112 * rs, ry + 112 * rs, 1, 0.95f, 0.8f, 0.3f);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Minimap, bottom-right like League
+// ------------------------------------------------------------------------------------------------
+static void room_color(const Room& r) {
+    bool cur = r.flags & 2, visited = r.flags & 1;
+    float k = cur ? 1.0f : (visited ? 0.75f : 0.4f);
+    switch (r.type) {
+        case 5: glColor4f(0.85f * k, 0.15f * k, 0.12f * k, 0.95f); return;              // boss
+        case 4: glColor4f(0.95f * k, 0.8f * k, 0.25f * k, 0.95f); return;               // treasure
+        case 2: case 22: glColor4f(0.35f * k, 0.8f * k, 0.35f * k, 0.95f); return;      // shop
+        case 7: case 8: glColor4f(0.55f * k, 0.35f * k, 0.8f * k, 0.95f); return;       // secret
+        case 10: case 14: glColor4f(0.6f * k, 0.1f * k, 0.15f * k, 0.95f); return;      // curse, devil
+        case 15: glColor4f(0.9f * k, 0.9f * k, 1.0f * k, 0.95f); return;                // angel
+        default: glColor4f(0.55f * k, 0.62f * k, 0.6f * k, 0.95f); return;
+    }
+}
+
+static void draw_minimap(int w, int h) {
+    if (g_rooms.empty()) return;
+    float s = h / 1080.0f * 1.15f;
+    float size = 250 * s, x0 = w - size - 6 * s, y0 = h - size - 6 * s;
+    // frame: League's dark square with a gold edge
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.02f, 0.06f, 0.07f, 0.88f);
+    rect(x0, y0, size, size);
+    const Tex* fr = tex("minimap_frame");
+    if (fr) { image("minimap_frame", x0 - 8 * s, y0 - 8 * s, size + 16 * s, size + 16 * s); glDisable(GL_TEXTURE_2D); }
+    else {
+        glColor4f(0.75f, 0.62f, 0.35f, 1); glLineWidth(std::max(1.0f, 2 * s));
+        glBegin(GL_LINE_LOOP); glVertex2f(x0, y0); glVertex2f(x0 + size, y0); glVertex2f(x0 + size, y0 + size); glVertex2f(x0, y0 + size); glEnd();
+    }
+    // fit the known rooms
+    int minc = 99, maxc = -99, minr = 99, maxr = -99;
+    auto span = [](int shape, int& cw, int& ch) {
+        cw = (shape == 6 || shape == 7 || shape >= 8) ? 2 : 1;
+        ch = (shape == 4 || shape == 5 || shape >= 8) ? 2 : 1;
+    };
+    for (auto& r : g_rooms) {
+        int cw, ch; span(r.shape, cw, ch);
+        minc = std::min(minc, r.col); maxc = std::max(maxc, r.col + cw - 1);
+        minr = std::min(minr, r.row); maxr = std::max(maxr, r.row + ch - 1);
+    }
+    float inner = size - 24 * s;
+    float cell = std::min(inner / (maxc - minc + 1), inner / (maxr - minr + 1));
+    cell = std::min(cell, 34 * s);
+    float ox = x0 + (size - cell * (maxc - minc + 1)) / 2, oy = y0 + (size - cell * (maxr - minr + 1)) / 2;
+    float gap = std::max(1.0f, cell * 0.08f);
+    for (auto& r : g_rooms) {
+        int cw, ch; span(r.shape, cw, ch);
+        room_color(r);
+        for (int dy = 0; dy < ch; dy++)
+            for (int dx = 0; dx < cw; dx++) {
+                // L rooms: one quadrant missing (9 top-left, 10 top-right, 11 bottom-left, 12 bottom-right)
+                if ((r.shape == 9 && dx == 0 && dy == 0) || (r.shape == 10 && dx == 1 && dy == 0) ||
+                    (r.shape == 11 && dx == 0 && dy == 1) || (r.shape == 12 && dx == 1 && dy == 1)) continue;
+                float cx = ox + (r.col + dx - minc) * cell, cy = oy + (r.row + dy - minr) * cell;
+                // merge cells of the same room: only leave gaps on the room's outer edge
+                float l = dx == 0 ? gap : 0, t = dy == 0 ? gap : 0, rr = dx == cw - 1 ? gap : 0, b = dy == ch - 1 ? gap : 0;
+                rect(cx + l, cy + t, cell - l - rr, cell - t - b);
+            }
+        if (r.flags & 2) {   // you are here: white outline
+            float cx = ox + (r.col - minc) * cell, cy = oy + (r.row - minr) * cell;
+            glColor4f(1, 1, 1, 1); glLineWidth(std::max(1.0f, 2 * s));
+            glBegin(GL_LINE_LOOP);
+            glVertex2f(cx + gap, cy + gap); glVertex2f(cx + cw * cell - gap, cy + gap);
+            glVertex2f(cx + cw * cell - gap, cy + ch * cell - gap); glVertex2f(cx + gap, cy + ch * cell - gap);
+            glEnd();
+            glColor4f(0.95f, 0.85f, 0.4f, 1);
+            float mx = cx + cw * cell / 2, my = cy + ch * cell / 2, d = cell * 0.15f;
+            glBegin(GL_QUADS); glVertex2f(mx - d, my - d); glVertex2f(mx + d, my - d); glVertex2f(mx + d, my + d); glVertex2f(mx - d, my + d); glEnd();
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Tooltip: League style box above the hovered ability
+// ------------------------------------------------------------------------------------------------
+static std::vector<std::string> wrap(HDC dc, Font& f, const std::string& body, int maxw) {
+    std::vector<std::string> lines;
+    size_t start = 0;
+    while (start <= body.size()) {
+        size_t nl = body.find('\n', start);
+        std::string para = body.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
+        std::string line, word;
+        size_t i = 0;
+        while (i <= para.size()) {
+            if (i == para.size() || para[i] == ' ') {
+                std::string trial = line.empty() ? word : line + " " + word;
+                if (!line.empty() && text_width(dc, f, trial.c_str()) > maxw) { lines.push_back(line); line = word; }
+                else line = trial;
+                word.clear();
+            } else word += para[i];
+            i++;
+        }
+        lines.push_back(line);
+        if (nl == std::string::npos) break;
+        start = nl + 1;
+    }
+    return lines;
+}
+
+static void draw_tooltip(int w, int h, HDC dc, HWND wnd) {
+    POINT p;
+    if (!wnd || !GetCursorPos(&p) || !ScreenToClient(wnd, &p)) return;
+    for (int i = 0; i < 7; i++) {
+        const Slot& sl = g_slots[i];
+        const float* r = g_slot_px[i];
+        if (sl.tip_title.empty() || p.x < r[0] || p.x > r[0] + r[2] || p.y < r[1] || p.y > r[1] + r[3]) continue;
+        float s = h / 1080.0f * 1.15f;
+        Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
+        Font& body = font(dc, 0, std::max(9, (int)(13 * s)));
+        int bw = (int)(330 * s), pad = (int)(10 * s);
+        auto lines = wrap(dc, body, sl.tip_body, bw - 2 * pad);
+        float lh = body.px * 1.3f;
+        float th = pad * 2 + title.px * 1.6f + lines.size() * lh;
+        float x = std::min(std::max(4.0f, r[0] + r[2] / 2 - bw / 2), (float)w - bw - 4);
+        float y = r[1] - th - 14 * s;
+        glDisable(GL_TEXTURE_2D);
+        glColor4f(0.01f, 0.04f, 0.05f, 0.95f);
+        rect(x, y, (float)bw, th);
+        glColor4f(0.72f, 0.6f, 0.33f, 1); glLineWidth(std::max(1.0f, 1.5f * s));
+        glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + th); glVertex2f(x, y + th); glEnd();
+        text(dc, title, sl.tip_title.c_str(), x + pad, y + pad + title.px * 0.6f, 0, 0.96f, 0.86f, 0.55f);
+        float ly = y + pad + title.px * 1.6f + lh * 0.5f;
+        for (auto& ln : lines) { text(dc, body, ln.c_str(), x + pad, ly, 0, 0.85f, 0.88f, 0.86f); ly += lh; }
+        return;
+    }
 }
 
 static void draw_cursor(int w, int h, HWND wnd) {
@@ -502,7 +706,9 @@ void overlay_screen(int w, int h, HDC dc) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    draw_minimap(w, h);
     draw_hud(w, h, dc);
+    if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));
     if (g_cursor) draw_cursor(w, h, WindowFromDC(dc));
     glDisable(GL_BLEND);
 }

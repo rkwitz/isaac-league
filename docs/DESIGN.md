@@ -10,6 +10,7 @@ Status: draft for Ryan to review. Numbers are starting points to tune in play.
 | Right-click enemy | Walk into range and auto-attack | Same, plus a target lock; auto-attack fires when in range |
 | Q / W / E / R | Abilities, aimed at the cursor (quick cast) | `Input.IsButtonTriggered(Keyboard.KEY_Q, 0)` etc. |
 | S | Stop | Clears the move target |
+| Ctrl + Q/W/E/R | Rank up that ability with a skill point | League's level-up shortcut |
 | Space | Isaac active item (unchanged) | vanilla |
 | D | Place bomb (was E) | `MC_INPUT_ACTION` on `ACTION_BOMB`: true only while D is pressed |
 | F | Use card/pill (was Q) | same on `ACTION_PILLCARD` |
@@ -95,10 +96,17 @@ Q3 doesn't explode six times.
 Anything not on this list falls back to the generic rule (stats + flags). New items get added to the table as we
 test them.
 
-### Health and healing
-Isaac heals in half hearts, which is too coarse for League lifesteal. Aatrox's healing fills a **Blood Well** meter
-(his old passive's name). Each full meter restores half a red heart, or becomes a soul heart if he is at max red
-health. Healing-themed items fill it faster, and R boosts it.
+### Health, levels and XP (League style)
+Isaac's hearts are replaced by a League HP bar (650 + 114 per level for Aatrox; every extra heart container adds
+108 HP). Hits are converted to League damage (one half heart = 54 HP x a floor multiplier, +12% per floor) and come
+off a shield first, then HP. Isaac's heart HUD and minimap are hidden by transparent overrides in
+`mod/resources/gfx/ui/`; the overlay draws League's HP bar and minimap instead. Red hearts heal, soul/black hearts
+become a shield, and at 0 HP Isaac's own death (and revive items) take over. Healing (passive, Q sweet spots, R)
+goes straight into HP.
+
+Aatrox starts each run at level 1 and earns XP from kills (League's curve: 180 + 100 x level to the next level).
+Each level gives one skill point; hold **Ctrl + Q/W/E/R** to rank an ability up (R at 6/11/16, basics max 5, rank n
+needs level 2n-1). Hovering an ability on the bar shows its tooltip with the current numbers.
 
 ### Actives, batteries, transformations
 - The Space active stays Isaac's item, so you keep both systems.

@@ -3,7 +3,8 @@
 Writes mod/resources/gfx/generated/<champ>_hud.pak (git-ignored) from your own extracted League files:
   * the HUD frame pieces, cut out of League's clarity_hudatlas (run scripts/extract_league_ui.py first),
   * the champion's portrait and ability icons, and his ability indicator textures (scripts/extract_league.py),
-  * League's cursor and the green move-click arrow.
+  * League's cursor and the green move-click arrow,
+  * simple bomb/card/pill icons for the D and F slots, drawn here (no Isaac art needed).
 
     python scripts/export_hud.py [--champ aatrox]
 
@@ -15,7 +16,7 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render_champion import REPO, tex_to_image  # noqa: E402
@@ -34,7 +35,39 @@ HUD_ATLAS = [
     ("bar_blue", 2, 942, 459, 19),
     ("bar_orange", 2, 964, 459, 18),
     ("bar_white", 2, 986, 459, 18),
+    ("minimap_frame", 27, 90, 318, 311),  # the minimap's gold frame (transparent middle)
 ]
+
+
+
+
+def drawn_icons(size=64):
+    """Our own flat icons for the item slots, so D/F show a bomb and a card/pill."""
+    ss = size * 4
+    out = []
+    # bomb: dark sphere, highlight, fuse and spark
+    im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.ellipse((ss * .14, ss * .26, ss * .80, ss * .92), fill=(38, 40, 46, 255), outline=(10, 10, 12, 255), width=ss // 40)
+    d.ellipse((ss * .26, ss * .36, ss * .42, ss * .50), fill=(120, 124, 134, 255))
+    d.rectangle((ss * .50, ss * .20, ss * .64, ss * .34), fill=(70, 70, 76, 255))
+    d.line((ss * .57, ss * .22, ss * .66, ss * .10, ss * .78, ss * .08), fill=(170, 130, 70, 255), width=ss // 28)
+    d.ellipse((ss * .74, ss * .02, ss * .90, ss * .16), fill=(255, 200, 60, 255))
+    d.ellipse((ss * .78, ss * .05, ss * .86, ss * .13), fill=(255, 250, 200, 255))
+    out.append(("isaac_bomb", im.resize((size, size), Image.LANCZOS)))
+    # card: cream card with a red pip
+    im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((ss * .24, ss * .10, ss * .76, ss * .90), radius=ss // 14, fill=(236, 226, 200, 255),
+                        outline=(60, 40, 30, 255), width=ss // 36)
+    d.polygon([(ss * .5, ss * .32), (ss * .62, ss * .5), (ss * .5, ss * .68), (ss * .38, ss * .5)], fill=(190, 40, 40, 255))
+    out.append(("isaac_card", im.resize((size, size), Image.LANCZOS)))
+    # pill: two tone capsule
+    im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((ss * .14, ss * .34, ss * .86, ss * .66), radius=int(ss * .16), fill=(230, 230, 236, 255))
+    d.rounded_rectangle((ss * .14, ss * .34, ss * .52, ss * .66), radius=int(ss * .16), fill=(60, 130, 220, 255))
+    d.rectangle((ss * .34, ss * .34, ss * .52, ss * .66), fill=(60, 130, 220, 255))
+    d.rounded_rectangle((ss * .14, ss * .34, ss * .86, ss * .66), radius=int(ss * .16), outline=(30, 30, 40, 255), width=ss // 36)
+    out.append(("isaac_pill", im.resize((size, size), Image.LANCZOS)))
+    return out
 
 
 def load(path):
@@ -66,6 +99,7 @@ def main():
     images.append(("cursor", load(UI / "ux" / "cursors" / "hover_precise.tga")))
     images.append(("cursor_enemy", load(UI / "ux" / "cursors" / "hover_enemy_precise.tga")))
     images.append(("move_arrow", load(UI / "shared" / "particles" / "movement_indicator.tex")))
+    images += drawn_icons()
 
     with open(out, "wb") as f:
         f.write(b"ILHD" + struct.pack("<II", 1, len(images)))

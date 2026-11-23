@@ -20,6 +20,8 @@ reference/
 *.png
 !docs/**/*.png
 !mod/resources/gfx/placeholder/**/*.png
+# transparent overrides that hide Isaac's hearts and minimap (our own empty images)
+!mod/resources/gfx/ui/*.png
 
 # Editors and OS
 .vs/

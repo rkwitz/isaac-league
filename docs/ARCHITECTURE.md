@@ -36,7 +36,7 @@ isaac-league/
 scale)`; the hook then skins the `.l3d` model on the CPU, draws it with OpenGL into an 8x MSAA framebuffer and composites
 it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod falls back to the 2D sprites.
 `native/overlay.cpp` adds the League overlay: ability indicators and the green move-click arrows on the ground (drawn
-under the model), and the ability bar, health/Blood Well bars, portrait and League cursor on top. Lua queues them each
+under the model), and the ability bar (with tooltips), League HP/XP, portrait, minimap and League cursor on top. Lua queues them each
 frame (`ground`, `marker`, `hud`, `slot`, `cursor`). Isaac points map to window pixels by a fit of the mouse position
 in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn while the game is paused.
 `play.bat` installs the DLL (original kept as `Lua5.3.3r.dll.orig`); the native log is `<Isaac>/isaac-league-native.log`.
@@ -48,5 +48,6 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **Abilities**: state machine per ability, ticked in `MC_POST_PLAYER_UPDATE`; damage through `Entity:TakeDamage`
   with the player as source so on-hit items still count it.
 - **Stats**: `MC_EVALUATE_CACHE` turns Isaac stats into Aatrox numbers.
-- **HUD**: `MC_POST_RENDER` draws cooldown icons, Blood Well meter and the cursor.
+- **HUD**: Lua queues slots, tooltips, HP and minimap rooms each frame; the native overlay draws them. Isaac hearts/minimap are hidden by transparent PNG overrides in `mod/resources/gfx/ui/`.
+- **Movement**: right-click runs A* over the room grid (8-way, no corner cutting), flying during R ignores rocks and pits.
 - **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
