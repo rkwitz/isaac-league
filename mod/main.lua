@@ -906,7 +906,7 @@ local function fmt(v) return string.format(v >= 10 and "%.0f" or "%.1f", v) end
 local function rankLine(k, max)
     local r = A.rank[k]
     local line = "Rank " .. r .. "/" .. max
-    if canRankUp(k) then line = line .. "   (Ctrl+" .. k .. " to level up)" end
+    if canRankUp(k) then line = line .. "   (Ctrl+" .. k .. " or click the gold arrow to level up)" end
     if r == 0 then line = line .. "   Not learned yet" end
     return line
 end
@@ -971,6 +971,17 @@ end
 
 local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
 
+local function rankUp(k)
+    if not canRankUp(k) then
+        log("can't level", k, "| level", A.level, "| rank", A.rank[k], "| points", skillPoints())
+        return
+    end
+    A.rank[k] = A.rank[k] + 1
+    SFX:Play(SoundEffect.SOUND_POWERUP1, 0.6, 0, false, 1.3)
+    log("ranked up", k, "to", A.rank[k], "| level", A.level)
+    saveRun()
+end
+
 local CASTS = { Q = castQ, W = castW, E = castE }
 
 local function updateKit(player)
@@ -978,19 +989,30 @@ local function updateKit(player)
     local aim = Input.GetMousePosition(true)
     -- Q/W/E: holding the key shows the indicator, releasing casts (League's quick cast with indicator).
     -- Right-click while aiming cancels, as in League.
+    -- Level up: Ctrl+Q/W/E/R or a left-click on the gold button above the ability, as in League.
+    -- Edges are found from IsButtonPressed ourselves so a short tap is never missed.
     local ctrl = Input.IsButtonPressed(Keyboard.KEY_LEFT_CONTROL, ci) or Input.IsButtonPressed(Keyboard.KEY_RIGHT_CONTROL, ci)
+    S.rankDown = S.rankDown or {}
+    local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
+    if leftDown and not S.leftWasDown and native and native.hit then
+        local slot, plus = native.hit()
+        local k = ({ [1] = "Q", [2] = "W", [3] = "E", [4] = "R" })[slot]
+        if k and plus == 1 then rankUp(k) end
+    end
+    S.leftWasDown = leftDown
     if ctrl then
         for _, k in ipairs({ "Q", "W", "E", "R" }) do
-            if Input.IsButtonTriggered(KEYS[k], ci) and canRankUp(k) then
-                A.rank[k] = A.rank[k] + 1
-                SFX:Play(SoundEffect.SOUND_POWERUP1, 0.6, 0, false, 1.3)
-                log("ranked up", k, "to", A.rank[k], "| level", A.level)
-                saveRun()
-            end
+            local down = Input.IsButtonPressed(KEYS[k], ci)
+            if down and not S.rankDown[k] then rankUp(k) end
+            S.rankDown[k] = down
         end
-        S.keyDown = {}
+        -- remember held keys so letting go of Ctrl first doesn't also cast
+        for _, k in ipairs({ "Q", "W", "E" }) do S.keyDown[k] = Input.IsButtonPressed(KEYS[k], ci) end
+        S.rWasDown = Input.IsButtonPressed(KEYS.R, ci)
+        S.aiming = nil
         return true
     end
+    S.rankDown = {}
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -1001,7 +1023,9 @@ local function updateKit(player)
         S.keyDown[k] = down
     end
     if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
-    if Input.IsButtonTriggered(KEYS.R, ci) then castR(player) end
+    local rDown = Input.IsButtonPressed(KEYS.R, ci)
+    if rDown and not S.rWasDown then castR(player) end
+    S.rWasDown = rDown
     return false
 end
 

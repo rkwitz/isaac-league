@@ -36,38 +36,61 @@ HUD_ATLAS = [
     ("bar_orange", 2, 964, 459, 18),
     ("bar_white", 2, 986, 459, 18),
     ("minimap_frame", 27, 90, 318, 311),  # the minimap's gold frame (transparent middle)
+    ("levelup", 484, 197, 54, 55),        # gold level-up chevron button above an ability
+    ("levelup_hover", 543, 197, 54, 55),
 ]
 
 
 
 
+def slot_background(ss):
+    """A dark square like the backing of a League summoner spell icon: deep teal-blue, lighter in the middle."""
+    y, x = np.mgrid[0:ss, 0:ss] / (ss - 1) - 0.5
+    r = np.clip(np.sqrt(x * x + y * y) / 0.71, 0, 1)
+    top = np.array([70, 112, 140]); edge = np.array([8, 16, 24])
+    rgb = top * (1 - r[..., None]) ** 1.2 + edge * (1 - (1 - r[..., None]) ** 1.2)
+    rgb = rgb * (1.0 - 0.25 * (y[..., None] + 0.5))   # a touch darker at the bottom
+    a = np.full((ss, ss, 1), 255.0)
+    im = Image.fromarray(np.concatenate([rgb, a], axis=2).clip(0, 255).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, ss - 1, ss - 1), outline=(4, 8, 10, 255), width=max(2, ss // 48))
+    return im
+
+
 def drawn_icons(size=64):
-    """Our own flat icons for the item slots, so D/F show a bomb and a card/pill."""
+    """Our own icons for the item slots, so D/F show a bomb and a card/pill on a League-style square."""
     ss = size * 4
     out = []
     # bomb: dark sphere, highlight, fuse and spark
     im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.ellipse((ss * .14, ss * .26, ss * .80, ss * .92), fill=(38, 40, 46, 255), outline=(10, 10, 12, 255), width=ss // 40)
+    d.ellipse((ss * .14, ss * .26, ss * .80, ss * .92), fill=(38, 40, 46, 255), outline=(150, 158, 172, 255), width=ss // 40)
     d.ellipse((ss * .26, ss * .36, ss * .42, ss * .50), fill=(120, 124, 134, 255))
     d.rectangle((ss * .50, ss * .20, ss * .64, ss * .34), fill=(70, 70, 76, 255))
     d.line((ss * .57, ss * .22, ss * .66, ss * .10, ss * .78, ss * .08), fill=(170, 130, 70, 255), width=ss // 28)
     d.ellipse((ss * .74, ss * .02, ss * .90, ss * .16), fill=(255, 200, 60, 255))
     d.ellipse((ss * .78, ss * .05, ss * .86, ss * .13), fill=(255, 250, 200, 255))
-    out.append(("isaac_bomb", im.resize((size, size), Image.LANCZOS)))
+    out.append(("isaac_bomb", im))
     # card: cream card with a red pip
     im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((ss * .24, ss * .10, ss * .76, ss * .90), radius=ss // 14, fill=(236, 226, 200, 255),
                         outline=(60, 40, 30, 255), width=ss // 36)
     d.polygon([(ss * .5, ss * .32), (ss * .62, ss * .5), (ss * .5, ss * .68), (ss * .38, ss * .5)], fill=(190, 40, 40, 255))
-    out.append(("isaac_card", im.resize((size, size), Image.LANCZOS)))
+    out.append(("isaac_card", im))
     # pill: two tone capsule
     im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle((ss * .14, ss * .34, ss * .86, ss * .66), radius=int(ss * .16), fill=(230, 230, 236, 255))
     d.rounded_rectangle((ss * .14, ss * .34, ss * .52, ss * .66), radius=int(ss * .16), fill=(60, 130, 220, 255))
     d.rectangle((ss * .34, ss * .34, ss * .52, ss * .66), fill=(60, 130, 220, 255))
     d.rounded_rectangle((ss * .14, ss * .34, ss * .86, ss * .66), radius=int(ss * .16), outline=(30, 30, 40, 255), width=ss // 36)
-    out.append(("isaac_pill", im.resize((size, size), Image.LANCZOS)))
-    return out
+    out.append(("isaac_pill", im))
+    framed = []
+    for name, icon in out:
+        bg = slot_background(ss)
+        # shrink the art a little so it sits inside the square like a spell icon
+        art = icon.resize((int(ss * 0.86), int(ss * 0.86)), Image.LANCZOS)
+        bg.alpha_composite(art, ((ss - art.width) // 2, (ss - art.height) // 2))
+        framed.append((name, bg.resize((size, size), Image.LANCZOS)))
+    return framed
 
 
 def load(path):

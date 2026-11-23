@@ -17,6 +17,7 @@ typedef double lua_Number;
 void lua_pushcclosure(lua_State*, lua_CFunction, int);
 void lua_setfield(lua_State*, int, const char*);
 int lua_gettop(lua_State*);
+void lua_pushnumber(lua_State*, lua_Number);
 lua_Number luaL_checknumber(lua_State*, int);
 lua_Number luaL_optnumber(lua_State*, int, lua_Number);
 const char* luaL_checklstring(lua_State*, int, size_t*);
@@ -168,6 +169,7 @@ static int l_slot(lua_State* L) {
 }
 
 // cursor(over_enemy)
+static int l_hit(lua_State* L);
 static int l_cursor(lua_State* L) {
     g_cursor = true;
     g_cursor_enemy = luaL_optnumber(L, 1, 0) != 0;
@@ -180,6 +182,7 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_hud, 0);    lua_setfield(L, -2, "hud");
     lua_pushcclosure(L, l_slot, 0);   lua_setfield(L, -2, "slot");
     lua_pushcclosure(L, l_cursor, 0); lua_setfield(L, -2, "cursor");
+    lua_pushcclosure(L, l_hit, 0);    lua_setfield(L, -2, "hit");
     lua_pushcclosure(L, l_tooltip, 0); lua_setfield(L, -2, "tooltip");
     lua_pushcclosure(L, l_room, 0);   lua_setfield(L, -2, "room");
 }
@@ -409,7 +412,9 @@ static const float SLOT[7][4] = {
     {433, 30, 50, 50}, {489, 30, 50, 50},
 };
 static const char* KEY[7] = {"", "Q", "W", "E", "R", "D", "F"};
-static float g_slot_px[7][4];   // slot rectangles in pixels from the last HUD draw (for tooltips)
+static float g_slot_px[7][4];   // slot rectangles in pixels from the last HUD draw (for tooltips and clicks)
+static float g_plus_px[7][4];   // level-up buttons (w = 0 when not shown)
+static HWND g_wnd = nullptr;
 
 static void cooldown_sweep(float x, float y, float w, float h, float frac) {
     // dark wedge over the part still on cooldown, shrinking clockwise from 12 o'clock like League
@@ -497,16 +502,22 @@ static void draw_hud(int w, int h, HDC dc) {
                 glEnd();
             }
         }
-        if (sl.set && (sl.flags & 4)) {   // League's level-up "+" above the slot
-            float cx = x + sw / 2, cy = y - 9 * s, r = 8 * s;
-            glDisable(GL_TEXTURE_2D);
-            glColor4f(0.05f, 0.12f, 0.12f, 0.95f);
-            glBegin(GL_QUADS); glVertex2f(cx - r, cy - r); glVertex2f(cx + r, cy - r); glVertex2f(cx + r, cy + r); glVertex2f(cx - r, cy + r); glEnd();
-            glColor4f(0.95f, 0.8f, 0.3f, 1);
-            glLineWidth(std::max(1.0f, 1.2f * s));
-            glBegin(GL_LINE_LOOP); glVertex2f(cx - r, cy - r); glVertex2f(cx + r, cy - r); glVertex2f(cx + r, cy + r); glVertex2f(cx - r, cy + r); glEnd();
-            glLineWidth(std::max(1.5f, 2.5f * s));
-            glBegin(GL_LINES); glVertex2f(cx - r * 0.55f, cy); glVertex2f(cx + r * 0.55f, cy); glVertex2f(cx, cy - r * 0.55f); glVertex2f(cx, cy + r * 0.55f); glEnd();
+        g_plus_px[i][2] = 0;
+        if (sl.set && (sl.flags & 4)) {   // League's gold level-up chevron button above the slot (click or Ctrl+key)
+            float bs = std::max(18.0f, 0.62f * SLOT[2][2] * s), bx2 = x + (sw - bs) / 2, by2 = y - bs - 4 * s;
+            g_plus_px[i][0] = bx2; g_plus_px[i][1] = by2; g_plus_px[i][2] = bs; g_plus_px[i][3] = bs;
+            POINT mp; bool hover = false;
+            if (g_wnd && GetCursorPos(&mp) && ScreenToClient(g_wnd, &mp))
+                hover = mp.x >= bx2 && mp.x <= bx2 + bs && mp.y >= by2 && mp.y <= by2 + bs;
+            float pulse = 0.85f + 0.15f * sinf(GetTickCount() * 0.006f);
+            if (tex("levelup")) image(hover ? "levelup_hover" : "levelup", bx2, by2, bs, bs, hover ? 1.0f : pulse);
+            else {
+                glDisable(GL_TEXTURE_2D);
+                glColor4f(0.95f, 0.8f, 0.3f, pulse);
+                glBegin(GL_TRIANGLES);
+                glVertex2f(bx2 + bs * 0.2f, by2 + bs * 0.65f); glVertex2f(bx2 + bs * 0.5f, by2 + bs * 0.25f); glVertex2f(bx2 + bs * 0.8f, by2 + bs * 0.65f);
+                glEnd();
+            }
         }
         if (KEY[i][0]) text(dc, small, KEY[i], x + sw - 5 * s, y + sh - 6 * s, 2, 0.85f, 0.85f, 0.78f);
     }
@@ -696,6 +707,25 @@ static void draw_cursor(int w, int h, HWND wnd) {
     rect((float)p.x - size * 0.06f, (float)p.y - size * 0.06f, size, size);
 }
 
+// hit() -> slot index under the mouse (-1 none), and 1 when it is that slot's level-up button
+static int l_hit(lua_State* L) {
+    POINT p;
+    int idx = -1, plus = 0;
+    if (g_wnd && GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
+        for (int i = 0; i < 7 && idx < 0; i++) {
+            const float* b = g_plus_px[i];
+            if (b[2] > 0 && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]) { idx = i; plus = 1; }
+        }
+        for (int i = 0; i < 7 && idx < 0; i++) {
+            const float* r = g_slot_px[i];
+            if (r[2] > 0 && p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3]) idx = i;
+        }
+    }
+    lua_pushnumber(L, idx);
+    lua_pushnumber(L, plus);
+    return 2;
+}
+
 void overlay_screen(int w, int h, HDC dc) {
     if (!g_pak_tried) load_pak();
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
@@ -706,6 +736,7 @@ void overlay_screen(int w, int h, HDC dc) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    g_wnd = WindowFromDC(dc);
     draw_minimap(w, h);
     draw_hud(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));

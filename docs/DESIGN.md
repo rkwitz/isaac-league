@@ -105,7 +105,7 @@ become a shield, and at 0 HP Isaac's own death (and revive items) take over. Hea
 goes straight into HP.
 
 Aatrox starts each run at level 1 and earns XP from kills (League's curve: 180 + 100 x level to the next level).
-Each level gives one skill point; hold **Ctrl + Q/W/E/R** to rank an ability up (R at 6/11/16, basics max 5, rank n
+Each level gives one skill point; hold **Ctrl + Q/W/E/R** or click the gold arrow above the ability to rank it up (R at 6/11/16, basics max 5, rank n
 needs level 2n-1). Hovering an ability on the bar shows its tooltip with the current numbers.
 
 ### Actives, batteries, transformations
