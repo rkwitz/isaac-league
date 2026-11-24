@@ -82,7 +82,7 @@ static const Tex* tex(const char* name) {
 // Commands from Lua
 // ------------------------------------------------------------------------------------------------
 struct Ground { std::string kind; float x, y, dx, dy, len, width, r, g, b, a; };
-struct Marker { float x, y, age; };
+struct Marker { float x, y, age, r = 1, g = 1, b = 1; };
 struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; int rank = 0, maxrank = 0; bool set = false;
               std::string tip_title, tip_body; };
 struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; };
@@ -121,10 +121,11 @@ static int l_ground(lua_State* L) {
     return 0;
 }
 
-// marker(x, y, age_seconds)   League's green move-click arrows
+// marker(x, y, age_seconds [, r, g, b])   League's click arrows: green texture as is for moves, tinted red for attacks
 static int l_marker(lua_State* L) {
     if (g_markers.size() < 8)
-        g_markers.push_back({(float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2), (float)luaL_checknumber(L, 3)});
+        g_markers.push_back({(float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2), (float)luaL_checknumber(L, 3),
+                             (float)luaL_optnumber(L, 4, 1), (float)luaL_optnumber(L, 5, 1), (float)luaL_optnumber(L, 6, 1)});
     return 0;
 }
 
@@ -311,7 +312,10 @@ static void draw_marker(const Marker& m) {
     float k = std::min(1.0f, m.age / life);
     float alpha = k < 0.7f ? 1.0f : 1.0f - (k - 0.7f) / 0.3f;
     float dist = 16 * (1 - k) + 3, size = 13;          // arrows slide in toward the click point
-    glColor4f(1, 1, 1, alpha);
+    if (m.r < 0.99f || m.g < 0.99f || m.b < 0.99f) {
+        // the arrow texture is green: use its brightness for a red attack marker
+        glColor4f(m.r * 2.2f, m.g * 0.5f, m.b * 0.5f, alpha);
+    } else glColor4f(1, 1, 1, alpha);
     for (int i = 0; i < 4; i++) {
         float a = i * 1.5707963f + 0.785398f;            // diagonals, like League's four arrows
         float ux = -cosf(a), uy = -sinf(a);              // pointing toward the centre
@@ -606,29 +610,27 @@ static void draw_hud(int w, int h, HDC dc) {
 
     // portrait ring with the level badge, left of the bar
     float rs = s, rx = px - 118 * rs, ry = py + ph - 167 * rs;
-    image("portrait", rx + (65 - 50) * rs, ry + (82 - 50) * rs, 100 * rs, 100 * rs);
+    // measured from the ring art: portrait opening centred at (72, 78) radius 52; XP groove on the right at radius
+    // 70.5-75 from 32 deg (bottom) up to -57 deg (top); level badge centred at (108.5, 135)
+    image("portrait", rx + (72 - 52) * rs, ry + (78 - 52) * rs, 104 * rs, 104 * rs);
     image("ring", rx, ry, 161 * rs, 167 * rs);
-    // experience: a purple arc around the portrait, clockwise from the top
+    // experience: League's purple bar filling the ring's right-hand groove from the bottom up
     {
-        float cx = rx + 65 * rs, cy = ry + 82 * rs, r0 = 53 * rs, r1 = 57 * rs;
+        float cx = rx + 72 * rs, cy = ry + 78 * rs, r0 = 70.5f * rs, r1 = 75.0f * rs;
         float frac = std::max(0.0f, std::min(1.0f, g_hud.xp));
+        const float a0 = 32.0f * 3.14159265f / 180, a1 = -57.0f * 3.14159265f / 180;
         glDisable(GL_TEXTURE_2D);
-        glColor4f(0.62f, 0.35f, 0.95f, 0.95f);
         glBegin(GL_TRIANGLE_STRIP);
-        int seg = 64;
-        for (int k = 0; k <= seg * frac; k++) {
-            float a = -1.5707963f + 6.2831853f * k / seg;
-            glVertex2f(cx + cosf(a) * r0, cy + sinf(a) * r0);
-            glVertex2f(cx + cosf(a) * r1, cy + sinf(a) * r1);
+        int seg = 48, n = (int)(seg * frac + 0.5f);
+        for (int k = 0; k <= n; k++) {
+            float a = a0 + (a1 - a0) * k / seg;
+            glColor4f(0.45f, 0.22f, 0.85f, 0.95f); glVertex2f(cx + cosf(a) * r0, cy + sinf(a) * r0);
+            glColor4f(0.75f, 0.5f, 1.0f, 0.95f);   glVertex2f(cx + cosf(a) * r1, cy + sinf(a) * r1);
         }
         glEnd();
     }
     snprintf(buf, sizeof buf, "%d", g_hud.level);
-    text(dc, num, buf, rx + 112 * rs, ry + 132 * rs, 1, 1, 1, 1);
-    if (g_hud.points > 0) {
-        snprintf(buf, sizeof buf, "+%d", g_hud.points);
-        text(dc, small, buf, rx + 112 * rs, ry + 112 * rs, 1, 0.95f, 0.8f, 0.3f);
-    }
+    text(dc, num, buf, rx + 108.5f * rs, ry + 135 * rs, 1, 1, 1, 1);
 }
 
 // ------------------------------------------------------------------------------------------------

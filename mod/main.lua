@@ -51,7 +51,10 @@ end
 local LU = 0.2                      -- Isaac pixels per League unit (200-unit auto range ~= one 40 px tile)
 local C = {
     autoRange = 200 * LU,           -- AatroxBasicAttack castRange 200
-    autoDamageMult = 1.0,           -- auto-attack damage = player.Damage * this
+    autoDamageMult = 1.0,           -- auto-attack damage = player.Damage * this (League: 100% AD)
+    damageScale = 2.0,              -- every blade hit x this: Aatrox swings ~1/s where Isaac fires ~3 tears/s, so a
+                                    -- level 1 auto (60 AD) does 7, enough to kill flies and spiders in one hit
+    modelScale = 1.3,               -- draw the model this much bigger than League's proportions (ranges unchanged)
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
     slowRadius = 24,                -- start easing off inside this radius
@@ -89,6 +92,7 @@ local S = {
 
 local function reset()
     S.moveTarget, S.attackTarget, S.attackCooldown = nil, nil, 0
+    S.clickTarget, S.swing, S.dying = nil, nil, nil
     if S.marker and S.marker:Exists() then S.marker:Remove() end
     S.marker, S.markerTimer = nil, 0
 end
@@ -105,19 +109,73 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Helpers
 ----------------------------------------------------------------------------------------------------
+local function isFire(e) return e.Type == EntityType.ENTITY_FIREPLACE and e.HitPoints > 1 end
+
+-- Breakable terrain (poop, TNT) as an attack target: a small stand-in with the entity methods the kit uses.
+local BREAKABLE = { [GridEntityType.GRID_POOP] = true, [GridEntityType.GRID_TNT] = true }
+local function gridTarget(index)
+    local room = game:GetRoom()
+    local g = room:GetGridEntity(index)
+    if not g or not BREAKABLE[g:GetType()] then return nil end
+    local t = { isGrid = true, index = index, Position = room:GetGridPosition(index), Size = 14, MaxHitPoints = 1,
+                HitPoints = 1, Velocity = Vector(0, 0), Type = -1 }
+    function t:Exists()
+        local gg = game:GetRoom():GetGridEntity(self.index)
+        return gg ~= nil and gg.CollisionClass ~= GridCollisionClass.COLLISION_NONE
+    end
+    function t:IsDead() return not self:Exists() end
+    function t:IsVulnerableEnemy() return true end
+    function t:IsBoss() return false end
+    function t:TakeDamage(dmg)
+        local gg = game:GetRoom():GetGridEntity(self.index)
+        if gg then gg:Hurt(math.max(1, math.floor(dmg + 0.5))) end
+    end
+    return t
+end
+
 local function validTarget(e)
-    return e ~= nil and e:Exists() and not e:IsDead() and e:IsVulnerableEnemy()
+    if e == nil then return false end
+    if e.isGrid then return e:Exists() end
+    return e:Exists() and not e:IsDead() and (e:IsVulnerableEnemy() or isFire(e))
 end
 
 local function enemyAt(pos)
     local best, bestDist = nil, C.clickEnemyRadius
-    for _, e in ipairs(Isaac.FindInRadius(pos, C.clickEnemyRadius + 40, EntityPartition.ENEMY)) do
+    local function consider(e)
         if validTarget(e) then
             local d = e.Position:Distance(pos) - e.Size
             if d < bestDist then best, bestDist = e, d end
         end
     end
-    return best
+    for _, e in ipairs(Isaac.FindInRadius(pos, C.clickEnemyRadius + 40, EntityPartition.ENEMY)) do consider(e) end
+    for _, e in ipairs(Isaac.FindByType(EntityType.ENTITY_FIREPLACE, -1, -1, false, false)) do consider(e) end
+    if best then return best end
+    -- poop and TNT can be attacked like in Isaac (tears break them)
+    local room = game:GetRoom()
+    local i = room:GetGridIndex(pos)
+    if i >= 0 then return gridTarget(i) end
+    return nil
+end
+
+-- Melee can't swing through walls or rocks: the line to the target must be clear (pits are fine).
+local function lineOfSight(from, t)
+    local room = game:GetRoom()
+    local d = t.Position - from
+    local len = d:Length()
+    local stop = len - (t.Size or 10) - 8
+    local targetCell = t.isGrid and t.index or room:GetGridIndex(t.Position)
+    local n = math.ceil(len / 8)
+    for k = 1, n do
+        local along = len * k / n
+        if along > stop then break end
+        local i = room:GetGridIndex(from + d * (k / n))
+        if i ~= targetCell then
+            local c = room:GetGridCollision(i)
+            if c == GridCollisionClass.COLLISION_SOLID or c == GridCollisionClass.COLLISION_WALL
+                or c == GridCollisionClass.COLLISION_OBJECT then return false end
+        end
+    end
+    return true
 end
 
 local function showMarker(pos)
@@ -270,7 +328,9 @@ local function steeringGoal(player)
     local goal, isGround
     if validTarget(S.attackTarget) then
         local reach = autoReach(player, S.attackTarget)
-        if player.Position:Distance(S.attackTarget.Position) <= reach then S.path = nil; return nil, false, false end
+        if player.Position:Distance(S.attackTarget.Position) <= reach and lineOfSight(player.Position, S.attackTarget) then
+            S.path = nil; return nil, false, false
+        end
         goal, isGround = S.attackTarget.Position, false
     else
         S.attackTarget = nil
@@ -464,6 +524,8 @@ end
 
 -- One blade hit. `ability` = true for Q/W (E's spell vamp, passive cooldown refund).
 local function bladeHit(player, e, dmg, ability)
+    dmg = dmg * C.damageScale
+    if e.isGrid then e:TakeDamage(dmg); return end
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
     A.combat = frames(5)
     local leagueDmg = dmg / DMG_PER_LEAGUE
@@ -896,11 +958,14 @@ if ModCallbacks.MC_POST_NPC_DEATH then
         end
         -- Experience: like League, every enemy that dies near you counts. Bigger enemies give more; bosses a lot.
         if npc:IsEnemy() and not npc:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) and npc.MaxHitPoints > 0 then
+            -- tuned so a room of small enemies is worth about a League minion wave (level 2 after ~5 kills)
             local xp
-            if npc:IsBoss() then xp = 150 + npc.MaxHitPoints * 0.8
-            else xp = math.max(15, math.min(90, 8 + npc.MaxHitPoints * 1.6)) end
+            if npc:IsBoss() then xp = 300 + npc.MaxHitPoints * 0.5
+            else xp = math.max(30, math.min(150, 25 + npc.MaxHitPoints * 2.5)) end
             if npc:IsChampion() then xp = xp * 2 end
             gainXp(player, xp)
+            log("xp +" .. math.floor(xp), "from", npc.Type .. "." .. npc.Variant, "| level", A.level, "xp",
+                math.floor(A.xp) .. "/" .. xpToNext(A.level))
         end
     end, "npcDeath")
 end
@@ -953,6 +1018,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
+        S.dying = Isaac.GetFrameCount()
         play("sfx_Aatrox_Death3D_cast")
         S.voUntil = 0
         vo("vo_Aatrox_Death3D")
@@ -987,6 +1053,7 @@ local function syncHealth(player)
         if player:IsDead() then H.deadFrames = 0 else H.deadFrames = (H.deadFrames or 0) + 1 end
         if H.deadFrames > 45 then
             H.dead, H.hp, H.shield, H.buffer, H.deadFrames = false, maxHp(player), 0, 0, 0
+            S.dying, S.action = nil, nil
             log("revived")
         end
         return
@@ -1080,10 +1147,12 @@ local landSwing
 -- contact frame lines up with the end of the wind-up.
 function landSwing(player, sw)
     local t = sw.target
-    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
+    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 or not lineOfSight(player.Position, t) then return end
     bladeHit(player, t, ad(player) * C.autoDamageMult, false)
     if sw.passive then passiveHit(player, t) end
-    play(sw.snd .. "_OnHit")
+    local id = play(sw.snd .. "_OnHit")
+    logOnce("aahit", "auto attack landed:", math.floor(ad(player) * C.autoDamageMult * C.damageScale * 10) / 10, "damage, sound",
+        sw.snd .. "_OnHit", "id", id)
     fx("aa_hit_flash", t.Position, { w = 130, add = true, col = { 1, 0.65, 0.45 }, life = 0.2 })
     fx("aa_hit_splash", t.Position, { dir = sw.dir, w = 150, h = 75, add = true, col = GLOW, life = 0.2, sheet = { 4, 1 } })
 end
@@ -1105,6 +1174,7 @@ local function autoAttack(player)
     local t = S.attackTarget
     if not validTarget(t) or busy() then return end
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
+    if not lineOfSight(player.Position, t) then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear))
     local windup = math.max(2, math.floor(interval * 0.2 + 0.5))
     local anim, sndName
@@ -1112,7 +1182,7 @@ local function autoAttack(player)
     if A.R.active > 0 then
         anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
         sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
-    elseif passiveReady() then
+    elseif passiveReady() and not (t.isGrid or isFire(t)) then
         anim, sndName = "aatrox_passive_attack", "sfx_Aatrox_AatroxBasicAttack2"
         play("sfx_Aatrox_AatroxPassiveAttack_OnCast")
     else
@@ -1121,7 +1191,8 @@ local function autoAttack(player)
     end
     A.P.attacks = A.P.attacks + 1
     local dir = dirTo(player.Position, t.Position)
-    S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = passiveReady(), dir = dir }
+    local special = t.isGrid or isFire(t)
+    S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = passiveReady() and not special, dir = dir }
     play(sndName .. "_OnCast")
     S.attackCooldown = interval
     S.attackAnim = C.attackAnimFrames
@@ -1321,7 +1392,11 @@ local function onPlayerRender(_, player, offset)
     if native then
         local p = Isaac.WorldToScreen(player.Position)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
-        native.draw(p.X, p.Y, model.yaw, model.anim, model.time, model.scale, model.flags, m.X, m.Y)
+        local anim, time, flags = model.anim, model.time, model.flags
+        if S.dying then   -- League's death animation, held on its last frame
+            anim, time, flags = "aatrox_death", (Isaac.GetFrameCount() - S.dying) / 60, 2
+        end
+        native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags, m.X, m.Y)
         return
     end
     look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))
@@ -1342,8 +1417,16 @@ local function onPlayerUpdate(_, player)
             else vo(math.random() < 0.85 and "vo_Aatrox_Move2DStandard" or "vo_Aatrox_Move2DLong", 0.12) end
         end
         if enemy then
-            S.attackTarget, S.moveTarget = enemy, nil
+            if S.attackTarget ~= enemy or not S.rightWasDown then
+                S.clickTarget, S.clickFrame, S.clickPos = enemy, game:GetFrameCount(), nil   -- red arrows on it
+            end
+            -- keep the same stand-in for a grid target so a held click doesn't restart the swing
+            if not (enemy.isGrid and S.attackTarget and S.attackTarget.isGrid and S.attackTarget.index == enemy.index) then
+                S.attackTarget = enemy
+            end
+            S.moveTarget = nil
         else
+            S.clickTarget = nil
             S.attackTarget, S.moveTarget = nil, pos
             if not S.rightWasDown then showMarker(pos) end
         end
@@ -1418,7 +1501,7 @@ local function drawIndicators(player)
         local len = d:Length()
         if len < 2 then return end
         local mid = Isaac.WorldToScreen(from + d * 0.5)
-        native.fx("fx_w_chain_beam", mid.X, mid.Y, d.X, d.Y, lu(width) * k, len * k, 1, 1, 1, 1, 0, 1, 0, 0, 1, 1)   -- stretched along the chain
+        native.fx("fx_w_chain_beam", mid.X, mid.Y, d.X, d.Y, lu(width) * k, len * k, 1, 1, 1, 1, 0, 1, 0, 0, 1, len / lu(180))
     end
     if W.missile and W.missile.delay == 0 then
         chain(pos, W.missile.pos, 70)
@@ -1462,6 +1545,14 @@ local function drawIndicators(player)
         if age < 0.5 then
             local c = Isaac.WorldToScreen(S.clickPos)
             native.marker(c.X, c.Y, age)
+        end
+    end
+    -- attack click: League's arrows in red, closing in on the target
+    if S.clickTarget and validTarget(S.clickTarget) then
+        local age = (game:GetFrameCount() - S.clickFrame) / FPS
+        if age < 0.5 then
+            local c = Isaac.WorldToScreen(S.clickTarget.Position)
+            native.marker(c.X, c.Y, age, 1, 0.25, 0.2)
         end
     end
 end
