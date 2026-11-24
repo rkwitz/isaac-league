@@ -964,7 +964,7 @@ if ModCallbacks.MC_POST_NPC_DEATH then
             else xp = math.max(30, math.min(150, 25 + npc.MaxHitPoints * 2.5)) end
             if npc:IsChampion() then xp = xp * 2 end
             gainXp(player, xp)
-            log("xp +" .. math.floor(xp), "from", npc.Type .. "." .. npc.Variant, "| level", A.level, "xp",
+            log("xp +" .. math.floor(xp), "from", tostring(npc.Type) .. "." .. tostring(npc.Variant), "| level", A.level, "xp",
                 math.floor(A.xp) .. "/" .. xpToNext(A.level))
         end
     end, "npcDeath")
