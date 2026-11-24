@@ -83,6 +83,76 @@ def trs(t, r, s):
     return m
 
 
+class _V:
+    def __init__(self, x, y, z, w=None):
+        self.x, self.y, self.z, self.w = x, y, z, w
+
+
+class Clip:
+    """A loaded .anm with its frame count and per-joint key channels."""
+    def __init__(self, a):
+        self.anm, self.fps, self.tracks, self.duration = a, a.fps, a.tracks, a.duration
+        self.frame_count = anim_frames(a)
+        self.channels = {tr.joint_hash: track_channels(tr) for tr in a.tracks}
+
+
+def anim_frames(a):
+    """Frame count. pyritofile reports (max_time + 1) * fps for compressed clips, which overshoots."""
+    if a.signature == "r3d2canm":
+        return max(1, int(round((a.duration / a.fps - 1) * a.fps)) + 1) if a.fps else 1
+    return max(1, int(a.duration))
+
+
+def track_channels(tr):
+    """([(time, translate)], [(time, rotate)], [(time, scale)]) sorted by time, only the keys that set them."""
+    out = ([], [], [])
+    for t in sorted(tr.poses):
+        p = tr.poses[t]
+        for k, v in enumerate((p.translate, p.rotate, p.scale)):
+            if v is not None:
+                out[k].append((t, v))
+    return out
+
+
+def _bracket(keys, f):
+    if not keys:
+        return None
+    if f <= keys[0][0]:
+        return keys[0][1], keys[0][1], 0.0
+    if f >= keys[-1][0]:
+        return keys[-1][1], keys[-1][1], 0.0
+    lo, hi = 0, len(keys) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if keys[mid][0] <= f:
+            lo = mid
+        else:
+            hi = mid
+    (t0, a), (t1, b) = keys[lo], keys[hi]
+    return a, b, (f - t0) / (t1 - t0) if t1 > t0 else 0.0
+
+
+def sample_vec(keys, f):
+    br = _bracket(keys, f)
+    if br is None:
+        return None
+    a, b, u = br
+    return _V(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u)
+
+
+def sample_quat(keys, f):
+    br = _bracket(keys, f)
+    if br is None:
+        return None
+    a, b, u = br
+    qa, qb = np.array([a.x, a.y, a.z, a.w]), np.array([b.x, b.y, b.z, b.w])
+    if qa @ qb < 0:
+        qb = -qb
+    q = qa + (qb - qa) * u   # nlerp: keys are a frame or two apart
+    q /= np.linalg.norm(q) + 1e-12
+    return _V(*q)
+
+
 class Model:
     def __init__(self, champ):
         cfg = CHAMPS[champ]
@@ -118,26 +188,22 @@ class Model:
     def load_anim(self, name):
         a = _anm.ANM()
         a.read(str(self.base / "animations" / f"{name}.anm"))
-        return a
+        return Clip(a)
 
     def joint_matrices(self, anim=None, frame=0):
-        tracks = {}
-        if anim is not None:
-            for tr in anim.tracks:
-                tracks[tr.joint_hash] = tr
+        """Skinning matrices at a (possibly fractional) frame. Each channel (translate/rotate/scale) is
+        interpolated between its own keys: compressed clips (r3d2canm) key the channels separately and sparsely."""
+        chans = getattr(anim, "channels", None) or {}
         glob = [None] * len(self.skl.joints)
         order = sorted(range(len(self.skl.joints)), key=lambda i: self.skl.joints[i].id)
         for i in order:
             j = self.skl.joints[i]
             local = self.local_bind[i]
-            tr = tracks.get(j.hash)
-            if tr is not None and tr.poses:
-                times = sorted(tr.poses.keys())
-                key = min(times, key=lambda k: abs(k - frame))
-                p = tr.poses[key]
-                t = p.translate or j.local_translate
-                r = p.rotate or j.local_rotate
-                s = p.scale or j.local_scale
+            ch = chans.get(j.hash)
+            if ch is not None:
+                t = sample_vec(ch[0], frame) or j.local_translate
+                r = sample_quat(ch[1], frame) or j.local_rotate
+                s = sample_vec(ch[2], frame) or j.local_scale
                 local = trs(t, r, s)
             glob[i] = local if j.parent < 0 else glob[j.parent] @ local
         return np.stack([g @ ib for g, ib in zip(glob, self.ibind)])
@@ -262,7 +328,7 @@ def joint_world_positions(m, anim, frame, names):
 def ground_speed(m, anm_name, feet=("L_Toe", "R_Toe")):
     """League units/second the run cycle covers: how fast a planted foot slides backward at 1x playback."""
     a = m.load_anim(anm_name)
-    n = int(a.duration)
+    n = a.frame_count
     pos = [joint_world_positions(m, a, f, feet) for f in range(n)]
     speeds = []
     for foot in feet:
@@ -314,7 +380,7 @@ def build_frames(m, args, only):
             d = frames_dir(args) / (name + dname)
             d.mkdir(parents=True, exist_ok=True)
             meta = {"loop": loop, "delay": every, "frames": []}
-            for f in range(0, max(1, int(a.duration)), every):
+            for f in range(0, a.frame_count, every):
                 png, side_json = d / f"{f:03d}.png", d / f"{f:03d}.json"
                 if not (png.is_file() and side_json.is_file()):      # resumable: skip frames already rendered
                     p, n = m.skin(m.joint_matrices(a, f))
@@ -437,7 +503,7 @@ def main():
             frame(a, 0, yaw, f"{args.anim}_yaw{int(yaw)}")
     else:
         a = m.load_anim(args.anim)
-        n_frames = max(1, int(a.duration))  # pyritofile: duration is a frame count
+        n_frames = a.frame_count
         for yaw in args.yaw:
             for f in range(0, n_frames, args.every):
                 frame(a, f, yaw, f"{args.anim}_yaw{int(yaw)}_{f:03d}")

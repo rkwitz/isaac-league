@@ -57,7 +57,7 @@ local C = {
     modelScale = 1.3,               -- draw the model this much bigger than League's proportions (ranges unchanged)
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
-    slowRadius = 24,                -- start easing off inside this radius
+    slowRadius = 10,                -- ease off only this close (League stops dead, no glide)
     clickEnemyRadius = 24,          -- right-click this close to an enemy targets it
     markerFrames = 12,              -- how long the move marker stays
     attackAnimFrames = 16,          -- how long the Attack animation plays after an auto (frames)
@@ -450,8 +450,11 @@ local K = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 0)
 local ANIM_LEN = {
     aatrox_attack1 = 2.33, aatrox_attack3 = 2.37, aatrox_passive_attack = 1.03, aatrox_ult_attack1 = 1.4,
     aatrox_ult_attack2 = 1.4, aatrox_ground_q1 = 0.83, aatrox_ground_q2 = 0.97, aatrox_ground_q3 = 0.8,
-    aatrox_ult_q1 = 1.3, aatrox_ult_q2 = 1.47, aatrox_ult_q3 = 1.47, aatrox_channel = 2.0, aatrox_spell3_dash = 0.53,
+    aatrox_ult_q1 = 1.3, aatrox_ult_q2 = 1.47, aatrox_ult_q3 = 1.47, aatrox_channel = 1.03, aatrox_spell3_dash = 0.53,
     aatrox_ult_spell_dash = 0.5, aatrox_spell4 = 1.0, aatrox_ult_into = 1.67, aatrox_crit = 1.5,
+    -- stance transitions (TRANS below)
+    aatrox_idle_in_sheath = 1.17, aatrox_passive_into_idle1 = 0.97, aatrox_resheath_fullbody = 1.0,
+    aatrox_unsheath_to_passive = 0.87, aatrox_unsheath = 0.9,
 }
 -- Frame (at 30 fps) where the blade connects in each attack/slash animation, measured from the .anm files.
 -- League times its animations so this lands exactly when the damage does.
@@ -523,7 +526,17 @@ local function heal(player, leagueHp)
 end
 
 -- One blade hit. `ability` = true for Q/W (E's spell vamp, passive cooldown refund).
+-- Floating damage numbers like League's combat text (in League damage, i.e. before C.damageScale): white for
+-- basic attacks, orange for physical abilities.
+DMGTXT = {}
+local function damageNumber(e, leagueDmg, ability)
+    if leagueDmg < 1 or #DMGTXT > 40 then return end
+    DMGTXT[#DMGTXT + 1] = { pos = e.Position + Vector(math.random(-6, 6), 0), amount = math.floor(leagueDmg + 0.5),
+                            t0 = Isaac.GetFrameCount(), col = ability and { 1.0, 0.55, 0.18 } or { 1, 1, 1 } }
+end
+
 local function bladeHit(player, e, dmg, ability)
+    damageNumber(e, dmg / DMG_PER_LEAGUE, ability)
     dmg = dmg * C.damageScale
     if e.isGrid then e:TakeDamage(dmg); return end
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
@@ -593,12 +606,18 @@ local function play(name, vol)
     if id then SFX:Play(id, vol or 1, 0, false, 1) end
     return id
 end
--- voice lines: one at a time, like League
-local function vo(name, chance)
+-- Voice lines, one at a time like League. "2D" lines (move/attack chatter, only you hear them) never talk over
+-- another line; "3D" lines (abilities, kills, death) cut off chatter but not each other. Aatrox's long move lines
+-- run up to 17 s, so the check is the sound itself, not a timer.
+local function vo(name, chance, force)
     if chance and math.random() > chance then return end
-    local now = game:GetFrameCount()
-    if (S.voUntil or 0) > now then return end
-    if play(name, 1.0) then S.voUntil = now + frames(2.5) end
+    local cur = S.voId
+    if cur and SFX:IsPlaying(cur) then
+        if not force and (S.voIs3D or not name:find("3D")) then return end
+        SFX:Stop(cur)
+    end
+    local id = play(name, 1.0)
+    if id then S.voId, S.voIs3D = id, name:find("3D") ~= nil end
 end
 
 -- League ability effects: quads textured with Aatrox's particle textures (export_hud.py packs them as fx_*), drawn
@@ -893,8 +912,7 @@ local function castR(player)
     game:Darken(0.6, 40)
     play("sfx_Aatrox_AatroxR_OnBuffActivate_all")
     play("sfx_Aatrox_AatroxR_OnBuffActivate_player", 0.8)
-    S.voUntil = 0
-    vo("vo_Aatrox_AatroxR_cast3D")
+    vo("vo_Aatrox_AatroxR_cast3D", nil, true)
     fx("r_fear_shock", player.Position, { w = K.R.fearRadius * 0.6, add = true, col = GLOW, life = 0.6, grow = 2.4, layer = 0 })
     fx("basic_impact_ring", player.Position, { w = K.R.fearRadius * 0.4, add = true, col = GLOW, life = 0.5, grow = 4 })
     fx("magma_flash001", player.Position, { w = 260, add = true, life = 0.4, grow = 0.6 })
@@ -984,6 +1002,7 @@ local function passiveHit(player, e)
         bonus = math.min(bonus, K.P.monsterCap * DMG_PER_LEAGUE * player.Damage / 3.5)
     end
     e:TakeDamage(bonus, 0, EntityRef(player), 0)
+    damageNumber(e, bonus / DMG_PER_LEAGUE / C.damageScale, true)
     heal(player, bonus / DMG_PER_LEAGUE * (isChampion(e) and K.P.heal or K.P.minionHeal))
     A.P.cd = frames(lerpLevel(K.P.cdFrom, K.P.cdTo))
     fx("magma_flash001", e.Position, { w = 170, add = true, life = 0.3, grow = 0.5 })
@@ -1020,8 +1039,8 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
         H.hp, H.dead = 0, true
         S.dying = Isaac.GetFrameCount()
         play("sfx_Aatrox_Death3D_cast")
-        S.voUntil = 0
-        vo("vo_Aatrox_Death3D")
+        play("sfx_Death_Self", 0.8)   -- League's own "you died" sting
+        vo("vo_Aatrox_Death3D", nil, true)
         player:AddSoulHearts(-player:GetSoulHearts())
         player:AddHearts(-(player:GetHearts() - 1))   -- this hit takes the last half heart
         return nil
@@ -1054,6 +1073,7 @@ local function syncHealth(player)
         if H.deadFrames > 45 then
             H.dead, H.hp, H.shield, H.buffer, H.deadFrames = false, maxHp(player), 0, 0, 0
             S.dying, S.action = nil, nil
+            play("sfx_Respawn_respawn", 0.8)
             log("revived")
         end
         return
@@ -1086,7 +1106,7 @@ function gainXp(player, xp)
     end
     if up then
         A.levelFlash = 0
-        SFX:Play(SoundEffect.SOUND_HOLY, 0.7, 0, false, 1.1)
+        play("sfx_levelup_levelup", 0.8)   -- League's champion level-up swirl
         player:AddCacheFlags(CacheFlag.CACHE_DAMAGE)
         player:EvaluateItems()
         log("level up:", A.level, "| skill points", skillPoints())
@@ -1207,7 +1227,7 @@ local function rankUp(k)
         return
     end
     A.rank[k] = A.rank[k] + 1
-    SFX:Play(SoundEffect.SOUND_POWERUP1, 0.6, 0, false, 1.3)
+    play("sfx_hud_base_LevelUp_click", 0.8)   -- League's skill level-up button
     log("ranked up", k, "to", A.rank[k], "| level", A.level)
     saveRun()
 end
@@ -1305,6 +1325,20 @@ local function locomotion(moving)
     return moving and "aatrox_sheath_run01" or "aatrox_idle1", C.walkCycleSpeed
 end
 
+-- League's transition clips between stances (skin0.bin mBlendDataTable, TransitionClipBlendData): stopping after
+-- a sheathed run sheathes the sword into idle, leaving the passive stance re-sheathes, and so on. Every other
+-- change cross-fades over 0.1 s in the renderer (TimeBlendData). Moving cancels a transition, as in League.
+local TRANS = {
+    ["aatrox_sheath_run01>aatrox_idle1"] = "aatrox_idle_in_sheath",
+    ["aatrox_unsheath_idle1>aatrox_idle1"] = "aatrox_idle_in_sheath",
+    ["aatrox_passive_run>aatrox_passive_idle"] = "aatrox_passive_into_idle1",
+    ["aatrox_passive_idle>aatrox_idle1"] = "aatrox_resheath_fullbody",
+    ["aatrox_passive_run>aatrox_idle1"] = "aatrox_resheath_fullbody",
+    ["aatrox_unsheath_idle1>aatrox_passive_idle"] = "aatrox_unsheath_to_passive",
+    ["aatrox_unsheath_run01>aatrox_passive_idle"] = "aatrox_unsheath_to_passive",
+    ["aatrox_idle1>aatrox_unsheath_idle1"] = "aatrox_unsheath",
+}
+
 local function updateModel(player, moving)
     local speed = player.Velocity:Length() * FPS / LU
     local act = S.action
@@ -1316,6 +1350,12 @@ local function updateModel(player, moving)
         if act.t >= act.len then S.action = nil end
     else
         local anim, cycle = locomotion(moving)
+        local tr = not moving and TRANS[model.anim .. ">" .. anim]
+        if tr and ANIM_LEN[tr] then
+            playAction(tr, 1, nil, true)
+            model.anim, model.time, model.flags = tr, 0, 2
+            return
+        end
         if anim ~= model.anim then model.anim, model.time = anim, 0 end
         model.time = model.time + (moving and speed / cycle or 1) / FPS
         model.flags = 0
@@ -1445,6 +1485,9 @@ local function onPlayerUpdate(_, player)
     updateKit(player)
     tickKit(player)
     autoAttack(player)
+    -- League has no momentum: with no move order he stops dead instead of sliding on Isaac's friction
+    local l, r, u, d = steering(player)
+    if l + r + u + d == 0 and A.E.dash == 0 then player.Velocity = Vector(0, 0) end
     updateLook(player)
 
     if S.markerTimer > 0 then
@@ -1613,6 +1656,52 @@ end
 -- Render: cursor and debug text (placeholder until the HUD milestone)
 ----------------------------------------------------------------------------------------------------
 local lastAatroxState = nil
+----------------------------------------------------------------------------------------------------
+-- League health bars over enemies, with the chunk just lost shown light and draining (League's damage
+-- indicator), and floating damage numbers. Bosses and champion enemies get the big bar with level and ticks.
+----------------------------------------------------------------------------------------------------
+local BARS = {}   -- GetPtrHash -> { trail = shown lost fraction, last = last hp fraction, hold = frame it starts draining }
+local function drawUnitBars()
+    if not native.unitbar then return end
+    local now = Isaac.GetFrameCount()   -- 60 per second
+    local seen = {}
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP, so the ticks match the numbers
+    for _, e in ipairs(Isaac.GetRoomEntities()) do
+        if e:IsVulnerableEnemy() and e:IsActiveEnemy(false) and not e:IsDead() and e.MaxHitPoints > 0
+                and e.Visible and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
+            local h = GetPtrHash(e)
+            seen[h] = true
+            local frac = math.max(0, math.min(1, e.HitPoints / e.MaxHitPoints))
+            local b = BARS[h]
+            if not b then b = { trail = frac, last = frac, hold = now }; BARS[h] = b end
+            if frac < b.last then b.hold = now + 15 end          -- League holds the lost chunk ~0.25 s
+            if frac > b.trail then b.trail = frac end
+            if now >= b.hold then b.trail = math.max(frac, b.trail - 0.025) end
+            b.last = frac
+            local big = e:IsBoss() or (e:ToNPC() and e:ToNPC():IsChampion())
+            local p = Isaac.WorldToScreen(e.Position + e.PositionOffset)
+            local k = screenScale(e.Position)
+            local width = big and 34 or math.max(14, math.min(26, e.Size * 1.3))
+            local above = (e.Size * 1.6 + 16) * k
+            native.unitbar(p.X, p.Y - above, width, frac, b.trail, big and 1 or 0,
+                big and math.max(1, math.min(18, charLevel() + (e:IsBoss() and 1 or 0))) or 0, e.MaxHitPoints / hpUnit)
+        end
+    end
+    for h in pairs(BARS) do if not seen[h] then BARS[h] = nil end end
+    -- damage numbers: pop, rise and fade over ~0.9 s
+    for i = #DMGTXT, 1, -1 do
+        local d = DMGTXT[i]
+        local age = (now - d.t0) / 60
+        if age > 0.9 then table.remove(DMGTXT, i)
+        else
+            local p = Isaac.WorldToScreen(d.pos)
+            local pop = 1.35 - 0.35 * math.min(1, age / 0.12)
+            local a = age < 0.5 and 1 or 1 - (age - 0.5) / 0.4
+            native.text(p.X, p.Y - 26 - age * 22, tostring(d.amount), 9 * pop, d.col[1], d.col[2], d.col[3], a)
+        end
+    end
+end
+
 local function onRender()
     local player = getPlayer()
     if player == nil then return end
@@ -1633,6 +1722,7 @@ local function onRender()
             if ok then native.screen(w, h) end
         end
         drawIndicators(player)
+        drawUnitBars()
         drawHud(player)
         return
     end

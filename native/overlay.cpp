@@ -89,6 +89,10 @@ struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int point
 struct Room { int col, row, shape, flags, type; };
 struct Fx { std::string tex; float x, y, dx, dy, w, h, a, r, g, b; int mode, layer; float u0, v0, u1, v1; };
 static std::vector<Fx> g_fx;
+struct UnitBar { float x, y, w, frac, lost, maxhp, shield; int kind, level; };
+struct FloatText { std::string s; float x, y, size, r, g, b, a; };
+static std::vector<UnitBar> g_bars;
+static std::vector<FloatText> g_texts;
 static int g_click_slot = -1;   // level-up button clicked since Lua last asked
 static bool g_lmb_prev = false;
 
@@ -100,7 +104,7 @@ static std::vector<Room> g_rooms;
 static bool g_cursor = false, g_cursor_enemy = false;
 
 void overlay_clear() {
-    g_ground.clear(); g_markers.clear(); g_fx.clear();
+    g_ground.clear(); g_markers.clear(); g_fx.clear(); g_bars.clear(); g_texts.clear();
     for (auto& s : g_slots) { s.set = false; s.tip_title.clear(); }
     g_rooms.clear();
     g_hud.set = false; g_cursor = false;
@@ -197,6 +201,32 @@ static int l_fx(lua_State* L) {
 }
 
 // screen(w, h)   Isaac's screen size in points, used to place the model before the mouse has calibrated the mapping
+// unitbar(x, y, width, hp_frac, lost_frac, kind, level, maxhp_league, shield_frac)   League health bar over a unit.
+//   x, y: bar centre in points; kind 0 minion/monster (thin), 1 champion/boss (thick, level box, 100-HP ticks);
+//   lost_frac >= hp_frac: the chunk just lost, drawn lighter while it drains (League's damage indicator)
+static int l_unitbar(lua_State* L) {
+    if (g_bars.size() >= 64) return 0;
+    UnitBar b;
+    b.x = (float)luaL_checknumber(L, 1); b.y = (float)luaL_checknumber(L, 2); b.w = (float)luaL_checknumber(L, 3);
+    b.frac = (float)luaL_checknumber(L, 4); b.lost = (float)luaL_optnumber(L, 5, b.frac);
+    b.kind = (int)luaL_optnumber(L, 6, 0); b.level = (int)luaL_optnumber(L, 7, 0);
+    b.maxhp = (float)luaL_optnumber(L, 8, 0); b.shield = (float)luaL_optnumber(L, 9, 0);
+    g_bars.push_back(b);
+    return 0;
+}
+
+// text(x, y, string, size_points, r, g, b, a)   floating combat text, centred on x, y (points)
+static int l_text(lua_State* L) {
+    if (g_texts.size() >= 64) return 0;
+    FloatText t;
+    t.x = (float)luaL_checknumber(L, 1); t.y = (float)luaL_checknumber(L, 2);
+    t.s = luaL_checklstring(L, 3, nullptr);
+    t.size = (float)luaL_optnumber(L, 4, 8); t.r = (float)luaL_optnumber(L, 5, 1); t.g = (float)luaL_optnumber(L, 6, 1);
+    t.b = (float)luaL_optnumber(L, 7, 1); t.a = (float)luaL_optnumber(L, 8, 1);
+    g_texts.push_back(t);
+    return 0;
+}
+
 static int l_screen(lua_State* L) {
     set_screen_points((float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2));
     return 0;
@@ -220,6 +250,8 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_screen, 0); lua_setfield(L, -2, "screen");
     lua_pushcclosure(L, l_tooltip, 0); lua_setfield(L, -2, "tooltip");
     lua_pushcclosure(L, l_room, 0);   lua_setfield(L, -2, "room");
+    lua_pushcclosure(L, l_unitbar, 0); lua_setfield(L, -2, "unitbar");
+    lua_pushcclosure(L, l_text, 0);   lua_setfield(L, -2, "text");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -816,6 +848,67 @@ static int l_hit(lua_State* L) {
     return 2;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Unit health bars and floating combat text
+// ------------------------------------------------------------------------------------------------
+static void solid(float x, float y, float w, float h, float r, float g, float b, float a) {
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(r, g, b, a);
+    rect(x, y, w, h);
+}
+
+static void draw_unit_bars(HDC dc) {
+    float k = map_scale();   // pixels per point
+    for (auto& b : g_bars) {
+        bool big = b.kind == 1;
+        float bw = b.w * k, bh = (big ? 5.0f : 3.0f) * k, pad = std::max(1.0f, 0.6f * k);
+        float lvl = big ? bh + 2 * pad : 0;             // level box on the left of champion bars
+        float px, py;
+        map_point(b.x, b.y, px, py);
+        float x = px - (bw + lvl) / 2 + lvl, y = py - bh / 2;
+        float f = std::max(0.0f, std::min(1.0f, b.frac)), lost = std::max(f, std::min(1.0f, b.lost));
+        float sh = std::max(0.0f, std::min(1.0f - f, b.shield));
+        // frame: black border, dark well
+        solid(x - pad - lvl, y - pad, bw + lvl + 2 * pad, bh + 2 * pad, 0.02f, 0.02f, 0.03f, 0.92f);
+        solid(x, y, bw, bh, 0.16f, 0.05f, 0.05f, 0.95f);
+        // the chunk just lost (light, drains toward the fill), then the health itself in League's enemy red
+        if (lost > f) solid(x + bw * f, y, bw * (lost - f), bh, 1.0f, 0.86f, 0.78f, 0.95f);
+        const Tex* red = tex("bar_red");
+        if (red) { bind(red); glColor4f(1, 1, 1, 1); rect(x, y, bw * f, bh, 0, 0, f, 1); }
+        else solid(x, y, bw * f, bh, 0.82f, 0.13f, 0.11f, 1);
+        if (sh > 0) solid(x + bw * f, y, bw * sh, bh, 0.92f, 0.92f, 0.92f, 1);
+        // top highlight
+        solid(x, y, bw * f, std::max(1.0f, bh * 0.25f), 1, 1, 1, 0.12f);
+        // League's tick marks: thin every 100 HP, thick every 1000 (champion bars)
+        if (big && b.maxhp > 0) {
+            float step = 100.0f / b.maxhp;
+            if (step * bw >= 3) {
+                for (int i = 1; i * step < 1.0f; i++) {
+                    bool thick = i % 10 == 0;
+                    solid(x + bw * i * step - (thick ? 1.0f : 0.5f), y, thick ? 2.0f : 1.0f, thick ? bh : bh * 0.55f,
+                          0, 0, 0, 0.85f);
+                }
+            }
+        }
+        if (big && b.level > 0) {
+            solid(x - lvl - pad, y - pad, lvl, bh + 2 * pad, 0.08f, 0.07f, 0.06f, 1);
+            char t[8]; snprintf(t, sizeof t, "%d", b.level);
+            int px_size = std::max(8, (int)(bh + 2 * pad - 2));
+            text(dc, font(dc, 0, px_size), t, x - lvl / 2 - pad, y + bh / 2, 1, 0.95f, 0.9f, 0.75f);
+        }
+    }
+}
+
+static void draw_float_texts(HDC dc) {
+    float k = map_scale();
+    for (auto& t : g_texts) {
+        float px, py;
+        map_point(t.x, t.y, px, py);
+        int size = std::max(9, std::min(64, (int)(t.size * k)));
+        text(dc, font(dc, 2, size), t.s.c_str(), px, py, 1, t.r, t.g, t.b, t.a);
+    }
+}
+
 void overlay_screen(int w, int h, HDC dc) {
     if (!g_pak_tried) load_pak();
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
@@ -830,6 +923,8 @@ void overlay_screen(int w, int h, HDC dc) {
     poll_click();
     draw_fx(1, false);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    draw_unit_bars(dc);
+    draw_float_texts(dc);
     draw_minimap(w, h);
     draw_hud(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));

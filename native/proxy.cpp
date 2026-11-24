@@ -91,9 +91,12 @@ static int l_draw(lua_State* L) {
     strncpy(g_req.anim, anim, sizeof(g_req.anim) - 1);
     g_req.time = (float)luaL_optnumber(L, 5, 0.0);
     g_req.scale = (float)luaL_optnumber(L, 6, 1.0);
-    int flags = (int)luaL_optnumber(L, 7, 0.0);   // 1 = show hidden submeshes (wings), 2 = play once (no loop)
+    // flags: 1 = show hidden submeshes (wings), 2 = play once (no loop), 4 = no cross-fade into this animation
+    int flags = (int)luaL_optnumber(L, 7, 0.0);
     g_req.show_hidden = (flags & 1) != 0;
     g_req.loop = (flags & 2) == 0;
+    g_req.snap = (flags & 4) != 0;
+    g_req.blend = (float)luaL_optnumber(L, 10, 0.1);   // arg 10: cross-fade seconds
     // args 8, 9: the mouse in Isaac screen points, for the points -> pixels calibration
     g_req.has_mouse = lua_gettop(L) >= 9;
     if (g_req.has_mouse) {

@@ -3,7 +3,11 @@
 Reads your own extracted League files (scripts/extract_league.py, plus the champion's <locale> voice WAD, which this
 script extracts if needed) and writes, all git-ignored:
   * mod/resources/sfx/generated/<champ>/<event>_<n>.wav   16-bit PCM, one file per variation
-  * mod/content/sounds.xml                                 one Isaac sound per League event, variations as samples
+  * mod/resources/sfx/generated/<champ>/sounds.part.xml   this champion's <sound> entries
+  * mod/content/sounds.xml                                 every generated/*/sounds.part.xml joined into one file
+
+--shared does the same for League's shared HUD/gameplay sounds (level-up, skill level-up click, death, respawn) from
+Maps/Shipping/Common.wad.client, into generated/shared/.
 
 In Lua: Isaac.GetSoundIdByName("sfx_Aatrox_AatroxQ1_OnCast_all") (the League event name without "Play_").
 
@@ -15,6 +19,7 @@ How League's audio is laid out (Wwise):
 .wem (Wwise Vorbis) -> .ogg with the wem2ogg package, then -> .wav with ffmpeg.
 
     python scripts/extract_sounds.py [--champ aatrox] [--league "C:/Riot Games/League of Legends"] [--locale en_US]
+    python scripts/extract_sounds.py --shared
 """
 import argparse
 import os
@@ -178,6 +183,97 @@ def voice_files(champ_dir, champ, league, locale):
     return got if all(p.is_file() for p in got.values()) else None
 
 
+# League's shared sounds the mod uses: (bank in assets/sounds/wwise2016/sfx/shared/, event names). The names come from
+# the Play_ strings in Global.wad.client / Map11.wad.client bins.
+SHARED = [
+    ("hud_global", ["Play_sfx_hud_base_LevelUp_click", "Play_sfx_hud_base_spell_upgrade",
+                    "Play_sfx_hud_base_spell_levelup", "Play_sfx_hud_base_SpellFail_Cooldown"]),
+    ("misc_gameplay_sfx", ["Play_sfx_levelup_levelup", "Play_sfx_Death_Self", "Play_sfx_Respawn_respawn"]),
+]
+MAX_VARIATIONS = 40
+
+
+def shared_banks(league, out):
+    """Pull the SHARED banks out of Common.wad.client into `out` (once)."""
+    want = [f"{b}_{k}.bnk" for b, _ in SHARED for k in ("events", "audio")]
+    if all((out / n).is_file() for n in want):
+        return
+    from cdtb.wad import Wad
+    import xxhash
+    wad = league / "Game" / "DATA" / "FINAL" / "Maps" / "Shipping" / "Common.wad.client"
+    hashes = {xxhash.xxh64(("assets/sounds/wwise2016/sfx/shared/" + n).encode()).intdigest(): n for n in want}
+    out.mkdir(parents=True, exist_ok=True)
+    w = Wad(str(wad))
+    with open(wad, "rb") as f:
+        for wf in w.files:
+            if wf.path_hash in hashes:
+                (out / hashes[wf.path_hash]).write_bytes(wf.read_data(f))
+
+
+def convert(jobs, out_dir, list_only=False):
+    """jobs: [(event name, [(wem id, bytes)])] -> <sound> xml lines; writes the wavs into out_dir."""
+    xml, done, failed = [], 0, 0
+    folder = out_dir.name
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, wems in jobs:
+            short = name[len("Play_"):]
+            if list_only:
+                print(f"{short}: {len(wems)}")
+                continue
+            samples = []
+            for n, (wid, data) in enumerate(wems[:MAX_VARIATIONS], 1):
+                fn = f"{short.lower()}_{n}.wav"
+                try:
+                    wem_to_wav(data, out_dir / fn, tmp)
+                    samples.append(fn)
+                except Exception as e:   # noqa: BLE001  (Opus or unusual wems: skip that variation)
+                    failed += 1
+                    print("  could not convert", short, wid, type(e).__name__, e)
+            if samples:
+                xml.append(f'  <sound name="{short}">')
+                xml += [f'    <sample path="{folder}/{s}" />' for s in samples]
+                xml.append("  </sound>")
+                done += 1
+    return xml, done, failed
+
+
+def write_sounds_xml():
+    """Join every generated/*/sounds.part.xml into mod/content/sounds.xml."""
+    gen = REPO / "mod" / "resources" / "sfx" / "generated"
+    parts = sorted(gen.glob("*/sounds.part.xml"))
+    body = [p.read_text().rstrip("\n") for p in parts]
+    (REPO / "mod" / "content" / "sounds.xml").write_text(
+        '<sounds root="sfx/generated/">\n' + "\n".join(b for b in body if b) + "\n</sounds>\n")
+    print("mod/content/sounds.xml:", ", ".join(p.parent.name for p in parts))
+
+
+def main_shared(args):
+    src = WORKSPACE / "reference" / "league" / "shared_sfx"
+    shared_banks(args.league, src)
+    jobs = []
+    for bank, names in SHARED:
+        ev = (src / f"{bank}_events.bnk").read_bytes()
+        media = bnk_media((src / f"{bank}_audio.bnk").read_bytes())
+        media.update(bnk_media(ev))
+        objs = hirc(ev)
+        for name in names:
+            wems = [(w, media[w]) for w in resolve(objs, set(media), fnv1(name)) if w in media]
+            if wems:
+                jobs.append((name, wems))
+            else:
+                print("  no audio for", name)
+    out_dir = REPO / "mod" / "resources" / "sfx" / "generated" / "shared"
+    if not args.list:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        out_dir.mkdir(parents=True, exist_ok=True)
+    xml, done, failed = convert(jobs, out_dir, args.list)
+    if args.list:
+        return
+    (out_dir / "sounds.part.xml").write_text("\n".join(xml) + "\n")
+    write_sounds_xml()
+    print(f"{done} shared sounds written to {out_dir} ({failed} variations failed)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", default="aatrox")
@@ -185,7 +281,10 @@ def main():
         "LEAGUE_DIR", "C:/Riot Games/League of Legends")))
     ap.add_argument("--locale", default="en_US")
     ap.add_argument("--list", action="store_true", help="only print events and how many variations each has")
+    ap.add_argument("--shared", action="store_true", help="League's shared HUD/gameplay sounds instead of a champion")
     args = ap.parse_args()
+    if args.shared:
+        return main_shared(args)
     champ = args.champ
     champ_dir = WORKSPACE / "reference" / "league" / champ
     sfx = champ_dir / "wad" / "assets" / "sounds" / "wwise2016" / "sfx" / "characters" / champ / "skins" / "base"
@@ -205,41 +304,21 @@ def main():
     if not args.list:
         shutil.rmtree(out_dir, ignore_errors=True)
         out_dir.mkdir(parents=True, exist_ok=True)
-    xml = ['<sounds root="sfx/generated/%s/">' % champ]
-    done = failed = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        for name in names:
-            eid = fnv1(name)
-            wems = []
-            for objs, med in banks:
-                if eid in objs:
-                    wems = [(w, med[w]) for w in resolve(objs, set(med), eid) if w in med]
-                    break
-            if not wems:
-                continue
-            short = name[len("Play_"):]
-            if args.list:
-                print(f"{short}: {len(wems)}")
-                continue
-            samples = []
-            for n, (wid, data) in enumerate(wems[:12], 1):
-                fn = f"{short.lower()}_{n}.wav"
-                try:
-                    wem_to_wav(data, out_dir / fn, tmp)
-                    samples.append(fn)
-                except Exception as e:   # noqa: BLE001  (Opus or unusual wems: skip that variation)
-                    failed += 1
-                    print("  could not convert", short, wid, type(e).__name__, e)
-            if samples:
-                xml.append(f'  <sound name="{short}">')
-                xml += [f'    <sample path="{s}" />' for s in samples]
-                xml.append("  </sound>")
-                done += 1
-    xml.append("</sounds>")
+    jobs = []
+    for name in names:
+        eid = fnv1(name)
+        for objs, med in banks:
+            if eid in objs:
+                wems = [(w, med[w]) for w in resolve(objs, set(med), eid) if w in med]
+                if wems:
+                    jobs.append((name, wems))
+                break
+    xml, done, failed = convert(jobs, out_dir, args.list)
     if args.list:
         return
-    (REPO / "mod" / "content" / "sounds.xml").write_text("\n".join(xml) + "\n")
-    print(f"{done} sounds written to {out_dir} ({failed} variations failed), mod/content/sounds.xml updated")
+    (out_dir / "sounds.part.xml").write_text("\n".join(xml) + "\n")
+    write_sounds_xml()
+    print(f"{done} sounds written to {out_dir} ({failed} variations failed)")
 
 
 if __name__ == "__main__":

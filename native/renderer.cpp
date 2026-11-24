@@ -285,12 +285,49 @@ static const Anim* find_anim(const char* name) {
     return g_model.anims.empty() ? nullptr : &g_model.anims[0];
 }
 
+// Pose for this draw: the baked frames are interpolated (smooth at any frame rate), and a change of animation
+// cross-fades from the last drawn pose like League's animation graph (TimeBlendData, 0.1 s for Aatrox's
+// locomotion). Flag 4 (r.snap) skips the fade.
+static std::vector<float> g_pose, g_from;
+static std::string g_pose_anim;
+static double g_blend_t0 = -1;
+static double now_s() {
+    static LARGE_INTEGER f = {};
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    LARGE_INTEGER c; QueryPerformanceCounter(&c);
+    return (double)c.QuadPart / (double)f.QuadPart;
+}
+static const float* pose_for(const DrawRequest& r, const Anim* a) {
+    const size_t n = (size_t)g_model.joints * 12;
+    float ft = std::max(0.0f, r.time * a->fps);
+    unsigned i0 = (unsigned)ft, i1;
+    float u = ft - (float)i0;
+    if (r.loop) { i0 %= a->frames; i1 = (i0 + 1) % a->frames; }
+    else if (i0 >= a->frames - 1) { i0 = i1 = a->frames - 1; u = 0; }
+    else i1 = i0 + 1;
+    const float* A = &a->mats[(size_t)i0 * n];
+    const float* B = &a->mats[(size_t)i1 * n];
+    std::vector<float> cur(n);
+    for (size_t k = 0; k < n; k++) cur[k] = A[k] + (B[k] - A[k]) * u;
+    double t = now_s();
+    if (g_pose_anim != a->name) {
+        if (!g_pose_anim.empty() && g_pose.size() == n && !r.snap) { g_from = g_pose; g_blend_t0 = t; }
+        else g_blend_t0 = -1;
+        g_pose_anim = a->name;
+    }
+    if (g_blend_t0 >= 0) {
+        float w = (float)((t - g_blend_t0) / r.blend);
+        if (w >= 1 || g_from.size() != n) g_blend_t0 = -1;
+        else for (size_t k = 0; k < n; k++) cur[k] = g_from[k] + (cur[k] - g_from[k]) * w;
+    }
+    g_pose.swap(cur);
+    return g_pose.data();
+}
+
 static void draw_model(const DrawRequest& r, int w, int h) {
     const Anim* a = find_anim(r.anim);
     if (!a || a->frames == 0) return;
-    unsigned raw = (unsigned)std::max(0.0f, r.time * a->fps);
-    unsigned frame = r.loop ? raw % a->frames : std::min(raw, a->frames - 1);
-    const float* M = &a->mats[(size_t)frame * g_model.joints * 12];
+    const float* M = pose_for(r, a);
 
     float px_per_point = g_map.ay;
     float k = g_model.units_to_points * px_per_point * r.scale;

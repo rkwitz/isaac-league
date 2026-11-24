@@ -34,6 +34,8 @@ ANIMS = [  # League .anm names to bake (first one is the fallback when the mod a
     "aatrox_laugh", "aatrox_dance_loop", "aatrox_recall",
     "aatrox_unsheath_run01", "aatrox_unsheath_idle1", "aatrox_passive_idle", "aatrox_spell4", "aatrox_ult_into",
     "aatrox_ult_attack1", "aatrox_ult_attack2", "aatrox_ult_spell_dash", "aatrox_spell3_ult", "aatrox_channel_windup",
+    "aatrox_idle_in_sheath", "aatrox_passive_into_idle1", "aatrox_resheath_fullbody", "aatrox_unsheath_to_passive",
+    "aatrox_unsheath",
 ]
 
 
@@ -67,7 +69,7 @@ def main():
             print("skip (missing)", name)
             continue
         a = m.load_anim(name)
-        frames = max(1, int(a.duration))
+        frames = a.frame_count
         mats = np.stack([m.joint_matrices(a, f)[:, :3, :4] for f in range(frames)]).astype(np.float32)
         anims.append((name, frames, float(a.fps), mats))
         print(f"{name}: {frames} frames", flush=True)

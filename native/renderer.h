@@ -9,6 +9,8 @@ struct DrawRequest {
     float scale = 1;
     bool show_hidden = false;   // draw submeshes the champion normally hides (Aatrox's wings during R)
     bool loop = true;           // false: hold the last frame instead of wrapping
+    bool snap = false;          // true: no cross-fade from the previous animation
+    float blend = 0.1f;         // cross-fade seconds when the animation changes
     // Calibration: the mouse in Isaac screen points (from Lua) and in window pixels (GetCursorPos). Isaac's
     // points-to-pixels scale and letterbox offset depend on the window and options, so we measure them.
     bool has_mouse = false;
