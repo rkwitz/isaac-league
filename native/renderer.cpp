@@ -250,6 +250,8 @@ static AxisFit g_fx, g_fy;
 static int g_cal_w = 0, g_cal_h = 0, g_cal_frames = 0;
 struct Mapping { float ax, bx, ay, by; bool fitted; };
 static Mapping g_map = {1, 0, 1, 0, false};
+static float g_screen_w = 0, g_screen_h = 0;
+void set_screen_points(float w, float h) { if (w > 50 && h > 50) { g_screen_w = w; g_screen_h = h; } }
 
 static void update_mapping(const DrawRequest& r, int w, int h) {
     if (w != g_cal_w || h != g_cal_h) { g_fx = AxisFit(); g_fy = AxisFit(); g_cal_w = w; g_cal_h = h; }
@@ -264,8 +266,9 @@ static void update_mapping(const DrawRequest& r, int w, int h) {
     if (okx && oky) {
         g_map = {(float)ax, (float)bx, (float)ay, (float)by, true};
     } else if (!g_map.fitted) {
-        float s = h / 270.0f;   // guess until the mouse has moved
-        g_map = {s, 0, s, 0, false};
+        // until the mouse has moved: Isaac scales its screen (in points) to the window, so px = pt * window/screen
+        float sx = g_screen_w > 0 ? w / g_screen_w : h / 270.0f, sy = g_screen_h > 0 ? h / g_screen_h : sx;
+        g_map = {sx, 0, sy, 0, false};
     }
     if (++g_cal_frames % 600 == 1)
         nlog("mapping %s: px = %.3f*pt + %.1f, %.3f*pt + %.1f (window %dx%d, %.0f samples)",

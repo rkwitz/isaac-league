@@ -51,3 +51,9 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **HUD**: Lua queues slots, tooltips, HP and minimap rooms each frame; the native overlay draws them. Isaac hearts/minimap are hidden by transparent PNG overrides in `mod/resources/gfx/ui/`.
 - **Movement**: right-click runs A* over the room grid (8-way, no corner cutting), flying during R ignores rocks and pits.
 - **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
+- **Audio**: League events (e.g. `sfx_Aatrox_AatroxQ1_OnCast_all`) are Isaac sounds made by `scripts/extract_sounds.py`;
+  main.lua plays them by name (`Isaac.GetSoundIdByName`). Voice lines play one at a time with League-like chances.
+- **Effects**: `native.fx(texture, x, y, dx, dy, w, h, alpha, r, g, b, mode, layer, uv...)` draws League particle
+  textures (packed as `fx_*` by export_hud.py) on the ground layer (under the model) or above it, additive or alpha.
+- **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
+  correctly before the mouse has moved.

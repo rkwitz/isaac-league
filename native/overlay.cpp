@@ -87,6 +87,10 @@ struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; i
               std::string tip_title, tip_body; };
 struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; };
 struct Room { int col, row, shape, flags, type; };
+struct Fx { std::string tex; float x, y, dx, dy, w, h, a, r, g, b; int mode, layer; float u0, v0, u1, v1; };
+static std::vector<Fx> g_fx;
+static int g_click_slot = -1;   // level-up button clicked since Lua last asked
+static bool g_lmb_prev = false;
 
 static std::vector<Ground> g_ground;
 static std::vector<Marker> g_markers;
@@ -96,7 +100,7 @@ static std::vector<Room> g_rooms;
 static bool g_cursor = false, g_cursor_enemy = false;
 
 void overlay_clear() {
-    g_ground.clear(); g_markers.clear();
+    g_ground.clear(); g_markers.clear(); g_fx.clear();
     for (auto& s : g_slots) { s.set = false; s.tip_title.clear(); }
     g_rooms.clear();
     g_hud.set = false; g_cursor = false;
@@ -170,6 +174,33 @@ static int l_slot(lua_State* L) {
 
 // cursor(over_enemy)
 static int l_hit(lua_State* L);
+static int l_clicked(lua_State* L);
+
+// fx(texture, x, y, dx, dy, w, h, alpha, r, g, b, mode, layer, u0, v0, u1, v1)
+//   a textured quad centred on (x, y) in Isaac screen points, its height running along (dx, dy).
+//   mode 0 = alpha blend, 1 = additive (League's glows: black is transparent). layer 0 = ground (under him), 1 = above.
+static int l_fx(lua_State* L) {
+    if (g_fx.size() >= 300) return 0;
+    Fx f;
+    f.tex = luaL_checklstring(L, 1, nullptr);
+    f.x = (float)luaL_checknumber(L, 2); f.y = (float)luaL_checknumber(L, 3);
+    f.dx = (float)luaL_optnumber(L, 4, 0); f.dy = (float)luaL_optnumber(L, 5, -1);
+    f.w = (float)luaL_optnumber(L, 6, 20); f.h = (float)luaL_optnumber(L, 7, 20);
+    f.a = (float)luaL_optnumber(L, 8, 1);
+    f.r = (float)luaL_optnumber(L, 9, 1); f.g = (float)luaL_optnumber(L, 10, 1); f.b = (float)luaL_optnumber(L, 11, 1);
+    f.mode = (int)luaL_optnumber(L, 12, 0); f.layer = (int)luaL_optnumber(L, 13, 0);
+    f.u0 = (float)luaL_optnumber(L, 14, 0); f.v0 = (float)luaL_optnumber(L, 15, 0);
+    f.u1 = (float)luaL_optnumber(L, 16, 1); f.v1 = (float)luaL_optnumber(L, 17, 1);
+    g_fx.push_back(f);
+    return 0;
+}
+
+// screen(w, h)   Isaac's screen size in points, used to place the model before the mouse has calibrated the mapping
+static int l_screen(lua_State* L) {
+    set_screen_points((float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2));
+    return 0;
+}
+
 static int l_cursor(lua_State* L) {
     g_cursor = true;
     g_cursor_enemy = luaL_optnumber(L, 1, 0) != 0;
@@ -183,6 +214,9 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_slot, 0);   lua_setfield(L, -2, "slot");
     lua_pushcclosure(L, l_cursor, 0); lua_setfield(L, -2, "cursor");
     lua_pushcclosure(L, l_hit, 0);    lua_setfield(L, -2, "hit");
+    lua_pushcclosure(L, l_clicked, 0); lua_setfield(L, -2, "clicked");
+    lua_pushcclosure(L, l_fx, 0);     lua_setfield(L, -2, "fx");
+    lua_pushcclosure(L, l_screen, 0); lua_setfield(L, -2, "screen");
     lua_pushcclosure(L, l_tooltip, 0); lua_setfield(L, -2, "tooltip");
     lua_pushcclosure(L, l_room, 0);   lua_setfield(L, -2, "room");
 }
@@ -296,9 +330,38 @@ static void draw_marker(const Marker& m) {
     }
 }
 
+static void draw_fx(int layer, bool premul) {
+    for (auto& f : g_fx) {
+        if (f.layer != layer) continue;
+        const Tex* t = tex(f.tex.c_str());
+        if (!t) continue;
+        bind(t);
+        if (f.mode == 1) {
+            if (premul && glBlendFuncSeparate_) glBlendFuncSeparate_(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+            else glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        } else {
+            if (premul && glBlendFuncSeparate_) glBlendFuncSeparate_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        }
+        glColor4f(f.r, f.g, f.b, f.a);
+        float l = sqrtf(f.dx * f.dx + f.dy * f.dy);
+        float lx = l > 0 ? f.dx / l : 0, ly = l > 0 ? f.dy / l : -1;   // along (texture top = far end)
+        float px = -ly, py = lx;                                       // across
+        float hw = f.w / 2, hh = f.h / 2;
+        float pts[4][2] = {
+            {f.x - px * hw + lx * hh, f.y - py * hw + ly * hh}, {f.x + px * hw + lx * hh, f.y + py * hw + ly * hh},
+            {f.x + px * hw - lx * hh, f.y + py * hw - ly * hh}, {f.x - px * hw - lx * hh, f.y - py * hw - ly * hh}};
+        float p[8];
+        for (int i = 0; i < 4; i++) map_point(pts[i][0], pts[i][1], p[i * 2], p[i * 2 + 1]);
+        quad4(p, f.u0, f.v0, f.u1, f.v1);
+    }
+    if (premul && glBlendFuncSeparate_) glBlendFuncSeparate_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+
 void overlay_ground(int w, int h) {
     if (!g_pak_tried) load_pak();
-    if (g_ground.empty() && g_markers.empty()) return;
+    if (g_ground.empty() && g_markers.empty() && g_fx.empty()) return;
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     glMatrixMode(GL_TEXTURE); glLoadIdentity();
@@ -309,6 +372,7 @@ void overlay_ground(int w, int h) {
     if (glBlendFuncSeparate_) glBlendFuncSeparate_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     else glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    draw_fx(0, true);   // ground effects (cracks, burns, rings) under the indicators and the model
     for (auto& c : g_ground) {
         if (c.kind == "q1" || c.kind == "q2") {
             const Tex* t = tex(c.kind == "q1" ? "q_indicator_01" : "q_indicator_02");
@@ -707,6 +771,30 @@ static void draw_cursor(int w, int h, HWND wnd) {
     rect((float)p.x - size * 0.06f, (float)p.y - size * 0.06f, size, size);
 }
 
+// clicked() -> index of the slot whose level-up button was left-clicked since the last call (-1 none).
+// Read from Windows directly, so it doesn't depend on Isaac's mouse settings.
+static int l_clicked(lua_State* L) {
+    lua_pushnumber(L, g_click_slot);
+    g_click_slot = -1;
+    return 1;
+}
+
+static void poll_click() {
+    if (!g_wnd) return;
+    bool down = (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+    if (down && !g_lmb_prev) {
+        POINT p;
+        if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
+            for (int i = 0; i < 7; i++) {
+                const float* b = g_plus_px[i];
+                if (b[2] > 0 && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]) g_click_slot = i;
+            }
+            nlog("left click at %ld,%ld -> level-up slot %d", p.x, p.y, g_click_slot);
+        }
+    }
+    g_lmb_prev = down;
+}
+
 // hit() -> slot index under the mouse (-1 none), and 1 when it is that slot's level-up button
 static int l_hit(lua_State* L) {
     POINT p;
@@ -737,6 +825,9 @@ void overlay_screen(int w, int h, HDC dc) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     g_wnd = WindowFromDC(dc);
+    poll_click();
+    draw_fx(1, false);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     draw_minimap(w, h);
     draw_hud(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));

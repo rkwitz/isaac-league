@@ -16,5 +16,6 @@ struct DrawRequest {
 };
 
 void nlog(const char* fmt, ...);
+void set_screen_points(float w, float h);   // Isaac's screen size in points, from Lua (first mapping guess)
 void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll_dir, HDC dc);
 const char* renderer_status();

@@ -43,6 +43,13 @@ HUD_ATLAS = [
 
 
 
+FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",
+      "q_impact_glow", "q_magma_hit", "q_smoke_01", "aa_hit_flash", "aa_hit_splash", "aa_trail_01", "e_dash_burst",
+      "e_dash_glow", "w_chain_beam", "w_mis_core", "w_zone_activate", "w_cast_ground", "w_circle_break", "w_ground_burn",
+      "w_tar_flare", "r_fear_shock", "basic_impact_ring", "z_flash_03", "z_glow_03", "passive_debuff_symbol",
+      "magma_flash001"]
+
+
 def slot_background(ss):
     """A dark square like the backing of a League summoner spell icon: deep teal-blue, lighter in the middle."""
     y, x = np.mgrid[0:ss, 0:ss] / (ss - 1) - 0.5
@@ -119,6 +126,15 @@ def main():
         p = parts / f"{args.champ}_base_{n}.tex"
         if p.is_file():
             images.append((n, load(p)))
+    # ability effects (League particle textures), drawn by main.lua through native.fx
+    for n in FX:
+        p = parts / f"{args.champ}_base_{n}.tex"
+        if not p.is_file():
+            p = parts / f"{args.champ}_{n}.tex"
+        try:
+            images.append(("fx_" + n, load(p)))
+        except Exception as e:  # noqa: BLE001  (a few textures use formats our reader can't decode)
+            print("skip", n, type(e).__name__)
     images.append(("cursor", load(UI / "ux" / "cursors" / "hover_precise.tga")))
     images.append(("cursor_enemy", load(UI / "ux" / "cursors" / "hover_enemy_precise.tga")))
     images.append(("move_arrow", load(UI / "shared" / "particles" / "movement_indicator.tex")))

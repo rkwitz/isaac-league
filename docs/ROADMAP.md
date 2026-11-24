@@ -10,3 +10,6 @@
   `mod/resources/gfx/generated/aatrox.{png,anm2}`. First pass done; later: Q/W/E/R animations, VFX, tuning.
 - **M7 Real 3D** (2026-11-22: first test showed sprites because Isaac never calls luaL_openlibs; table now registered in luaL_newstate): `native/` proxy DLL draws the League model with OpenGL over
   Isaac's frame, smooth facing, all 25 baked animations available. Later: draw under the HUD, depth vs. other entities.
+- **League audio + VFX** (2026-11-24): `scripts/extract_sounds.py` turns Aatrox's Wwise sound/voice banks into Isaac
+  sounds (content/sounds.xml, needs `pip install wem2ogg` + ffmpeg); ability effects drawn from his particle textures
+  through `native.fx`; attack/Q damage timed to the animations' contact frames; W plays no animation (as in League).

@@ -34,3 +34,7 @@ __pycache__/
 
 # Logs from play runs
 logs/
+
+# League sounds converted by scripts/extract_sounds.py (from your own League files)
+mod/resources/sfx/generated/
+mod/content/sounds.xml

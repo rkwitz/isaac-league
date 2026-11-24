@@ -135,8 +135,26 @@ local autoReach   -- defined with the passive below
 -- Pathfinding, like League's click-to-move: A* over the room's grid around rocks, pits, poop and blocks
 -- (flying only walls stop him), then the path is pulled tight so he walks straight lines between corners.
 ----------------------------------------------------------------------------------------------------
+-- Cells that hurt: spikes (flying passes over them) and lit fireplaces (they burn flyers too). Refreshed per plan.
+local hazard = {}
+local function refreshHazards(room)
+    hazard = {}
+    for i = 0, room:GetGridSize() - 1 do
+        local g = room:GetGridEntity(i)
+        if g then
+            local t = g:GetType()
+            if t == GridEntityType.GRID_SPIKES or t == GridEntityType.GRID_SPIKES_ONOFF then hazard[i] = "spikes" end
+        end
+    end
+    for _, e in ipairs(Isaac.FindByType(EntityType.ENTITY_FIREPLACE, -1, -1, false, false)) do
+        if e.HitPoints > 1 then hazard[room:GetGridIndex(e.Position)] = "fire" end
+    end
+end
+
 local function blocked(room, i, flying)
     if i < 0 or i >= room:GetGridSize() then return true end
+    local hz = hazard[i]
+    if hz == "fire" or (hz == "spikes" and not flying) then return true end
     local c = room:GetGridCollision(i)
     if c == GridCollisionClass.COLLISION_NONE or c == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER then return false end
     if flying then return c == GridCollisionClass.COLLISION_WALL end
@@ -231,6 +249,7 @@ local function followPath(player, goal)
     local stale = S.path == nil or S.pathGoal == nil or S.pathGoal:Distance(goal) > 12 or S.pathFlying ~= flying
         or (S.stuck or 0) > 12
     if stale and frame - (S.pathFrame or -99) >= 3 then
+        refreshHazards(room)
         S.path, S.pathGoal, S.pathFrame, S.pathFlying, S.stuck = findPath(room, player.Position, goal, flying), goal, frame, flying, 0
     end
     local path = S.path
@@ -372,10 +391,19 @@ local ANIM_LEN = {
     aatrox_attack1 = 2.33, aatrox_attack3 = 2.37, aatrox_passive_attack = 1.03, aatrox_ult_attack1 = 1.4,
     aatrox_ult_attack2 = 1.4, aatrox_ground_q1 = 0.83, aatrox_ground_q2 = 0.97, aatrox_ground_q3 = 0.8,
     aatrox_ult_q1 = 1.3, aatrox_ult_q2 = 1.47, aatrox_ult_q3 = 1.47, aatrox_channel = 2.0, aatrox_spell3_dash = 0.53,
-    aatrox_ult_spell_dash = 0.5, aatrox_spell4 = 1.0,
+    aatrox_ult_spell_dash = 0.5, aatrox_spell4 = 1.0, aatrox_ult_into = 1.67, aatrox_crit = 1.5,
+}
+-- Frame (at 30 fps) where the blade connects in each attack/slash animation, measured from the .anm files.
+-- League times its animations so this lands exactly when the damage does.
+local IMPACT = {
+    aatrox_ground_q1 = 21.5, aatrox_ground_q2 = 22.5, aatrox_ground_q3 = 20.5,
+    aatrox_ult_q1 = 21.5, aatrox_ult_q2 = 22.5, aatrox_ult_q3 = 20.5,
+    aatrox_attack1 = 10.5, aatrox_attack3 = 8.5, aatrox_crit = 10.5, aatrox_passive_attack = 10.5,
+    aatrox_ult_attack1 = 12.5, aatrox_ult_attack2 = 11.5,
 }
 
 local A = {}
+local FXL = {}
 local function resetKit()
     A.Q = { cd = 0, stage = 1, window = 0, windup = 0, dir = nil }
     A.W = { cd = 0, missile = nil, tethered = nil }
@@ -388,6 +416,7 @@ local function resetKit()
     A.hitstop = 0
     A.combat = 0          -- frames since he last fought (for unsheathed idle/run)
     A.hops = {}           -- knocked-up enemies: { e, frames, total, offset }
+    FXL = {}
 end
 resetKit()
 
@@ -486,6 +515,52 @@ local function playAction(anim, rate, dir, interruptible)
                  interruptible = interruptible }
 end
 
+-- League's own sounds: scripts/extract_sounds.py turns Aatrox's Wwise events into Isaac sounds (content/sounds.xml),
+-- named like the League event without "Play_". A missing sound (script not run) is skipped and logged once.
+local SND = {}
+local function snd(name)
+    if SND[name] == nil then
+        local id = Isaac.GetSoundIdByName(name)
+        SND[name] = (id and id > 0) and id or false
+        if not SND[name] then logOnce("snd" .. name, "League sound missing (run scripts/extract_sounds.py):", name) end
+    end
+    return SND[name]
+end
+local function play(name, vol)
+    local id = snd(name)
+    if id then SFX:Play(id, vol or 1, 0, false, 1) end
+    return id
+end
+-- voice lines: one at a time, like League
+local function vo(name, chance)
+    if chance and math.random() > chance then return end
+    local now = game:GetFrameCount()
+    if (S.voUntil or 0) > now then return end
+    if play(name, 1.0) then S.voUntil = now + frames(2.5) end
+end
+
+-- League ability effects: quads textured with Aatrox's particle textures (export_hud.py packs them as fx_*), drawn
+-- by the native overlay. pos is a world position (or follow = an entity), sizes in League units.
+local GLOW = { 1.0, 0.38, 0.16 }    -- Aatrox's red-orange
+FXL = {}
+local function fx(tex, pos, o)
+    o = o or {}
+    FXL[#FXL + 1] = { tex = "fx_" .. tex, pos = pos, dir = o.dir or Vector(0, -1), w = o.w or 100, h = o.h or o.w or 100,
+        life = math.max(1, frames(o.life or 0.4)), age = 0, a = o.a or 1, col = o.col or { 1, 1, 1 }, add = o.add and 1 or 0,
+        layer = o.layer or 1, grow = o.grow or 0, fadeIn = o.fadeIn or 0, sheet = o.sheet, follow = o.follow,
+        delay = frames(o.delay or 0), hold = o.hold or 0 }
+end
+local function tickFx()
+    for i = #FXL, 1, -1 do
+        local f = FXL[i]
+        if f.delay > 0 then f.delay = f.delay - 1
+        else
+            f.age = f.age + 1
+            if f.age >= f.life then table.remove(FXL, i) end
+        end
+    end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Q: The Darkin Blade
 ----------------------------------------------------------------------------------------------------
@@ -497,9 +572,12 @@ local function castQ(player, aim)
     Q.window = 0
     S.attackTarget = nil
     local ult = A.R.active > 0
-    playAction((ult and "aatrox_ult_q" or "aatrox_ground_q") .. Q.stage, 1, Q.dir, false)
+    local anim = (ult and "aatrox_ult_q" or "aatrox_ground_q") .. Q.stage
+    -- played so the blade hits the ground exactly when the damage lands (0.6 s cast time)
+    playAction(anim, IMPACT[anim] / 30 / K.Q.windup, Q.dir, false)
     log("Q" .. Q.stage, "rank", A.rank.Q)
-    SFX:Play(SoundEffect.SOUND_BIRD_FLAP, 0.9, 0, false, 0.55)   -- the greatsword's swing
+    play("sfx_Aatrox_AatroxQ" .. Q.stage .. "_OnCast_all")
+    vo("vo_Aatrox_AatroxQ" .. (Q.stage == 1 and "" or Q.stage) .. "_cast3D", 0.6)
 end
 
 local function qHits(player)
@@ -536,22 +614,49 @@ local function qHits(player)
                 e:AddFreeze(EntityRef(player), 3)
             end
             sweetHits = sweetHits + (sweet and 1 or 0)
-            Isaac.Spawn(EntityType.ENTITY_EFFECT, sweet and EffectVariant.BLOOD_EXPLOSION or EffectVariant.IMPACT, 0,
-                e.Position, Vector(0, 0), player)
+            -- League's hit effects on the target
+            fx("q_hit_burst", e.Position, { w = 170, h = 85, add = true, col = GLOW, life = 0.3, grow = 0.4 })
+            if sweet then
+                fx("q_impact_glow", e.Position + Vector(0, -10), { w = 70, h = 150, add = true, life = 0.45, follow = e })
+                fx("q_magma_hit", e.Position, { w = 160, add = true, life = 0.3, grow = 0.6 })
+            else
+                fx("aa_hit_flash", e.Position, { w = 140, add = true, col = { 1, 0.6, 0.4 }, life = 0.2 })
+            end
         end
     end
-    -- the slash itself, so you can see where it landed
-    local tip = shape.kind == "rect" and origin + d * lu(shape.len * 0.8) or origin + d * lu(shape.dist)
-    Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_SPLAT, 0, tip, Vector(0, 0), player)
-    A.flashes[#A.flashes + 1] = { stage = Q.stage, pos = origin, dir = d, age = 0 }
-    game:ShakeScreen(Q.stage == 3 and 14 or 8)
-    SFX:Play(Q.stage == 3 and SoundEffect.SOUND_HELLBOSS_GROUNDPOUND or SoundEffect.SOUND_FORESTBOSS_STOMPS, 1.0, 0, false,
-        Q.stage == 3 and 0.9 or 1.15)
-    if hit > 0 then
-        SFX:Play(SoundEffect.SOUND_MEAT_IMPACTS, 1.0, 0, false, 0.9)
-        A.hitstop = sweetHits > 0 and 5 or 3             -- the model holds the impact pose for a moment
+    -- the slash landing: cracked ground, the blade's swipe, a magma flash at the sweet spot and dust
+    if shape.kind == "rect" then
+        local mid, tip = origin + d * lu(shape.len * 0.55), origin + d * lu((shape.sweetFrom + shape.len) / 2)
+        fx("q_ground_crack_01", mid, { dir = d, w = shape.width * 0.8, h = shape.len * 0.95, life = 1.8, layer = 0, a = 0.95 })
+        fx("q_ground_marks2", tip, { dir = d, w = shape.width, h = shape.width, life = 1.6, layer = 0, a = 0.8 })
+        fx("q_impact_swipe", mid, { dir = d, w = shape.width * 0.9, h = shape.len, add = true, col = GLOW, life = 0.22, a = 0.85 })
+        fx("q_cone_hit", tip, { dir = d, w = shape.width * 1.1, h = shape.width * 0.45, add = true, life = 0.5, layer = 0 })
+        fx("magma_flash001", tip, { w = shape.width * 1.3, add = true, life = 0.3, grow = 0.5 })
+        fx("z_glow_03", tip, { w = shape.width * 2, add = true, col = GLOW, life = 0.35, a = 0.6 })
+        for _ = 1, 3 do
+            local off = d * lu(math.random(-60, 60)) + Vector(-d.Y, d.X) * lu(math.random(-60, 60))
+            fx("q_smoke_01", tip + off, { w = 140, add = false, col = { 0.35, 0.3, 0.28 }, a = 0.7, life = 0.9, grow = 0.8,
+                sheet = { 2, 2 } })
+        end
+    else
+        local c = origin + d * lu(shape.dist)
+        fx("q_ground_crack_03", c, { w = shape.radius * 2, life = 1.8, layer = 0, a = 0.95 })
+        fx("w_ground_burn", c, { w = shape.radius * 1.6, life = 1.4, layer = 0, a = 0.7 })
+        fx("basic_impact_ring", c, { w = shape.radius * 1.2, add = true, col = GLOW, life = 0.35, grow = 0.8 })
+        fx("magma_flash001", c, { w = shape.sweetInside * 2.6, add = true, life = 0.35, grow = 0.5 })
+        fx("z_glow_03", c, { w = shape.radius * 2.2, add = true, col = GLOW, life = 0.4, a = 0.7 })
+        for _ = 1, 5 do
+            local a = math.random() * 6.283
+            fx("q_smoke_01", c + Vector(math.cos(a), math.sin(a)) * lu(shape.radius * 0.6),
+                { w = 160, col = { 0.35, 0.3, 0.28 }, a = 0.7, life = 1.0, grow = 0.8, sheet = { 2, 2 } })
+        end
     end
-    if sweetHits > 0 then SFX:Play(SoundEffect.SOUND_SATAN_STOMP, 0.7, 0, false, 1.2) end
+    game:ShakeScreen(Q.stage == 3 and 14 or 8)
+    local qn = "sfx_Aatrox_AatroxQ" .. Q.stage .. "_OnHit_"
+    if hit == 0 then play(qn .. "miss")
+    elseif sweetHits > 0 then play(qn .. "sweetspot_all"); play(qn .. "sweetspot_player", 0.8)
+    else play(qn .. "normal_all"); play(qn .. "normal_player", 0.8) end
+    if hit > 0 then A.hitstop = sweetHits > 0 and 5 or 3 end   -- the model holds the impact pose for a moment
     if hit == 0 then
         local best, bd = nil, 1e9
         for _, e in ipairs(enemiesNear(origin, 400)) do
@@ -599,9 +704,11 @@ local function castW(player, aim)
     local d = dirTo(player.Position, aim)
     W.cd = frames(at(K.W.cd, A.rank.W))
     W.missile = { pos = player.Position + d * 0, dir = d, travelled = 0, delay = frames(K.W.castTime) }
-    playAction("aatrox_channel", 2, d, true)
+    -- League: W has no animation ("mAnimationName": "none"); he keeps running while the chain flies
     log("W rank", A.rank.W)
-    SFX:Play(SoundEffect.SOUND_BONE_SNAP, 0.8, 0, false, 0.7)
+    play("sfx_Aatrox_AatroxW_OnCast")
+    vo("vo_Aatrox_AatroxW_cast3D", 0.6)
+    fx("w_cast_ground", player.Position, { w = 220, life = 0.6, layer = 0, a = 0.9 })
 end
 
 local function wDamage(player)
@@ -616,6 +723,7 @@ local function updateW(player)
         if m.delay > 0 then
             m.delay = m.delay - 1
             m.pos = player.Position
+            if m.delay == 0 then play("sfx_Aatrox_AatroxW_OnMissileLaunch") end
         else
             local step = perFrame(K.W.speed)
             for _ = 1, 3 do   -- sub-steps so the fast chain can't skip over small enemies
@@ -625,7 +733,11 @@ local function updateW(player)
                     if e.Position:Distance(m.pos) <= lu(K.W.width) / 2 + e.Size then
                         bladeHit(player, e, wDamage(player), true)
                         local rank = A.rank.W
-                        SFX:Play(SoundEffect.SOUND_MEAT_IMPACTS, 0.9, 0, false, 0.8)
+                        play("sfx_Aatrox_AatroxW_OnHit")
+                        play("sfx_Aatrox_AatroxWChains_OnBuffActivate", 0.8)
+                        fx("w_tar_flare", e.Position, { w = 200, add = true, life = 0.35, grow = 0.4 })
+                        fx("w_circle_break", e.Position, { w = K.W.tetherRadius * 2, col = { 0.8, 0.12, 0.08 }, life = 0.5, layer = 0,
+                            a = 0.8 })
                         e:AddSlowing(EntityRef(player), frames(K.W.slowTime), 1 - at(K.W.slow, rank), Color(0.6, 0.2, 0.2, 1, 0, 0, 0))
                         W.tethered = { e = e, anchor = e.Position, left = frames(K.W.tether) }
                         W.missile = nil
@@ -634,7 +746,6 @@ local function updateW(player)
                 end
                 if not game:GetRoom():IsPositionInRoom(m.pos, 0) then W.missile = nil; return end
             end
-            Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_PARTICLE, 0, m.pos, Vector(0, 0), player)
             if m.travelled >= lu(K.W.range) then W.missile = nil end
         end
     end
@@ -647,7 +758,10 @@ local function updateW(player)
                 if not t.e:IsBoss() then t.e.Position = t.anchor; t.e.Velocity = Vector(0, 0) end
                 bladeHit(player, t.e, wDamage(player), true)
                 knockUp(t.e, 0.25)
-                Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_EXPLOSION, 0, t.anchor, Vector(0, 0), player)
+                play("sfx_Aatrox_AatroxWBump_OnBuffActivate")
+                fx("w_circle_break", t.anchor, { w = K.W.tetherRadius * 2, add = true, col = GLOW, life = 0.4, grow = 0.3 })
+                fx("w_ground_burn", t.anchor, { w = 260, life = 1.4, layer = 0, a = 0.8 })
+                fx("magma_flash001", t.anchor, { w = 200, add = true, life = 0.3, grow = 0.5 })
                 log("W pulled")
             end
             W.tethered = nil
@@ -670,7 +784,9 @@ local function castE(player, aim)
     E.cd = frames(at(K.E.cd, A.rank.E))
     S.attackTarget, S.moveTarget, S.path = S.attackTarget, nil, nil
     E.gridColl, E.entColl = player.GridCollisionClass, player.EntityCollisionClass
-    SFX:Play(SoundEffect.SOUND_BIRD_FLAP, 1.0, 0, false, 0.8)
+    play("sfx_Aatrox_AatroxE_OnCast")
+    vo("vo_Aatrox_AatroxE_cast3D", 0.4)
+    fx("e_dash_burst", player.Position, { dir = E.dir * -1, w = 160, h = 80, add = true, col = GLOW, life = 0.3, layer = 0 })
     if A.Q.windup == 0 then playAction(A.R.active > 0 and "aatrox_ult_spell_dash" or "aatrox_spell3_dash", 1, E.dir, false) end
     log("E")
 end
@@ -684,6 +800,7 @@ local function updateE(player)
         player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
         player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
         player.Velocity = E.dir * E.speed
+        fx("e_dash_glow", player.Position, { w = 90, add = true, col = GLOW, life = 0.3, sheet = { 2, 2 }, a = 0.8 })
         if E.dash == 0 then
             player.Velocity = E.dir * 2
             player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
@@ -712,11 +829,16 @@ local function castR(player)
     A.rFlash = 0
     game:ShakeScreen(12)
     game:Darken(0.6, 40)
-    SFX:Play(SoundEffect.SOUND_SATAN_GROW, 1.0, 0, false, 1.0)
-    SFX:Play(SoundEffect.SOUND_MONSTER_ROAR_2, 0.8, 4, false, 0.8)
+    play("sfx_Aatrox_AatroxR_OnBuffActivate_all")
+    play("sfx_Aatrox_AatroxR_OnBuffActivate_player", 0.8)
+    S.voUntil = 0
+    vo("vo_Aatrox_AatroxR_cast3D")
+    fx("r_fear_shock", player.Position, { w = K.R.fearRadius * 0.6, add = true, col = GLOW, life = 0.6, grow = 2.4, layer = 0 })
+    fx("basic_impact_ring", player.Position, { w = K.R.fearRadius * 0.4, add = true, col = GLOW, life = 0.5, grow = 4 })
+    fx("magma_flash001", player.Position, { w = 260, add = true, life = 0.4, grow = 0.6 })
     player:AddCacheFlags(CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED | CacheFlag.CACHE_FLYING)
     player:EvaluateItems()
-    playAction("aatrox_spell4", 1.3, nil, true)
+    playAction("aatrox_ult_into", 1, nil, true)   -- League's Spell4 clip; moving blends out of it
     log("R rank", A.rank.R)
 end
 
@@ -729,6 +851,7 @@ local function updateR(player)
         if R.active % 10 == 0 or R.active == 0 then   -- speed decays over the first seconds
             local flags = CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED
             if R.active == 0 then
+                play("sfx_Aatrox_AatroxR_end")
                 flags = flags | CacheFlag.CACHE_FLYING
                 local room = game:GetRoom()
                 if room:GetGridCollisionAtPos(player.Position) ~= GridCollisionClass.COLLISION_NONE then
@@ -766,6 +889,7 @@ if ModCallbacks.MC_POST_NPC_DEATH then
     addCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
         local player = getPlayer()
         if not isAatrox(player) then return end
+        if npc:IsBoss() then vo("vo_Aatrox_Kill3DGeneral", 0.7) end
         if A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
@@ -797,7 +921,8 @@ local function passiveHit(player, e)
     e:TakeDamage(bonus, 0, EntityRef(player), 0)
     heal(player, bonus / DMG_PER_LEAGUE * (isChampion(e) and K.P.heal or K.P.minionHeal))
     A.P.cd = frames(lerpLevel(K.P.cdFrom, K.P.cdTo))
-    Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.BLOOD_EXPLOSION, 0, e.Position, Vector(0, 0), player)
+    fx("magma_flash001", e.Position, { w = 170, add = true, life = 0.3, grow = 0.5 })
+    fx("passive_debuff_symbol", e.Position + Vector(0, -30), { w = 60, life = 0.8, follow = e })
 end
 
 function autoReach(player, t)
@@ -825,8 +950,12 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     H.hp = H.hp - (dmg - fromShield)
     A.combat = frames(5)
     log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
+    S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
+        play("sfx_Aatrox_Death3D_cast")
+        S.voUntil = 0
+        vo("vo_Aatrox_Death3D")
         player:AddSoulHearts(-player:GetSoulHearts())
         player:AddHearts(-(player:GetHearts() - 1))   -- this hit takes the last half heart
         return nil
@@ -944,29 +1073,59 @@ end
 -- Per-frame logic
 ----------------------------------------------------------------------------------------------------
 local function busy() return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0 end
+local landSwing
+
+-- League's basic attack: a wind-up (20% of the attack time: 0.3 base + Aatrox's -0.1 offset), then the damage lands
+-- as the blade connects; moving or casting during the wind-up cancels it. The animation is sped up so its
+-- contact frame lines up with the end of the wind-up.
+function landSwing(player, sw)
+    local t = sw.target
+    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
+    bladeHit(player, t, ad(player) * C.autoDamageMult, false)
+    if sw.passive then passiveHit(player, t) end
+    play(sw.snd .. "_OnHit")
+    fx("aa_hit_flash", t.Position, { w = 130, add = true, col = { 1, 0.65, 0.45 }, life = 0.2 })
+    fx("aa_hit_splash", t.Position, { dir = sw.dir, w = 150, h = 75, add = true, col = GLOW, life = 0.2, sheet = { 4, 1 } })
+end
 
 local function autoAttack(player)
     if S.attackCooldown > 0 then S.attackCooldown = S.attackCooldown - 1 end
+    local sw = S.swing
+    if sw then
+        if not validTarget(sw.target) or S.attackTarget ~= sw.target or busy() then
+            S.swing = nil   -- cancelled (League: moving or casting during the wind-up stops the attack)
+            if S.action and S.action.anim == sw.anim then S.action = nil end
+            S.attackCooldown = 0
+            return
+        end
+        sw.left = sw.left - 1
+        if sw.left <= 0 then S.swing = nil; landSwing(player, sw) end
+        return
+    end
     local t = S.attackTarget
     if not validTarget(t) or busy() then return end
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
-    local interval = math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear)
-    local anim
+    local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear))
+    local windup = math.max(2, math.floor(interval * 0.2 + 0.5))
+    local anim, sndName
+    local n = A.P.attacks % 2
     if A.R.active > 0 then
-        anim = (A.P.attacks % 2 == 0) and "aatrox_ult_attack1" or "aatrox_ult_attack2"
+        anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
+        sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
     elseif passiveReady() then
-        anim = "aatrox_passive_attack"
+        anim, sndName = "aatrox_passive_attack", "sfx_Aatrox_AatroxBasicAttack2"
+        play("sfx_Aatrox_AatroxPassiveAttack_OnCast")
     else
-        anim = (A.P.attacks % 2 == 0) and "aatrox_attack1" or "aatrox_attack3"
+        anim = n == 0 and "aatrox_attack1" or "aatrox_attack3"
+        sndName = n == 0 and "sfx_Aatrox_AatroxBasicAttack2" or "sfx_Aatrox_AatroxBasicAttack3"
     end
     A.P.attacks = A.P.attacks + 1
-    bladeHit(player, t, ad(player) * C.autoDamageMult, false)
-    if passiveReady() then passiveHit(player, t) end
-    Isaac.Spawn(EntityType.ENTITY_EFFECT, EffectVariant.IMPACT, 0, t.Position, Vector(0, 0), player)
+    local dir = dirTo(player.Position, t.Position)
+    S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = passiveReady(), dir = dir }
+    play(sndName .. "_OnCast")
     S.attackCooldown = interval
     S.attackAnim = C.attackAnimFrames
-    -- League speeds the attack animation up to fit the attack time
-    playAction(anim, math.max(1, (ANIM_LEN[anim] or 1) * 0.6 * FPS / interval), dirTo(player.Position, t.Position), true)
+    playAction(anim, (IMPACT[anim] or 10) / 30 / (windup / FPS), dir, true)
 end
 
 local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
@@ -993,13 +1152,10 @@ local function updateKit(player)
     -- Edges are found from IsButtonPressed ourselves so a short tap is never missed.
     local ctrl = Input.IsButtonPressed(Keyboard.KEY_LEFT_CONTROL, ci) or Input.IsButtonPressed(Keyboard.KEY_RIGHT_CONTROL, ci)
     S.rankDown = S.rankDown or {}
-    local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
-    if leftDown and not S.leftWasDown and native and native.hit then
-        local slot, plus = native.hit()
-        local k = ({ [1] = "Q", [2] = "W", [3] = "E", [4] = "R" })[slot]
-        if k and plus == 1 then rankUp(k) end
+    if IsaacLeagueNative and IsaacLeagueNative.clicked then   -- left-click on a gold arrow (read from Windows)
+        local k = ({ [1] = "Q", [2] = "W", [3] = "E", [4] = "R" })[IsaacLeagueNative.clicked()]
+        if k then rankUp(k) end
     end
-    S.leftWasDown = leftDown
     if ctrl then
         for _, k in ipairs({ "Q", "W", "E", "R" }) do
             local down = Input.IsButtonPressed(KEYS[k], ci)
@@ -1034,7 +1190,11 @@ local function tickKit(player)
     updateW(player)
     updateE(player)
     updateR(player)
-    if A.P.cd > 0 then A.P.cd = A.P.cd - 1 end
+    if A.P.cd > 0 then
+        A.P.cd = A.P.cd - 1
+        if A.P.cd == 0 then play("sfx_Aatrox_AatroxPassiveReady_OnBuffActivate") end
+    end
+    tickFx()
     if A.combat > 0 then A.combat = A.combat - 1 end
     updateHops()
     S.moveLocked = A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
@@ -1176,6 +1336,11 @@ local function onPlayerUpdate(_, player)
     if rightDown then
         local pos = Input.GetMousePosition(true)
         local enemy = enemyAt(pos)
+        if not S.rightWasDown then   -- League: a voice line now and then on move/attack orders
+            if enemy then vo("vo_Aatrox_Attack2DGeneral", 0.2)
+            elseif A.R.active > 0 then vo("vo_Aatrox_Move2DRReady", 0.15)
+            else vo(math.random() < 0.85 and "vo_Aatrox_Move2DStandard" or "vo_Aatrox_Move2DLong", 0.12) end
+        end
         if enemy then
             S.attackTarget, S.moveTarget = enemy, nil
         else
@@ -1189,6 +1354,10 @@ local function onPlayerUpdate(_, player)
         S.moveTarget, S.attackTarget = nil, nil
     end
 
+    if (S.muteGrunt or 0) > 0 then
+        S.muteGrunt = S.muteGrunt - 1
+        SFX:Stop(SoundEffect.SOUND_ISAAC_HURT_GRUNT)
+    end
     syncHealth(player)
     updateKit(player)
     tickKit(player)
@@ -1242,22 +1411,46 @@ local function drawIndicators(player)
         native.ground("arrow", p.X, p.Y, dir.X, dir.Y, dist * k, 4 * k, col[1], col[2], col[3], col[4])
     end
     if A.Q.windup > 0 and A.Q.dir then groundQ(A.Q.stage, pos, A.Q.dir, CAST_COLOR) end
-    for _, f in ipairs(A.flashes) do   -- the slash landing: a bright burst that fades
-        local a = 1 - f.age / 10
-        groundQ(f.stage, f.pos, f.dir, { 1.0, 0.55 + 0.4 * a, 0.25 + 0.5 * a, a })
-    end
-    -- W: the chain in flight, then the tether area around where it hit
+    -- W: League's chain from his hand to the flying blade, then the tether zone and chain to whoever it caught
     local W = A.W
+    local function chain(from, to, width)
+        local d = to - from
+        local len = d:Length()
+        if len < 2 then return end
+        local mid = Isaac.WorldToScreen(from + d * 0.5)
+        native.fx("fx_w_chain_beam", mid.X, mid.Y, d.X, d.Y, lu(width) * k, len * k, 1, 1, 1, 1, 0, 1, 0, 0, 1, 1)   -- stretched along the chain
+    end
     if W.missile and W.missile.delay == 0 then
+        chain(pos, W.missile.pos, 70)
         local m = Isaac.WorldToScreen(W.missile.pos)
-        local d = W.missile.pos - pos
-        native.ground("line", p.X, p.Y, d.X, d.Y, d:Length() * k, lu(K.W.width) * 0.5 * k, 0.9, 0.15, 0.1, 0.9)
+        native.fx("fx_w_mis_core", m.X, m.Y, 0, -1, lu(150) * k, lu(150) * k, 1, 1, 1, 1, 1, 1)
     end
     if W.tethered and validTarget(W.tethered.e) then
         local a = Isaac.WorldToScreen(W.tethered.anchor)
-        native.ground("ring", a.X, a.Y, 0, 1, lu(K.W.tetherRadius) * k, 2, 0.9, 0.15, 0.1, 0.8)
-        local d = W.tethered.e.Position - W.tethered.anchor
-        native.ground("line", a.X, a.Y, d.X, d.Y, d:Length() * k, 3, 0.9, 0.15, 0.1, 0.9)
+        local left = W.tethered.left / frames(K.W.tether)
+        native.fx("fx_w_circle_break", a.X, a.Y, 0, -1, lu(K.W.tetherRadius * 2) * k, lu(K.W.tetherRadius * 2) * k,
+            0.55 + 0.3 * (1 - left), 0.75, 0.1, 0.06, 0, 0)
+        chain(W.tethered.anchor, W.tethered.e.Position, 60)
+    end
+    -- ability effects
+    for _, f in ipairs(FXL) do
+        if f.delay <= 0 then
+            local t = f.age / f.life
+            local at_ = (f.follow and f.follow:Exists()) and f.follow.Position or f.pos
+            local sp, kk = Isaac.WorldToScreen(at_), screenScale(at_)
+            local grow = 1 + f.grow * t
+            local a = f.a * (1 - t) ^ 1.4
+            if f.fadeIn > 0 and t < f.fadeIn then a = f.a * t / f.fadeIn end
+            local u0, v0, u1, v1 = 0, 0, 1, 1
+            if f.sheet then
+                local n = f.sheet[1] * f.sheet[2]
+                local i = math.min(n - 1, math.floor(t * n))
+                u0, v0 = (i % f.sheet[1]) / f.sheet[1], math.floor(i / f.sheet[1]) / f.sheet[2]
+                u1, v1 = u0 + 1 / f.sheet[1], v0 + 1 / f.sheet[2]
+            end
+            native.fx(f.tex, sp.X, sp.Y, f.dir.X, f.dir.Y, lu(f.w) * kk * grow, lu(f.h) * kk * grow, a,
+                f.col[1], f.col[2], f.col[3], f.add, f.layer, u0, v0, u1, v1)
+        end
     end
     -- R: the fear radius while it's being cast
     if A.R.cast > 0 then
@@ -1340,6 +1533,14 @@ local function onRender()
     end
     if native and on then
         if game:IsPaused() then return end
+        if native.screen then   -- Isaac's screen size in points: lets the model start in the right place
+            local ok, w, h = pcall(function()
+                local room = game:GetRoom()
+                local o = room:WorldToScreenPosition(Vector(0, 0)) - room:GetRenderScrollOffset() - game.ScreenShakeOffset
+                return (o.X + 60 * 26 / 40) * 2 + 13 * 26, (o.Y + 140 * 26 / 40) * 2 + 7 * 26
+            end)
+            if ok then native.screen(w, h) end
+        end
         drawIndicators(player)
         drawHud(player)
         return
@@ -1409,7 +1610,8 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     S.path, mini.frame = nil, -99
     if isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
-    S.action = nil
+    S.action, S.swing = nil, nil
+    FXL = {}
 end, "newRoom")
 addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     reset()
@@ -1417,7 +1619,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     S.action = nil
     H.hp, H.shield, H.buffer, H.dead = 650, 0, 0, false
     loadSettings()
-    if continued then loadRun() end
+    if continued then loadRun() else S.greet = 20 end
     local raw = resolveAatrox()
     local player = getPlayer()
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
@@ -1433,6 +1635,10 @@ end, "gameStarted")
 addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function() if isAatrox(getPlayer()) then saveRun() end end, "gameExit")
 
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
+    if S.greet then
+        S.greet = S.greet - 1
+        if S.greet <= 0 then S.greet = nil; if isAatrox(getPlayer()) then vo("vo_Aatrox_FirstEncounter3DGeneral") end end
+    end
     if pendingRestart then
         pendingRestart = false
         log("restarting as Aatrox: restart", AATROX)
