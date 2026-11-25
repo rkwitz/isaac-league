@@ -119,13 +119,71 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.4");
+    lua_pushstring(L, "isaac-league-native 0.5");
     return 1;
 }
 
 // IsaacLeagueNative.status() -> string with renderer state, for the mod's on-screen debug line
 static int l_status(lua_State* L) {
     lua_pushstring(L, renderer_status());
+    return 1;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Character select: League characters only
+// ------------------------------------------------------------------------------------------------
+// AB+'s character wheel lists slots 0-15 (Random, Isaac ... The Forgotten) and then one slot per modded character
+// (slot 16 + i = player type 18 + i). Read from the decrypted game image: these patches make the wheel hold only the
+// modded slots (size, starting slot, left/right wrap, the random spin). Every patch site is checked first, and nothing
+// is changed unless all of them match, so another game version is left alone.
+struct SelectPatch { unsigned rva; unsigned len; const char* mask; const char* old_bytes; const char* new_bytes; };
+// Generated from the isaac-ng.exe image (AB+ 1.06 + Booster Pack). RVA, original bytes, new bytes.
+static const SelectPatch kSelectPatches[] = {
+    // a "?" in mask skips a byte the loader relocates
+    {0x26b26b, 7, "xxxxxxx", "\xc7\x47\x10\x01\x00\x00\x00", "\xc7\x47\x10\x10\x00\x00\x00"},   // start on the first modded character, not Isaac
+    {0x26b356, 6, "xxxxxx", "\x01\x87\xb8\x2b\x00\x00", "\x89\x87\xb8\x2b\x00\x00"},   // wheel size = modded character count only
+    {0x26b472, 3, "xxx", "\x8d\x41\xff", "\x31\xc0\x90"},   // wheel starts rotated to index 0
+    {0x26b52d, 3, "xxx", "\x8b\x47\x10", "\x31\xc0\x90"},   // vanilla page sprite gets a harmless animation
+    {0x26bf04, 8, "xx????xx", "\x8b\x0d\xe0\xa0\xc7\x00\x8b\xd6", "\x8d\x56\x10\xe9\xbf\x00\x00\x00"},   // wheel index i shows character slot 16+i
+    {0x26d97a, 5, "xxxxx", "\x83\x7e\x10\x05\x8b", "\xe9\x73\x00\x00\x00"},   // right: no vanilla unlock skips
+    {0x26da00, 7, "xxxxxxx", "\xc7\x46\x10\x00\x00\x00\x00", "\xc7\x46\x10\x10\x00\x00\x00"},   // right: wrap to the first modded slot
+    {0x26da26, 4, "xxxx", "\x83\x7e\x10\x00", "\x83\x7e\x10\x10"},   // left: wrap below the first modded slot
+    {0x26da57, 5, "xxxxx", "\x83\x7e\x10\x0f\x8b", "\xe9\x73\x00\x00\x00"},   // left: no vanilla unlock skips
+    {0x26edbb, 5, "xxxxx", "\x83\xfe\x05\x75\x33", "\xe9\xcd\x00\x00\x00"},   // random spin: no vanilla unlock skips
+    {0x26ee9b, 7, "xxxxxxx", "\xc7\x47\x10\x00\x00\x00\x00", "\xc7\x47\x10\x10\x00\x00\x00"},   // random spin: wrap to the first modded slot
+    {0x26f121, 5, "xxxxx", "\x83\xfa\x0e\x0f\x87", "\xe9\xb6\x01\x00\x00"},   // random pick: modded characters only
+    {0x26f355, 11, "xxxxxxxxxxx", "\x83\xfe\x05\x7e\x25\x80\x7a\x64\x00\x75\x1f", "\x83\xe8\x10\x89\x43\x1c\xe9\xa3\x00\x00\x00"},   // random pick: spin target in wheel indexes
+};
+
+static int g_select_patched = 0;   // 0 not tried, 1 patched, -1 refused (bytes did not match)
+
+static int apply_select_patches() {
+    if (g_select_patched) return g_select_patched;
+    unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
+    for (const SelectPatch& p : kSelectPatches) {
+        for (unsigned i = 0; i < p.len; i++) {
+            if (p.mask[i] == '?') continue;
+            if (base[p.rva + i] != (unsigned char)p.old_bytes[i]) {
+                nlog("select patch: bytes at rva 0x%06x do not match this game version; vanilla wheel kept", p.rva);
+                return g_select_patched = -1;
+            }
+        }
+    }
+    for (const SelectPatch& p : kSelectPatches) {
+        DWORD old;
+        VirtualProtect(base + p.rva, p.len, PAGE_EXECUTE_READWRITE, &old);
+        memcpy(base + p.rva, p.new_bytes, p.len);
+        VirtualProtect(base + p.rva, p.len, old, &old);
+    }
+    FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
+    nlog("select patch: character wheel now shows modded characters only (%u sites)",
+         (unsigned)(sizeof kSelectPatches / sizeof kSelectPatches[0]));
+    return g_select_patched = 1;
+}
+
+// IsaacLeagueNative.hideVanillaCharacters() -> true when the wheel was patched
+static int l_hide_vanilla(lua_State* L) {
+    lua_pushboolean(L, apply_select_patches() == 1);
     return 1;
 }
 
@@ -136,6 +194,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
+    lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");
     overlay_register(L);
     lua_setglobal(L, "IsaacLeagueNative");
     nlog("registered IsaacLeagueNative in lua_State %p", (void*)L);

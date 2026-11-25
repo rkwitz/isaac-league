@@ -430,8 +430,8 @@ addCallback(ModCallbacks.MC_INPUT_ACTION, onInputAction, "input")
 local DMG_PER_LEAGUE = 3.5 / 60
 -- Per-champion base stats (data_json/<champ>.json): HP, HP per level, regen per 5 s, AD per level, AD over 60
 local BASE = {
-    aatrox = { hp = 650, hpLvl = 114, regen = 3, regenLvl = 0.5, adLvl = 5, ad = 0 },
-    pyke = { hp = 670, hpLvl = 110, regen = 7, regenLvl = 0.5, adLvl = 2, ad = 2 },
+    aatrox = { hp = 650, hpLvl = 114, regen = 3, regenLvl = 0.5, adLvl = 5, ad = 0, ms = 345 },
+    pyke = { hp = 670, hpLvl = 110, regen = 7, regenLvl = 0.5, adLvl = 2, ad = 2, ms = 330 },
 }
 local BLOOD_WELL_HP = 650 / 6           -- League HP per half heart: the champion's base HP over Isaac's 6 (set in resetKit)
 local FPS = 30
@@ -1013,6 +1013,8 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
         local extra = b.ad + b.adLvl * (A.level - 1) + (CHAMP == "pyke" and PY.heartAd(player) or 0)
         player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * adMult()
     end
+    -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0): Pyke's 330 is 4% slower
+    if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms end
     if CHAMP == "pyke" then
         if flag == CacheFlag.CACHE_SPEED and A.PK then   -- W's decaying burst; charging Q slows him 20%
             local m = 1 + PY.wSpeed()
@@ -1229,6 +1231,12 @@ end
 
 local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
 local native = IsaacLeagueNative
+-- Only League characters on the select screen: the native layer patches AB+'s character wheel (see native/proxy.cpp).
+-- Runs once when the mod loads, before the main menu.
+if native and native.hideVanillaCharacters then
+    local ok = native.hideVanillaCharacters()
+    Isaac.DebugString("[IsaacLeague] vanilla characters " .. (ok and "hidden from the wheel" or "kept (patch refused)"))
+end
 
 ----------------------------------------------------------------------------------------------------
 -- Pyke. Numbers from reference/league/pyke/data_json/pyke.json (patch 16.1), tooltip text from League's

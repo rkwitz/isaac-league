@@ -15,7 +15,8 @@ Afterbirth+ shows a modded character on the select screen only when the mod has 
 content/gfx/CharacterPortraits.anm2 and content/gfx/Death Screen.anm2, each with an animation named exactly like the
 character in players.xml (found by reading the game's code: it loads <mod>/content/gfx/<file> for every modded
 player). This writes those three files (git-ignored) plus their sheet, gfx/league_select/menu.png:
-  * CharacterMenu "<Name>":      Isaac's menu page with our name, the League passive as the starting "item"
+  * CharacterMenu "<Name>":      Isaac's menu page with our name, life/speed/power marks from League stats (STATS),
+                                 and the League passive as the starting "item"
   * CharacterPortraits "<Name>": the 48x48 wheel portrait
   * Death Screen "<Name>":       the small portrait and name on the death diary
 The art is League's square champion portrait (hud/<champ>_square.tex).
@@ -37,6 +38,15 @@ from render_champion import REPO  # noqa: E402
 WORKSPACE = REPO.parent
 SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex"}
 NAME = {"aatrox": "AATROX", "pyke": "PYKE"}
+# Tally marks on the select page (Isaac's own 1-4 marks in charactermenu.png). Read from each champion's League base
+# stats (patch 16.1) against the League roster, the way Isaac rates its characters:
+#   Aatrox  life 4 (650 HP, +114 per level, and the most self-healing of the two)   speed 3 (345, above most)
+#           power 3 (60 AD, +5 per level)
+#   Pyke    life 3 (670 HP, but his passive turns any bonus health into AD)          speed 2 (330, among the slowest)
+#           power 3 (62 AD, burst and executes)
+STATS = {"aatrox": {"Life Stat": 4, "Speed Stat": 3, "Power Stat": 3},
+         "pyke": {"Life Stat": 3, "Speed Stat": 2, "Power Stat": 3}}
+TALLY = {1: (80, 480), 2: (112, 480), 3: (80, 512), 4: (112, 512)}   # XCrop, YCrop of 1-4 marks (32x32)
 GOLD = (240, 230, 210, 255)        # League's title text: warm off-white with a gold edge
 EDGE = (120, 90, 40, 255)
 FONTS = ["C:/Windows/Fonts/georgiab.ttf", "C:/Windows/Fonts/timesbd.ttf",
@@ -183,6 +193,9 @@ def menu_files(champs, arts):
             swap = {"Name": "name", "Item Icon": "icon", "Item Name": "item"}.get(layer_names[lid])
             if swap:
                 crop, visible = c[swap], True
+            tally = STATS[champ].get(layer_names[lid])
+            if tally:
+                crop, visible = TALLY[tally] + (32, 32), True
             frames.append(frame(a["XPosition"], a["YPosition"], a["XPivot"], a["YPivot"], crop, visible))
         menu.append((title, frames))
         wheel.append((title, [frame(0, 0, 24, 24, c["wheel"])]))
