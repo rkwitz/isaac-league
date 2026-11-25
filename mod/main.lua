@@ -1,6 +1,6 @@
 -- Isaac League: entry point. Afterbirth+ Lua API only (see tools/LuaDocs in the Isaac install).
 --
--- Aatrox with League controls and his kit (Q W E R + passive).
+-- League champions (Aatrox, Pyke) with League controls and their kits (Q W E R + passive).
 --   Right-click ground   move there (hold to keep following the cursor)
 --   Right-click enemy    walk into range and auto-attack it
 --   Q / W / E (hold, release) abilities aimed at the cursor; R casts on press
@@ -9,7 +9,7 @@
 --   hold Backspace       restart (was R)
 --   Space, Ctrl          active item, drop (unchanged)
 --   WASD, arrows         ignored (League keys)
--- Debug console: `aatrox` toggles Aatrox controls on whatever character you're playing.
+-- Debug console: `aatrox` / `pyke` toggle that champion's controls on whatever character you're playing.
 
 local mod = RegisterMod("Isaac League", 1)
 local game = Game()
@@ -69,14 +69,17 @@ local C = {
 -- State
 ----------------------------------------------------------------------------------------------------
 -- Custom characters get ids after the vanilla ones; anything else means content/players.xml didn't load.
-local AATROX = -1
+local AATROX, PYKE = -1, -1
 local function resolveAatrox()
     local id = Isaac.GetPlayerTypeByName("Aatrox")
     AATROX = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
+    local p = Isaac.GetPlayerTypeByName("Pyke")
+    PYKE = (p ~= nil and p >= PlayerType.NUM_PLAYER_TYPES) and p or -1
     return id
 end
 log("main.lua loaded; GetPlayerTypeByName('Aatrox') at load =", resolveAatrox())
-local forceAatrox = false                              -- set by the `aatrox` console command
+local forceChamp = nil                                -- "aatrox" / "pyke": set by the `aatrox` / `pyke` console commands
+local CHAMP = "aatrox"                                 -- whose kit is running
 
 local S = {
     moveTarget = nil,     -- Vector, world position to walk to
@@ -101,10 +104,16 @@ local function getPlayer()
     return Isaac.GetPlayer(0)
 end
 
+-- Is this player one of our League champions? (Named for the first one.) Also picks CHAMP.
 local function isAatrox(player)
     if player == nil then return false end
-    return forceAatrox or (AATROX >= 0 and player:GetPlayerType() == AATROX)
+    local t = player:GetPlayerType()
+    if forceChamp then CHAMP = forceChamp; return true end
+    if PYKE >= 0 and t == PYKE then CHAMP = "pyke"; return true end
+    if AATROX >= 0 and t == AATROX then CHAMP = "aatrox"; return true end
+    return false
 end
+local function cname() return CHAMP == "pyke" and "Pyke" or "Aatrox" end   -- as in League's sound event names
 
 ----------------------------------------------------------------------------------------------------
 -- Helpers
@@ -419,7 +428,12 @@ addCallback(ModCallbacks.MC_INPUT_ACTION, onInputAction, "input")
 --   marked "wiki" below.
 ----------------------------------------------------------------------------------------------------
 local DMG_PER_LEAGUE = 3.5 / 60
-local BLOOD_WELL_HP = 650 / 6           -- Aatrox's 650 base HP over Isaac's 6 starting half hearts
+-- Per-champion base stats (data_json/<champ>.json): HP, HP per level, regen per 5 s, AD per level, AD over 60
+local BASE = {
+    aatrox = { hp = 650, hpLvl = 114, regen = 3, regenLvl = 0.5, adLvl = 5, ad = 0 },
+    pyke = { hp = 670, hpLvl = 110, regen = 7, regenLvl = 0.5, adLvl = 2, ad = 2 },
+}
+local BLOOD_WELL_HP = 650 / 6           -- League HP per half heart: the champion's base HP over Isaac's 6 (set in resetKit)
 local FPS = 30
 local function frames(sec) return math.floor(sec * FPS + 0.5) end
 local function lu(v) return v * LU end   -- League units -> Isaac pixels
@@ -455,6 +469,15 @@ local ANIM_LEN = {
     -- stance transitions (TRANS below)
     aatrox_idle_in_sheath = 1.17, aatrox_passive_into_idle1 = 0.97, aatrox_resheath_fullbody = 1.0,
     aatrox_unsheath_to_passive = 0.87, aatrox_unsheath = 0.9,
+    -- Pyke
+    pyke_idle1 = 4.03, pyke_attack1 = 3.00, pyke_attack2 = 3.00, pyke_crit = 3.00, pyke_death = 7.60,
+    pyke_idle_in = 3.67, pyke_run_in = 0.90, pyke_spell1_long_hit = 0.93, pyke_spell1_long_hit_toidle = 1.27,
+    pyke_spell1_long_hook = 0.23, pyke_spell1_long_hook_move = 0.40, pyke_spell1_long_hook_toidle = 1.53,
+    pyke_spell1_long_move = 3.03, pyke_spell1_long_nomove = 3.03, pyke_spell1_long_nomove_toidle = 1.40,
+    pyke_spell1_short_hit = 0.40, pyke_spell1_short_hit_toidle = 1.90, pyke_spell2_enter = 0.80,
+    pyke_spell2_exit2idle = 1.53, pyke_spell2_exit2move = 2.13, pyke_spell2_move2idle = 4.57, pyke_spell3 = 0.47,
+    pyke_spell3_hit = 0.33, pyke_spell3_hit_toidle = 1.93, pyke_spell3_idle = 1.63, pyke_spell4 = 0.63,
+    pyke_spell4_hit = 0.47, pyke_spell4_hit_move = 0.47, pyke_spell4_hit_toidle = 1.23, pyke_spell4_toidle = 1.80,
 }
 -- Frame (at 30 fps) where the blade connects in each attack/slash animation, measured from the .anm files.
 -- League times its animations so this lands exactly when the damage does.
@@ -463,10 +486,12 @@ local IMPACT = {
     aatrox_ult_q1 = 21.5, aatrox_ult_q2 = 22.5, aatrox_ult_q3 = 20.5,
     aatrox_attack1 = 10.5, aatrox_attack3 = 8.5, aatrox_crit = 10.5, aatrox_passive_attack = 10.5,
     aatrox_ult_attack1 = 12.5, aatrox_ult_attack2 = 11.5,
+    pyke_attack1 = 11.5, pyke_attack2 = 11.5,
 }
 
 local A = {}
 local FXL = {}
+local PY = {}   -- Pyke's kit (the Pyke section below)
 local function resetKit()
     A.Q = { cd = 0, stage = 1, window = 0, windup = 0, dir = nil }
     A.W = { cd = 0, missile = nil, tethered = nil }
@@ -479,6 +504,9 @@ local function resetKit()
     A.hitstop = 0
     A.combat = 0          -- frames since he last fought (for unsheathed idle/run)
     A.hops = {}           -- knocked-up enemies: { e, frames, total, offset }
+    A.champ = CHAMP
+    BLOOD_WELL_HP = BASE[CHAMP].hp / 6
+    if PY.reset then PY.reset() end
     FXL = {}
 end
 resetKit()
@@ -515,9 +543,11 @@ local function ad(player) return player.Damage * adMult() end
 -- League health (see the Health section): H.hp / H.shield in League HP
 local H = { hp = 650, shield = 0, buffer = 0, iframes = 0, dead = false }
 local function maxHp(player)
-    -- Aatrox: 650 base + 114 per level; Isaac heart containers past his 3 add 108 each half heart
-    local bonus = player and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
-    return math.max(100, 650 + 114 * (A.level - 1) + bonus)
+    -- base + per level (Aatrox 650 + 114); Isaac heart containers past the starting 3 add BLOOD_WELL_HP per half
+    -- heart, except for Pyke, whose passive turns extra health into AD
+    local b = BASE[CHAMP]
+    local bonus = (player and CHAMP ~= "pyke") and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
+    return math.max(100, b.hp + b.hpLvl * (A.level - 1) + bonus)
 end
 
 local function heal(player, leagueHp)
@@ -542,7 +572,7 @@ local function bladeHit(player, e, dmg, ability)
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
     A.combat = frames(5)
     local leagueDmg = dmg / DMG_PER_LEAGUE
-    if ability then
+    if ability and CHAMP == "aatrox" then
         heal(player, leagueDmg * K.E.vamp)
         if isChampion(e) then A.P.cd = math.max(0, A.P.cd - frames(K.P.chargeRate)) end
     end
@@ -955,9 +985,20 @@ end
 
 addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
     if not isAatrox(player) then return end
+    local b = BASE[CHAMP]
     if flag == CacheFlag.CACHE_DAMAGE then
-        -- League: +5 AD per level (Aatrox's AD growth), then R's AD amp
-        player.Damage = (player.Damage + 5 * (A.level - 1) * DMG_PER_LEAGUE) * adMult()
+        -- League: the champion's AD growth per level (Aatrox +5, Pyke +2), then R's AD amp. Pyke's passive adds AD
+        -- for his extra max health (14 HP : 1 AD).
+        local extra = b.ad + b.adLvl * (A.level - 1) + (CHAMP == "pyke" and PY.heartAd(player) or 0)
+        player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * adMult()
+    end
+    if CHAMP == "pyke" then
+        if flag == CacheFlag.CACHE_SPEED and A.PK then   -- W's decaying burst; charging Q slows him 20%
+            local m = 1 + PY.wSpeed()
+            if A.PK.Q.charge then m = m * (1 - PY.D.Q.selfSlow) end
+            player.MoveSpeed = player.MoveSpeed * m
+        end
+        return
     end
     if A.R.active <= 0 then return end
     if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * (1 + rSpeedBonus()) end
@@ -969,8 +1010,8 @@ if ModCallbacks.MC_POST_NPC_DEATH then
     addCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
         local player = getPlayer()
         if not isAatrox(player) then return end
-        if npc:IsBoss() then vo("vo_Aatrox_Kill3DGeneral", 0.7) end
-        if A.R.active > 0 and isChampion(npc) then
+        if npc:IsBoss() then vo("vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
+        if CHAMP == "aatrox" and A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
         end
@@ -1010,6 +1051,7 @@ local function passiveHit(player, e)
 end
 
 function autoReach(player, t)
+    if CHAMP == "pyke" then return lu(PY.D.autoRange) + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
@@ -1023,7 +1065,7 @@ end
 -- extra lives still work.
 ----------------------------------------------------------------------------------------------------
 local function damageScale() return 1 + 0.12 * (game:GetLevel():GetStage() - 1) end
-local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / 650 end   -- a heart heals the same share as in Isaac
+local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / BASE[CHAMP].hp end   -- a heart heals the same share as in Isaac
 
 addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, source, countdown)
     local player = ent:ToPlayer()
@@ -1034,13 +1076,14 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     H.hp = H.hp - (dmg - fromShield)
     A.combat = frames(5)
     log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
+    if CHAMP == "pyke" then PY.onDamage(player, dmg - fromShield) end
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
         S.dying = Isaac.GetFrameCount()
-        play("sfx_Aatrox_Death3D_cast")
+        play("sfx_" .. cname() .. "_Death3D_cast")
         play("sfx_Death_Self", 0.8)   -- League's own "you died" sting
-        vo("vo_Aatrox_Death3D", nil, true)
+        vo("vo_" .. cname() .. "_Death3D", nil, true)
         player:AddSoulHearts(-player:GetSoulHearts())
         player:AddHearts(-(player:GetHearts() - 1))   -- this hit takes the last half heart
         return nil
@@ -1087,8 +1130,9 @@ local function syncHealth(player)
     end
     H.buffer = 0
     if player:GetHearts() < maxh then player:AddHearts(maxh - player:GetHearts()) end
-    -- League HP regen: Aatrox 3 HP per 5 s, +0.5 per level
-    H.hp = math.min(maxHp(player), H.hp + (3 + 0.5 * (A.level - 1)) / 5 / FPS)
+    -- League HP regen per 5 s: Aatrox 3 (+0.5 per level), Pyke 7 (+0.5)
+    local b = BASE[CHAMP]
+    H.hp = math.min(maxHp(player), H.hp + (b.regen + b.regenLvl * (A.level - 1)) / 5 / FPS)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1101,7 +1145,7 @@ function gainXp(player, xp)
     while A.level < 18 and A.xp >= xpToNext(A.level) do
         A.xp = A.xp - xpToNext(A.level)
         A.level = A.level + 1
-        H.hp = H.hp + 114   -- levelling up grants the new HP, as in League
+        H.hp = H.hp + BASE[CHAMP].hpLvl   -- levelling up grants the new HP, as in League
         up = true
     end
     if up then
@@ -1130,6 +1174,12 @@ end
 local function tooltips(player)
     local adNow = ad(player)
     local t = {}
+    if CHAMP == "pyke" then
+        PY.tooltips(player, t, fmt, rankLine)
+        t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
+        t[6] = { "Card / Pill", "Press F to use your card or pill." }
+        return t
+    end
     t[0] = { "Deathbringer Stance", string.format(
         "League's tooltip text (taken out of the history)",
         fmt(lerpLevel(K.P.cdFrom, K.P.cdTo)), fmt(100 * lerpLevel(K.P.hpFrom, K.P.hpTo))) }
@@ -1156,10 +1206,596 @@ local function tooltips(player)
     return t
 end
 
+local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
+local native = IsaacLeagueNative
+
+----------------------------------------------------------------------------------------------------
+-- Pyke. Numbers from reference/league/pyke/data_json/pyke.json (patch 16.1), tooltip text from League's
+-- lol.stringtable. Same mapping as Aatrox: League "champions" are Isaac's bosses and champion enemies, AD is
+-- Isaac's Damage (3.5 = 60 AD), League HP per half heart = his base HP / 6. Pyke has no lethality in Isaac, so
+-- the lethality parts of his scalings are 0. Hitbox widths not in the client data are marked "wiki".
+----------------------------------------------------------------------------------------------------
+local PKD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 0)
+    baseHp = 670, hpPerLevel = 110, baseAd = 62, adPerLevel = 2, autoRange = 150, hpPerAd = 14, windup = 0.19,
+    -- PykeQ: tap stabs (PykeQMelee), holding throws the harpoon (PykeQRange)
+    Q = { base = { 50, 100, 150, 200, 250, 300, 350 }, ratio = 0.75, cd = { 10, 10, 9.5, 9, 8.5, 8, 7.5 },
+          slow = 0.9, slowTime = 1.0, minCharge = 0.5, maxCharge = 3.0, selfSlow = 0.2, pull = 500,
+          minRange = 500, maxRange = 1100, growStart = 0.4, growTime = 0.6, stabRange = 400, stabWidth = 100,
+          width = 70, speed = 2000 },
+    W = { cd = { 14, 14, 13, 12, 11, 10, 10 }, ms = 0.45, decay = 5, duration = 5 },
+    E = { base = { 100, 100, 150, 200, 250, 300, 350 }, ratio = 1.0, cd = { 15, 15, 14, 13, 12, 11, 11 }, stun = 1.25,
+          range = 550, dashTime = 0.3, width = 110, speed = 3000, returnDelay = 1.0 },   -- dashTime, returnDelay: wiki
+    R = { cd = { 115, 100, 85, 70 }, range = 750, radius = 250, armWidth = 140, delay = 0.5, recast = 20,
+          reduced = 0.5 },   -- armWidth: wiki
+    P = { one = 0.09, many = 0.40, nearby = 800, capBase = 80, capPerBonusAd = 8 },
+}
+PY.D = PKD
+
+function PY.reset()
+    A.PK = { Q = { cd = 0 }, W = { cd = 0, camo = 0, ms = 0 }, E = { cd = 0, dash = 0 }, R = { cd = 0, recast = 0 },
+             grey = 0, regen = false }
+end
+
+function PY.baseAd() return PKD.baseAd + PKD.adPerLevel * (charLevel() - 1) end
+function PY.bonusAd(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - PY.baseAd()) end
+-- his passive: extra max health (Isaac heart containers past the starting 3) becomes AD, 14 HP : 1 AD
+function PY.heartAd(player) return math.max(0, player:GetMaxHearts() - 6) * BLOOD_WELL_HP / PKD.hpPerAd end
+function PY.camo() return A.PK and A.PK.W.camo > 0 end
+function PY.busy() local P = A.PK; return P.E.dash > 0 or P.R.strike ~= nil or P.Q.charge ~= nil end
+function PY.locked() local P = A.PK; return P.E.dash > 0 or P.R.strike ~= nil end
+
+local function pdmg(base, ratio, player)   -- League physical damage in Isaac units (before C.damageScale)
+    return (base + ratio * PY.bonusAd(player)) * DMG_PER_LEAGUE
+end
+
+local function pykeVo(name, chance)
+    if PY.camo() and (name == "vo_Pyke_PykeQMelee_cast3D" or name == "vo_Pyke_PykeQRange_cast3D") then
+        name = "vo_Pyke_PykeQ_stealthExit3D"
+    end
+    vo(name, chance)
+end
+
+function PY.breakCamo(player)
+    local W = A.PK.W
+    if W.camo > 0 then
+        W.camo = 0
+        play("sfx_Pyke_PykeW_buffdeactivate_selfonly", 0.7)
+    end
+end
+
+-- League's R threshold: 250 at level 6, +40 per level 7-9, +30 10-11, +20 12-16, +10 17-18; plus 80% bonus AD
+function PY.rThreshold(player)
+    local v = 250
+    for l = 7, charLevel() do v = v + (l <= 9 and 40 or (l <= 11 and 30 or (l <= 16 and 20 or 10))) end
+    return v + 0.8 * PY.bonusAd(player)
+end
+
+function PY.maxStore(player) return PKD.P.capBase + PKD.P.capPerBonusAd * PY.bonusAd(player) end
+
+-- Q range while charging: the stab's 400 until 0.4 s, then the harpoon's 500 growing to 1100 by 1 s
+function PY.qRange(charge)
+    local t = charge / FPS
+    if t < PKD.Q.minCharge then return PKD.Q.stabRange end
+    local g = math.max(0, math.min(1, (t - PKD.Q.growStart) / PKD.Q.growTime))
+    return PKD.Q.minRange + (PKD.Q.maxRange - PKD.Q.minRange) * g
+end
+
+local function firstInLine(from, dir, len, width)
+    local best, bestD
+    for _, e in ipairs(enemiesNear(from, len + 40)) do
+        if not e.isGrid then
+            local rel = e.Position - from
+            local along = rel:Dot(dir)
+            local side = math.abs(rel.X * dir.Y - rel.Y * dir.X)
+            if along > -e.Size and along <= len + e.Size and side <= width / 2 + e.Size then
+                if isChampion(e) then along = along - 1000 end   -- "preferring champions"
+                if not bestD or along < bestD then best, bestD = e, along end
+            end
+        end
+    end
+    return best
+end
+
+local function slowE(player, e, sec, amount)
+    e:AddSlowing(EntityRef(player), frames(sec), 1 - amount, Color(0.3, 0.45, 0.5, 1, 0, 0, 0))
+end
+
+local function speedCache(player)
+    player:AddCacheFlags(CacheFlag.CACHE_SPEED)
+    player:EvaluateItems()
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke Q: Bone Skewer. Hold Q to charge (he slows 20%), release: under 0.5 s stabs, longer throws the harpoon.
+----------------------------------------------------------------------------------------------------
+function PY.qStart(player)
+    local Q = A.PK.Q
+    if A.rank.Q == 0 or Q.cd > 0 or Q.charge or PY.locked() then return end
+    Q.charge = 0
+    S.swing = nil
+    if S.action and S.action.interruptible then S.action = nil end   -- straight into the charge pose
+    play("sfx_Pyke_PykeQ_OnCast", 0.8)
+    speedCache(player)
+end
+
+local function qRelease(player, aim, cancelled)
+    local Q = A.PK.Q
+    local charge = Q.charge or 0
+    Q.charge = nil
+    speedCache(player)
+    Q.cd = frames(at(PKD.Q.cd, A.rank.Q))
+    play("sfx_Pyke_PykeQ_buffdeactivate", 0.6)
+    if cancelled then log("Pyke Q channel ran out"); return end
+    local dir = dirTo(player.Position, aim)
+    PY.breakCamo(player)
+    if charge / FPS < PKD.Q.minCharge then
+        Q.stab = { left = 4, dir = dir }
+        playAction("pyke_spell1_short_hit", 1, dir, false)
+        play("sfx_Pyke_PykeQMelee_OnCast")
+        pykeVo("vo_Pyke_PykeQMelee_cast3D", 0.5)
+    else
+        local range = lu(PY.qRange(charge))
+        Q.hook = { pos = player.Position, dir = dir, left = range, back = false, speed = perFrame(PKD.Q.speed) }
+        playAction("pyke_spell1_long_hook", 1, dir, false)
+        play("sfx_Pyke_PykeQRange_OnMissileCast")
+        pykeVo("vo_Pyke_PykeQRange_cast3D", 0.5)
+    end
+    log("Pyke Q", charge / FPS < PKD.Q.minCharge and "stab" or "hook", "charge", string.format("%.2f", charge / FPS))
+end
+
+local function qHit(player, e)
+    bladeHit(player, e, pdmg(at(PKD.Q.base, A.rank.Q), PKD.Q.ratio, player), true)
+    if not e.isGrid and e:Exists() then slowE(player, e, PKD.Q.slowTime, PKD.Q.slow) end
+    fx("q_hit_glow", e.Position, { w = 150, add = true, life = 0.3 })
+    fx("q_hit_tar_flash", e.Position, { w = 120, add = true, life = 0.25 })
+end
+
+local function updatePykeQ(player)
+    local Q = A.PK.Q
+    if Q.cd > 0 then Q.cd = Q.cd - 1 end
+    if Q.charge then
+        Q.charge = Q.charge + 1
+        if Q.charge % 8 == 0 then fx("q_chargeup_glow_blend", player.Position, { w = 90, add = true, life = 0.3, follow = player }) end
+        if Q.charge > frames(PKD.Q.maxCharge) then qRelease(player, player.Position, true) end
+    end
+    if Q.stab then
+        Q.stab.left = Q.stab.left - 1
+        if Q.stab.left <= 0 then
+            local e = firstInLine(player.Position, Q.stab.dir, lu(PKD.Q.stabRange), lu(PKD.Q.stabWidth))
+            if e then qHit(player, e); play("sfx_Pyke_PykeQMelee_hit") end
+            fx("ba_hit_glow_blend", player.Position + Q.stab.dir * lu(250), { dir = Q.stab.dir, w = 130, h = 300, add = true, life = 0.25 })
+            Q.stab = nil
+        end
+    end
+    local H_ = Q.hook
+    if H_ then
+        if not H_.back then
+            local step = math.min(H_.speed, H_.left)
+            local e = firstInLine(H_.pos, H_.dir, step, lu(PKD.Q.width))
+            H_.pos = H_.pos + H_.dir * step
+            H_.left = H_.left - step
+            if e then
+                qHit(player, e)
+                play(isChampion(e) and "sfx_Pyke_PykeQRange_hit_champion" or "sfx_Pyke_PykeQRange_hit_nonchampion")
+                if not e:IsBoss() then   -- pulled 500 units toward him (bosses hold their ground, as with Aatrox's W)
+                    local d = dirTo(e.Position, player.Position)
+                    local dist = math.min(lu(PKD.Q.pull), math.max(0, e.Position:Distance(player.Position) - player.Size - e.Size - 4))
+                    Q.pull = { e = e, dir = d, left = 8, step = dist / 8 }
+                end
+                H_.back, H_.pos = true, e.Position
+            elseif H_.left <= 0 then
+                H_.back = true
+            end
+        else
+            local d = player.Position - H_.pos
+            if d:Length() <= H_.speed then Q.hook = nil
+            else H_.pos = H_.pos + d:Normalized() * H_.speed end
+        end
+    end
+    local pl = Q.pull
+    if pl then
+        if pl.e:Exists() and not pl.e:IsDead() then
+            pl.e.Position = pl.e.Position + pl.dir * pl.step
+            pl.e.Velocity = Vector(0, 0)
+            if Q.hook then Q.hook.pos = pl.e.Position end
+        end
+        pl.left = pl.left - 1
+        if pl.left <= 0 then Q.pull = nil end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke W: Ghostwater Dive. Camouflage and 45% move speed decaying over 5 s. Isaac's enemies can't lose sight
+-- of you, so camouflaged Pyke confuses the ones that aren't bosses (they wander instead of chasing).
+----------------------------------------------------------------------------------------------------
+function PY.castW(player)
+    local W = A.PK.W
+    if A.rank.W == 0 or W.cd > 0 or PY.locked() then return end
+    W.cd = frames(at(PKD.W.cd, A.rank.W))
+    W.camo, W.ms = frames(PKD.W.duration), frames(PKD.W.decay)
+    play("sfx_Pyke_PykeW_buffactivate")
+    play("sfx_Pyke_PykeW_buffactivate_selfonly", 0.6)
+    vo("vo_Pyke_PykeW_cast2D", 0.5)
+    fx("w_start_burstwater", player.Position, { w = 200, life = 0.6, layer = 0 })
+    fx("w_flash", player.Position, { w = 160, add = true, life = 0.3 })
+    if not S.action then playAction("pyke_spell2_enter", 1, nil, true) end
+    speedCache(player)
+    log("Pyke W rank", A.rank.W)
+end
+
+local function updatePykeW(player)
+    local W = A.PK.W
+    if W.cd > 0 then W.cd = W.cd - 1 end
+    if W.ms > 0 then
+        W.ms = W.ms - 1
+        if W.ms % 6 == 0 then speedCache(player) end
+    end
+    if W.camo > 0 then
+        W.camo = W.camo - 1
+        if W.camo % 10 == 0 then
+            for _, e in ipairs(enemiesNear(player.Position, 2000)) do
+                local npc = e.ToNPC and e:ToNPC()
+                if npc and not npc:IsBoss() then npc:AddConfusion(EntityRef(player), 14, false) end
+            end
+        end
+        if W.camo == 0 then play("sfx_Pyke_PykeW_buffdeactivate_selfonly", 0.7) end
+    end
+end
+function PY.wSpeed()
+    local W = A.PK.W
+    if not W or W.ms <= 0 then return 0 end
+    return PKD.W.ms * W.ms / frames(PKD.W.decay)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke E: Phantom Undertow. Dashes 550 units; the phantom he leaves behind returns to him after a moment,
+-- stunning and damaging champions (bosses and champion enemies) it passes through.
+----------------------------------------------------------------------------------------------------
+function PY.castE(player, aim)
+    local E = A.PK.E
+    if A.rank.E == 0 or E.cd > 0 or PY.locked() then return end
+    E.dir = dirTo(player.Position, aim)
+    E.dash = math.max(1, frames(PKD.E.dashTime))
+    E.speed = lu(PKD.E.range) / E.dash
+    E.cd = frames(at(PKD.E.cd, A.rank.E))
+    E.phantom = { pos = player.Position, wait = frames(PKD.E.returnDelay), hit = {} }
+    E.gridColl, E.entColl = player.GridCollisionClass, player.EntityCollisionClass
+    S.moveTarget, S.path, S.swing = nil, nil, nil
+    if A.PK.Q.charge then A.PK.Q.charge = nil; speedCache(player) end
+    local wasCamo = PY.camo()
+    PY.breakCamo(player)
+    play("sfx_Pyke_PykeE_OnCast")
+    play("sfx_Pyke_PykeE_clone_charge", 0.6)
+    if wasCamo then vo("vo_Pyke_PykeE_stealthExit3D", 0.6) end
+    fx("e_land_splash", player.Position, { w = 180, life = 0.5, layer = 0 })
+    fx("e_puddle", player.Position, { w = 140, life = PKD.E.returnDelay + 0.3, layer = 0, a = 0.8 })
+    playAction("pyke_spell3", 1, E.dir, false)
+    log("Pyke E rank", A.rank.E)
+end
+
+local function updatePykeE(player)
+    local E = A.PK.E
+    if E.cd > 0 then E.cd = E.cd - 1 end
+    if E.dash > 0 then
+        E.dash = E.dash - 1
+        player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
+        player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
+        player.Velocity = E.dir * E.speed
+        if E.dash % 2 == 0 then fx("e_watersplashes", player.Position, { w = 90, life = 0.35, layer = 0, a = 0.8 }) end
+        if E.dash == 0 then
+            player.Velocity = Vector(0, 0)
+            player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+            player.EntityCollisionClass = E.entColl or EntityCollisionClass.ENTCOLL_ALL
+            local room = game:GetRoom()
+            local coll = room:GetGridCollisionAtPos(player.Position)
+            if coll ~= GridCollisionClass.COLLISION_NONE and not (player.CanFly and coll == GridCollisionClass.COLLISION_PIT) then
+                player.Position = room:FindFreeTilePosition(player.Position, 0)
+            end
+            fx("e_land_splash", player.Position, { w = 160, life = 0.4, layer = 0 })
+        end
+    end
+    local ph = E.phantom
+    if ph then
+        if ph.wait > 0 then
+            ph.wait = ph.wait - 1
+            if ph.wait == 0 then play("sfx_Pyke_PykeEMissile_missilelaunch") end
+        else
+            local d = player.Position - ph.pos
+            local step = perFrame(PKD.E.speed)
+            local len = d:Length()
+            local dir = len > 0.01 and d * (1 / len) or Vector(0, 1)
+            local seg = math.min(step, len)
+            for _, e in ipairs(enemiesNear(ph.pos, seg + lu(PKD.E.width))) do
+                local h = GetPtrHash(e)
+                if not e.isGrid and not ph.hit[h] and isChampion(e) then
+                    local rel = e.Position - ph.pos
+                    local along = rel:Dot(dir)
+                    if along >= -e.Size and along <= seg + e.Size
+                            and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= lu(PKD.E.width) / 2 + e.Size then
+                        ph.hit[h] = true
+                        bladeHit(player, e, pdmg(at(PKD.E.base, A.rank.E), PKD.E.ratio, player), true)
+                        if e:Exists() then e:AddFreeze(EntityRef(player), frames(PKD.E.stun)) end
+                        play("sfx_Pyke_PykeEMissile_hit")
+                        fx("e_hit_dark", e.Position, { w = 140, life = 0.4 })
+                    end
+                end
+            end
+            ph.dir = dir
+            ph.pos = ph.pos + dir * seg
+            if len <= step then
+                E.phantom = nil
+                play("sfx_Pyke_PykeEMissile_return", 0.7)
+                if not S.action then playAction("pyke_spell3_hit", 1, nil, true) end
+            end
+        end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke R: Death From Below. After a moment, strikes in an X: champions under the threshold are executed and he
+-- blinks to them; everyone else takes half the threshold as damage. A champion dying in the X lets him recast
+-- it for free within 20 s.
+----------------------------------------------------------------------------------------------------
+function PY.rTarget(player, aim)
+    local d = aim - player.Position
+    local r = lu(PKD.R.range)
+    if d:Length() > r then d = d:Normalized() * r end
+    return player.Position + d
+end
+
+function PY.castR(player, aim)
+    local R = A.PK.R
+    if A.rank.R == 0 or PY.locked() or (R.cd > 0 and R.recast <= 0) then return end
+    if A.PK.Q.charge then A.PK.Q.charge = nil; speedCache(player) end
+    local pos = PY.rTarget(player, aim)
+    R.strike = { pos = pos, left = frames(PKD.R.delay), recast = R.recast > 0 }
+    R.recast = 0
+    PY.breakCamo(player)
+    S.moveTarget, S.path, S.swing = nil, nil, nil
+    play("sfx_Pyke_PykeR_cast")
+    play("sfx_Pyke_PykeR_cast_selfonly", 0.6)
+    fx("r_indicator_ground", pos, { w = PKD.R.radius * 2.2, life = PKD.R.delay + 0.15, layer = 0, col = { 1, 0.35, 0.3 } })
+    playAction("pyke_spell4", 1, dirTo(player.Position, pos), false)
+    log("Pyke R", R.strike.recast and "(recast)" or "", "threshold", math.floor(PY.rThreshold(player)))
+end
+
+local function inX(center, e)
+    local rel = e.Position - center
+    if rel:Length() > lu(PKD.R.radius) + e.Size then return false end
+    local s2 = 0.70710678
+    for _, a in ipairs({ Vector(s2, s2), Vector(s2, -s2) }) do
+        if math.abs(rel.X * a.Y - rel.Y * a.X) <= lu(PKD.R.armWidth) / 2 + e.Size then return true end
+    end
+    return false
+end
+
+local function rStrike(player, st)
+    local R = A.PK.R
+    local T = PY.rThreshold(player)
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP
+    local executed, champDied, hitAny = nil, false, false
+    for _, e in ipairs(enemiesNear(st.pos, lu(PKD.R.radius) + 60)) do
+        if not e.isGrid and inX(st.pos, e) then
+            hitAny = true
+            if isChampion(e) and e.HitPoints / hpUnit <= T then
+                damageNumber(e, e.HitPoints / hpUnit, true)
+                e:TakeDamage(e.HitPoints + 10, 0, EntityRef(player), 0)
+                executed, champDied = executed or e, true
+                play("sfx_Pyke_PykeR_execute_enemy_target")
+                fx("r_execute_beam", e.Position, { w = 120, h = 260, life = 0.5, add = true })
+                fx("r_coin", e.Position + Vector(0, -20), { w = 60, life = 0.8, follow = e })
+            else
+                bladeHit(player, e, T * PKD.R.reduced * DMG_PER_LEAGUE, true)
+                if isChampion(e) and (e:IsDead() or e.HitPoints <= 0) then champDied = true end
+            end
+        end
+    end
+    play(hitAny and "sfx_Pyke_PykeR_hitlocation_enemy" or "sfx_Pyke_PykeR_hitlocation_noenemy")
+    fx("r_cas_strike", st.pos, { w = 260, life = 0.5, add = true })
+    fx("r_slash", st.pos, { dir = Vector(1, 1), w = PKD.R.radius * 2.2, h = 120, life = 0.35, add = true })
+    fx("r_slash", st.pos, { dir = Vector(1, -1), w = PKD.R.radius * 2.2, h = 120, life = 0.35, add = true })
+    fx("r_tarbig_splash", st.pos, { w = 300, life = 0.6, layer = 0 })
+    fx("r_waterspike32", st.pos, { w = 200, life = 0.5 })
+    game:ShakeScreen(6)
+    if executed then
+        player.Position = executed.Position   -- "teleporting to" the executed target
+        vo("vo_Pyke_RExecuteEnemy2D", 0.8)
+        playAction("pyke_spell4_hit", 1, nil, false)
+    end
+    if champDied then
+        R.recast = frames(PKD.R.recast)
+        play("sfx_Pyke_PykeR_kill_reset_selfonly", 0.8)
+    else
+        R.cd = frames(at(PKD.R.cd, math.max(1, A.rank.R)))
+    end
+end
+
+local function updatePykeR(player)
+    local R = A.PK.R
+    if R.cd > 0 then R.cd = R.cd - 1 end
+    if R.recast > 0 then
+        R.recast = R.recast - 1
+        if R.recast == 0 then R.cd = frames(at(PKD.R.cd, math.max(1, A.rank.R))) end
+    end
+    local st = R.strike
+    if st then
+        st.left = st.left - 1
+        if st.left <= 0 then R.strike = nil; rStrike(player, st) end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke passive: Gift of the Drowned Ones. Stores 9% of damage taken (40% with more than one enemy nearby), up
+-- to 80 + 8 per bonus AD; while unseen (camouflaged, or nothing left alive in the room) he regenerates it.
+----------------------------------------------------------------------------------------------------
+function PY.onDamage(player, leagueDmg)
+    local near = #enemiesNear(player.Position, lu(PKD.P.nearby))
+    local P = A.PK
+    P.grey = math.min(PY.maxStore(player), P.grey + leagueDmg * (near > 1 and PKD.P.many or PKD.P.one))
+end
+
+local function roomHasEnemies()
+    for _, e in ipairs(Isaac.GetRoomEntities()) do
+        if e:IsActiveEnemy(false) and e:IsVulnerableEnemy() and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then return true end
+    end
+    return false
+end
+
+local function updatePykePassive(player)
+    local P = A.PK
+    if P.grey <= 0 then P.regen = false; return end
+    local unseen = PY.camo() or (game:GetFrameCount() % 15 == 0 and not roomHasEnemies()) or (P.regen and not roomHasEnemies())
+    if PY.camo() then unseen = true end
+    if unseen then
+        if not P.regen then
+            P.regen = true
+            play("sfx_Pyke_PykePassive_heal_start", 0.7)
+            fx("passive_flash_halo", player.Position, { w = 120, add = true, life = 0.5, follow = player })
+        end
+        local amt = math.min(P.grey, math.max(25, P.grey * 0.6) / FPS)
+        P.grey = P.grey - amt
+        heal(player, amt)
+    else
+        P.regen = false
+    end
+end
+
+function PY.newRoom(player)   -- nothing in flight carries over to the next room
+    local P = A.PK
+    if P.E.dash > 0 and player then
+        player.GridCollisionClass = P.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+        player.EntityCollisionClass = P.E.entColl or EntityCollisionClass.ENTCOLL_ALL
+    end
+    P.E.dash, P.E.phantom, P.Q.hook, P.Q.pull, P.Q.stab, P.R.strike = 0, nil, nil, nil, nil, nil
+    if P.Q.charge then P.Q.charge = nil; if player then speedCache(player) end end
+end
+
+function PY.tick(player)
+    updatePykeQ(player)
+    updatePykeW(player)
+    updatePykeE(player)
+    updatePykeR(player)
+    updatePykePassive(player)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke input: Q is held to charge and released to throw; E and R show their indicator while held and cast on
+-- release (League quick cast with indicator); W casts on press.
+----------------------------------------------------------------------------------------------------
+function PY.keys(player, ci, aim)
+    local Q = A.PK.Q
+    local qDown = Input.IsButtonPressed(KEYS.Q, ci)
+    if qDown and not S.keyDown.Q then PY.qStart(player) end
+    if not qDown and S.keyDown.Q and Q.charge then qRelease(player, aim, false) end
+    S.keyDown.Q = qDown
+    local wDown = Input.IsButtonPressed(KEYS.W, ci)
+    if wDown and not S.keyDown.W then PY.castW(player) end
+    S.keyDown.W = wDown
+    for _, k in ipairs({ "E", "R" }) do
+        local down = Input.IsButtonPressed(KEYS[k], ci)
+        if down and not S.keyDown[k] then S.aiming = k end
+        if not down and S.keyDown[k] and S.aiming == k then
+            S.aiming = nil
+            if k == "E" then PY.castE(player, aim) else PY.castR(player, aim) end
+        end
+        S.keyDown[k] = down
+    end
+    if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Pyke look, HUD and indicators
+----------------------------------------------------------------------------------------------------
+function PY.locomotion(moving, speed)
+    if PY.camo() then return moving and "pyke_spell2_move" or "pyke_spell2_idle", 339.1 end
+    if moving then return (speed > 505 and "pyke_run_haste" or "pyke_run_base"), (speed > 505 and 297.7 or 339.1) end
+    return "pyke_idle1", 339.1
+end
+
+function PY.slots(player, slot, cdSec, flags)
+    local P = A.PK
+    slot(0, "icon_passive", 0, 1, P.regen and 1 or 0, P.grey >= 1 and tostring(math.floor(P.grey)) or "", 0, 0)
+    slot(1, "icon_q", cdSec(P.Q.cd), at(PKD.Q.cd, A.rank.Q), flags("Q", P.Q.charge and 1 or 0), "", A.rank.Q, 5)
+    slot(2, "icon_w", cdSec(P.W.cd), at(PKD.W.cd, A.rank.W), flags("W", P.W.camo > 0 and 1 or 0), "", A.rank.W, 5)
+    slot(3, "icon_e", cdSec(P.E.cd), at(PKD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    local recast = P.R.recast > 0
+    slot(4, "icon_r", recast and 0 or cdSec(P.R.cd), at(PKD.R.cd, math.max(1, A.rank.R)), flags("R", recast and 1 or 0),
+        recast and string.format("%.0f", P.R.recast / FPS) or "", A.rank.R, 3)
+end
+
+function PY.tooltips(player, t, fmt, rankLine)
+    local bonus = PY.bonusAd(player)
+    t[0] = { "Gift of the Drowned Ones", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(PY.maxStore(player)), fmt(PY.heartAd(player))) }
+    local rq = A.rank.Q
+    local qd = at(PKD.Q.base, rq) + PKD.Q.ratio * bonus
+    t[1] = { "Bone Skewer", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(qd), fmt(qd), rankLine("Q", 5), fmt(at(PKD.Q.cd, rq))) }
+    local rw = A.rank.W
+    t[2] = { "Ghostwater Dive", string.format(
+        "Pyke gains Camouflage and 45%% Move Speed decaying over 5 seconds. Enemies that aren't bosses lose track of him.\n%s   Cooldown %ss",
+        rankLine("W", 5), fmt(at(PKD.W.cd, rw))) }
+    local re = A.rank.E
+    t[3] = { "Phantom Undertow", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(PKD.E.base, re) + PKD.E.ratio * bonus), rankLine("E", 5), fmt(at(PKD.E.cd, re))) }
+    local T = PY.rThreshold(player)
+    t[4] = { "Death From Below", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(T), fmt(T * PKD.R.reduced), rankLine("R", 3), fmt(at(PKD.R.cd, math.max(1, A.rank.R)))) }
+end
+
+function PY.indicators(player, pos, aim, dir, p, k, col, castCol)
+    local P = A.PK
+    if P.Q.charge then
+        local len = lu(PY.qRange(P.Q.charge))
+        local w = P.Q.charge / FPS < PKD.Q.minCharge and PKD.Q.stabWidth or PKD.Q.width
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, lu(w) * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "E" and P.E.cd == 0 then
+        native.ground("arrow", p.X, p.Y, dir.X, dir.Y, lu(PKD.E.range) * k, 4 * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "R" and (P.R.cd == 0 or P.R.recast > 0) then
+        native.ground("circle", p.X, p.Y, 0, 1, lu(PKD.R.range) * k, 2, col[1], col[2], col[3], col[4])
+        local c = Isaac.WorldToScreen(PY.rTarget(player, aim))
+        local sz = lu(PKD.R.radius * 2) * k
+        native.fx("r_indicator", c.X, c.Y, 0, -1, sz, sz, 0.8, 1, 1, 1, 0, 0)
+    end
+    if P.R.strike then
+        local c = Isaac.WorldToScreen(P.R.strike.pos)
+        local sz = lu(PKD.R.radius * 2) * k
+        native.fx("r_indicator", c.X, c.Y, 0, -1, sz, sz, 0.9, 1, 0.3, 0.25, 0, 0)
+    end
+    -- the harpoon and its rope
+    local hk = P.Q.hook
+    if hk then
+        local from = pos
+        local d = hk.pos - from
+        local len = d:Length()
+        if len > 2 then
+            local mid = Isaac.WorldToScreen(from + d * 0.5)
+            native.fx("fx_q_rope_trail", mid.X, mid.Y, d.X, d.Y, lu(24) * k, len * k, 1, 0.62, 0.78, 0.74, 0, 1, 0, 0, 1, len / lu(160))
+        end
+        local h = Isaac.WorldToScreen(hk.pos)
+        native.fx("fx_q_ranged_mis_glow", h.X, h.Y, hk.dir.X, hk.dir.Y, lu(90) * k, lu(90) * k, 1, 1, 1, 1, 1, 1)
+    end
+    -- the phantom: a dark water trail racing back to him
+    local ph = P.E.phantom
+    if ph and ph.wait <= 0 and ph.dir then
+        local c = Isaac.WorldToScreen(ph.pos)
+        native.fx("fx_e_clone_trail", c.X, c.Y, ph.dir.X, ph.dir.Y, lu(PKD.E.width) * k, lu(260) * k, 0.9, 0.7, 0.9, 1, 1, 1)
+        native.fx("fx_z_splash_circular", c.X, c.Y, 0, -1, lu(140) * k, lu(140) * k, 0.8, 0.7, 0.9, 1, 1, 1)
+    end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Per-frame logic
 ----------------------------------------------------------------------------------------------------
-local function busy() return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0 end
+local function busy()
+    if CHAMP == "pyke" then return PY.busy() end
+    return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
+end
+local function dashing() return A.E.dash > 0 or (CHAMP == "pyke" and A.PK.E.dash > 0) end
 local landSwing
 
 -- League's basic attack: a wind-up (20% of the attack time: 0.3 base + Aatrox's -0.1 offset), then the damage lands
@@ -1173,6 +1809,10 @@ function landSwing(player, sw)
     local id = play(sw.snd .. "_OnHit")
     logOnce("aahit", "auto attack landed:", math.floor(ad(player) * C.autoDamageMult * C.damageScale * 10) / 10, "damage, sound",
         sw.snd .. "_OnHit", "id", id)
+    if CHAMP == "pyke" then
+        fx("ba_hit_flash", t.Position, { w = 120, add = true, life = 0.2 })
+        return
+    end
     fx("aa_hit_flash", t.Position, { w = 130, add = true, col = { 1, 0.65, 0.45 }, life = 0.2 })
     fx("aa_hit_splash", t.Position, { dir = sw.dir, w = 150, h = 75, add = true, col = GLOW, life = 0.2, sheet = { 4, 1 } })
 end
@@ -1196,10 +1836,14 @@ local function autoAttack(player)
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     if not lineOfSight(player.Position, t) then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear))
-    local windup = math.max(2, math.floor(interval * 0.2 + 0.5))
+    local windup = math.max(2, math.floor(interval * (CHAMP == "pyke" and PY.D.windup or 0.2) + 0.5))
     local anim, sndName
     local n = A.P.attacks % 2
-    if A.R.active > 0 then
+    if CHAMP == "pyke" then
+        anim = n == 0 and "pyke_attack1" or "pyke_attack2"
+        sndName = n == 0 and "sfx_Pyke_PykeBasicAttack" or "sfx_Pyke_PykeBasicAttack2"
+        PY.breakCamo(player)   -- attacking reveals him
+    elseif A.R.active > 0 then
         anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
         sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
     elseif passiveReady() and not (t.isGrid or isFire(t)) then
@@ -1212,14 +1856,12 @@ local function autoAttack(player)
     A.P.attacks = A.P.attacks + 1
     local dir = dirTo(player.Position, t.Position)
     local special = t.isGrid or isFire(t)
-    S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = passiveReady() and not special, dir = dir }
+    S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = CHAMP == "aatrox" and passiveReady() and not special, dir = dir }
     play(sndName .. "_OnCast")
     S.attackCooldown = interval
     S.attackAnim = C.attackAnimFrames
     playAction(anim, (IMPACT[anim] or 10) / 30 / (windup / FPS), dir, true)
 end
-
-local KEYS = { Q = Keyboard.KEY_Q, W = Keyboard.KEY_W, E = Keyboard.KEY_E, R = Keyboard.KEY_R }
 
 local function rankUp(k)
     if not canRankUp(k) then
@@ -1254,12 +1896,13 @@ local function updateKit(player)
             S.rankDown[k] = down
         end
         -- remember held keys so letting go of Ctrl first doesn't also cast
-        for _, k in ipairs({ "Q", "W", "E" }) do S.keyDown[k] = Input.IsButtonPressed(KEYS[k], ci) end
+        for _, k in ipairs({ "Q", "W", "E", "R" }) do S.keyDown[k] = Input.IsButtonPressed(KEYS[k], ci) end
         S.rWasDown = Input.IsButtonPressed(KEYS.R, ci)
         S.aiming = nil
         return true
     end
     S.rankDown = {}
+    if CHAMP == "pyke" then PY.keys(player, ci, aim); return false end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -1277,6 +1920,13 @@ local function updateKit(player)
 end
 
 local function tickKit(player)
+    if CHAMP == "pyke" then
+        PY.tick(player)
+        tickFx()
+        if A.combat > 0 then A.combat = A.combat - 1 end
+        S.moveLocked = PY.locked()
+        return
+    end
     updateQ(player)
     updateW(player)
     updateE(player)
@@ -1304,7 +1954,6 @@ local look = { sprite = nil, anim = nil, facing = "Down", ok = false, acc = 0 }
 
 -- 3D look: when our native layer is installed (native/, Lua5.3.3r.dll proxy) the real model is drawn with
 -- OpenGL after Isaac's frame, and the sprite above stays as the fallback.
-local native = IsaacLeagueNative
 local model = { anim = "aatrox_idle1", time = 0, yaw = 0, goalYaw = 0, flags = 0, scale = 1 }
 if native then log("native layer:", native.version()) else log("native layer not installed: using sprites") end
 
@@ -1318,7 +1967,8 @@ local function turnToward(cur, goal, step)
 end
 
 -- Standing/running animation for his current state, and the League units/s its run cycle covers at 1x.
-local function locomotion(moving)
+local function locomotion(moving, speed)
+    if CHAMP == "pyke" then return PY.locomotion(moving, speed) end
     if A.R.active > 0 then return moving and "aatrox_ult_run" or "aatrox_ult_idle", 300 end
     if passiveReady() then return moving and "aatrox_passive_run" or "aatrox_passive_idle", 259.7 end
     if A.combat > 0 then return moving and "aatrox_unsheath_run01" or "aatrox_unsheath_idle1", 419.8 end
@@ -1337,19 +1987,40 @@ local TRANS = {
     ["aatrox_unsheath_idle1>aatrox_passive_idle"] = "aatrox_unsheath_to_passive",
     ["aatrox_unsheath_run01>aatrox_passive_idle"] = "aatrox_unsheath_to_passive",
     ["aatrox_idle1>aatrox_unsheath_idle1"] = "aatrox_unsheath",
+    -- Pyke
+    ["pyke_run_base>pyke_idle1"] = "pyke_idle_in",
+    ["pyke_run_haste>pyke_idle1"] = "pyke_idle_in",
+    ["pyke_spell2_idle>pyke_idle1"] = "pyke_spell2_exit2idle",
+    ["pyke_spell2_move>pyke_idle1"] = "pyke_spell2_exit2idle",
+    ["pyke_spell2_move>pyke_spell2_idle"] = "pyke_spell2_move2idle",
+}
+-- Pyke's spells end in their own settle clip when he's standing still (Spell1_toidle and the like)
+local FOLLOW = {
+    pyke_spell1_short_hit = "pyke_spell1_short_hit_toidle", pyke_spell1_long_hook = "pyke_spell1_long_hook_toidle",
+    pyke_spell1_long_hit = "pyke_spell1_long_hit_toidle", pyke_spell3_hit = "pyke_spell3_hit_toidle",
+    pyke_spell4 = "pyke_spell4_toidle", pyke_spell4_hit = "pyke_spell4_hit_toidle",
 }
 
 local function updateModel(player, moving)
     local speed = player.Velocity:Length() * FPS / LU
     local act = S.action
-    if act and act.interruptible and moving and A.E.dash == 0 then S.action, act = nil, nil end
-    if act then
+    if act and act.interruptible and moving and not dashing() then S.action, act = nil, nil end
+    local charge = CHAMP == "pyke" and A.PK.Q.charge
+    if charge and not act then   -- Pyke winding up Bone Skewer: his charge pose, facing the cursor
+        model.anim = moving and "pyke_spell1_long_move" or "pyke_spell1_long_nomove"
+        model.time, model.flags = math.min(3.0, charge / FPS), 2
+        local d = Input.GetMousePosition(true) - player.Position
+        if d:Length() > 1 then model.goalYaw = yawOf(d.X, d.Y) end
+    elseif act then
         model.anim, model.time, model.flags = act.anim, act.t, 2
         if act.dir then model.goalYaw = yawOf(act.dir.X, act.dir.Y) end
         if A.hitstop == 0 then act.t = act.t + act.rate / FPS end
-        if act.t >= act.len then S.action = nil end
+        if act.t >= act.len then
+            S.action = nil
+            if FOLLOW[act.anim] and not moving then playAction(FOLLOW[act.anim], 1, act.dir, true) end
+        end
     else
-        local anim, cycle = locomotion(moving)
+        local anim, cycle = locomotion(moving, speed)
         local tr = not moving and TRANS[model.anim .. ">" .. anim]
         if tr and ANIM_LEN[tr] then
             playAction(tr, 1, nil, true)
@@ -1362,6 +2033,7 @@ local function updateModel(player, moving)
         if moving then model.goalYaw = yawOf(player.Velocity.X, player.Velocity.Y) end
     end
     if A.R.active > 0 or A.R.cast > 0 then model.flags = model.flags | 1 end   -- wings out
+    if PY.camo() then model.flags = model.flags | 8 end                          -- Pyke camouflaged: ghostly
     local goalScale = A.R.active > 0 and K.R.scale or 1
     model.scale = model.scale + (goalScale - model.scale) * 0.15
     model.yaw = turnToward(model.yaw, model.goalYaw, 0.5)   -- League turns fast; ~6 updates for a half turn
@@ -1434,8 +2106,9 @@ local function onPlayerRender(_, player, offset)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
         local anim, time, flags = model.anim, model.time, model.flags
         if S.dying then   -- League's death animation, held on its last frame
-            anim, time, flags = "aatrox_death", (Isaac.GetFrameCount() - S.dying) / 60, 2
+            anim, time, flags = CHAMP .. "_death", (Isaac.GetFrameCount() - S.dying) / 60, 2
         end
+        if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags, m.X, m.Y)
         return
     end
@@ -1446,15 +2119,29 @@ addCallback(ModCallbacks.MC_POST_PLAYER_RENDER, onPlayerRender, "playerRender")
 local function onPlayerUpdate(_, player)
     if player.Index ~= getPlayer().Index or not isAatrox(player) then return end
     local ci = player.ControllerIndex
+    if A.champ ~= CHAMP then   -- switched champion (console command): fresh kit
+        resetKit()
+        H.hp = maxHp(player)
+        player:AddCacheFlags(CacheFlag.CACHE_DAMAGE | CacheFlag.CACHE_SPEED)
+        player:EvaluateItems()
+        log("champion:", CHAMP)
+    end
+    local mh = player:GetMaxHearts()
+    if CHAMP == "pyke" and mh ~= S.maxHearts then   -- Pyke's passive: max health becomes AD
+        player:AddCacheFlags(CacheFlag.CACHE_DAMAGE)
+        player:EvaluateItems()
+    end
+    S.maxHearts = mh
 
     local rightDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT)
     if rightDown then
         local pos = Input.GetMousePosition(true)
         local enemy = enemyAt(pos)
         if not S.rightWasDown then   -- League: a voice line now and then on move/attack orders
-            if enemy then vo("vo_Aatrox_Attack2DGeneral", 0.2)
-            elseif A.R.active > 0 then vo("vo_Aatrox_Move2DRReady", 0.15)
-            else vo(math.random() < 0.85 and "vo_Aatrox_Move2DStandard" or "vo_Aatrox_Move2DLong", 0.12) end
+            local N = cname()
+            if enemy then vo("vo_" .. N .. "_Attack2DGeneral", 0.2)
+            elseif CHAMP == "aatrox" and A.R.active > 0 then vo("vo_Aatrox_Move2DRReady", 0.15)
+            else vo(math.random() < 0.85 and "vo_" .. N .. "_Move2DStandard" or "vo_" .. N .. "_Move2DLong", 0.12) end
         end
         if enemy then
             if S.attackTarget ~= enemy or not S.rightWasDown then
@@ -1487,7 +2174,7 @@ local function onPlayerUpdate(_, player)
     autoAttack(player)
     -- League has no momentum: with no move order he stops dead instead of sliding on Isaac's friction
     local l, r, u, d = steering(player)
-    if l + r + u + d == 0 and A.E.dash == 0 then player.Velocity = Vector(0, 0) end
+    if l + r + u + d == 0 and not dashing() then player.Velocity = Vector(0, 0) end
     updateLook(player)
 
     if S.markerTimer > 0 then
@@ -1528,7 +2215,9 @@ local function drawIndicators(player)
     local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
     local dir = dirTo(pos, aim)
     local col = AIM_COLOR
-    if S.aiming == "Q" and A.Q.cd == 0 then
+    if CHAMP == "pyke" then
+        PY.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
+    elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
     elseif S.aiming == "W" and A.W.cd == 0 then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(K.W.range) * k, lu(K.W.width) * k, col[1], col[2], col[3], col[4])
@@ -1627,13 +2316,14 @@ end
 
 local function drawHud(player)
     local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
-    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints())
+    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), CHAMP == "pyke" and A.PK.grey or 0)
     local function flags(k, extra)
         local f = extra or 0
         if A.rank[k] == 0 then f = f | 2 end
         if canRankUp(k) then f = f | 4 end
         return f
     end
+    if CHAMP == "pyke" then PY.slots(player, native.slot, cdSec, flags) else
     native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
     native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
@@ -1641,6 +2331,7 @@ local function drawHud(player)
     native.slot(3, "icon_e", cdSec(A.E.cd), at(K.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
     native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd), at(K.R.cd, rankR()),
         flags("R", A.R.active > 0 and 1 or 0), A.R.active > 0 and string.format("%.1f", A.R.active / FPS) or "", A.rank.R, 3)
+    end
     native.slot(5, "isaac_bomb", 0, 1, 0, tostring(player:GetNumBombs()), 0, 0)
     local card, pill = player:GetCard(0), player:GetPill(0)
     local icon = (card and card > 0) and "isaac_card" or ((pill and pill > 0) and "isaac_pill" or "")
@@ -1708,8 +2399,8 @@ local function onRender()
     local on = isAatrox(player)
     if on ~= lastAatroxState then
         lastAatroxState = on
-        log("Aatrox controls", on and "ON" or "OFF", "| player type =", player:GetPlayerType(), "| Aatrox id =", AATROX,
-            "| forced =", forceAatrox)
+        log("League controls", on and "ON" or "OFF", "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
+            "| Aatrox id =", AATROX, "| Pyke id =", PYKE, "| forced =", forceChamp)
     end
     if native and on then
         if game:IsPaused() then return end
@@ -1726,7 +2417,7 @@ local function onRender()
         drawHud(player)
         return
     end
-    Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", you are type " .. player:GetPlayerType()
+    Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", Pyke id " .. PYKE .. ", you are type " .. player:GetPlayerType()
         .. (on and " [Aatrox controls]" or ""), 50, 30, 1, 1, 1, 0.6)
     Isaac.RenderText(native and native.status() or "native layer not installed (sprites)", 50, 42, 1, 1, 1, 0.6)
     if not on then return end
@@ -1749,9 +2440,10 @@ addCallback(ModCallbacks.MC_POST_RENDER, onRender, "render")
 ----------------------------------------------------------------------------------------------------
 -- Lifecycle and debug command
 ----------------------------------------------------------------------------------------------------
--- Auto-start: any NEW run that isn't Aatrox is restarted as Aatrox, so you can pick whoever is highlighted.
--- Toggle with the `autoaatrox` console command (saved in the mod's save data). Continued runs are left alone.
-local autoAatrox = true
+-- Auto-start (off by default now that Aatrox and Pyke are on the character select screen): a NEW run with a
+-- vanilla character is restarted as Aatrox. Toggle with the `autoaatrox` console command (saved). Continued runs
+-- are left alone.
+local autoAatrox = false
 local pendingRestart = false
 
 -- Save data: "key=value;..." with the auto-start setting and this run's level, XP, ranks and HP
@@ -1764,13 +2456,13 @@ end
 
 local function loadSettings()
     local t = readSave()
-    if t.autoaatrox == 0 then autoAatrox = false end
+    autoAatrox = t.autostart == 1
 end
 
 local function saveSettings() saveRun() end
 
 function saveRun()
-    local t = { autoaatrox = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
+    local t = { autostart = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
                 rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield) }
     local parts = {}
     for k, v in pairs(t) do parts[#parts + 1] = k .. "=" .. v end
@@ -1782,7 +2474,7 @@ local function loadRun()
     if not t.level then return end
     A.level, A.xp = t.level, t.xp or 0
     A.rank = { Q = t.rq or 0, W = t.rw or 0, E = t.re or 0, R = t.rr or 0 }
-    H.hp, H.shield = t.hp or 650, t.shield or 0
+    H.hp, H.shield = t.hp or maxHp(nil), t.shield or 0
     log("continued run: level", A.level, "ranks", A.rank.Q, A.rank.W, A.rank.E, A.rank.R, "hp", H.hp)
 end
 
@@ -1791,24 +2483,27 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     S.path, mini.frame = nil, -99
     if isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
+    if A.PK then PY.newRoom(getPlayer()) end
     S.action, S.swing = nil, nil
     FXL = {}
 end, "newRoom")
 addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
+    local raw = resolveAatrox()
+    local player = getPlayer()
+    isAatrox(player)   -- picks CHAMP from the character
     reset()
     resetKit()
     S.action = nil
-    H.hp, H.shield, H.buffer, H.dead = 650, 0, 0, false
+    H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
     if continued then loadRun() else S.greet = 20 end
-    local raw = resolveAatrox()
-    local player = getPlayer()
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
-        "| Aatrox id used =", AATROX, "| player type =", player:GetPlayerType(), "| autoaatrox =", autoAatrox)
+        "| Aatrox id used =", AATROX, "| Pyke id =", PYKE, "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
+        "| autoaatrox =", autoAatrox)
     if AATROX < 0 then
         log("Aatrox character not registered: content/players.xml was not loaded or was rejected")
     end
-    if autoAatrox and not continued and AATROX >= 0 and player:GetPlayerType() ~= AATROX then
+    if autoAatrox and not continued and AATROX >= 0 and player:GetPlayerType() < PlayerType.NUM_PLAYER_TYPES then
         pendingRestart = true   -- run the command next frame, not from inside the start callback
     end
 end, "gameStarted")
@@ -1818,7 +2513,10 @@ addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function() if isAatrox(getPlayer()) t
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
     if S.greet then
         S.greet = S.greet - 1
-        if S.greet <= 0 then S.greet = nil; if isAatrox(getPlayer()) then vo("vo_Aatrox_FirstEncounter3DGeneral") end end
+        if S.greet <= 0 then
+            S.greet = nil
+            if isAatrox(getPlayer()) then vo(CHAMP == "pyke" and "vo_Pyke_Move2DFirst" or "vo_Aatrox_FirstEncounter3DGeneral") end
+        end
     end
     if pendingRestart then
         pendingRestart = false
@@ -1829,10 +2527,10 @@ end, "postUpdate")
 
 addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
     log("console command:", cmd, params)
-    if cmd == "aatrox" then
-        forceAatrox = not forceAatrox
+    if cmd == "aatrox" or cmd == "pyke" then
+        forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
-        return "Aatrox controls " .. (forceAatrox and "on" or "off")
+        return cmd .. " controls " .. (forceChamp and "on" or "off")
     elseif cmd == "aatroxxp" then
         gainXp(getPlayer(), tonumber(params) or 280)
         return "Aatrox level " .. A.level

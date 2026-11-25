@@ -96,6 +96,9 @@ struct Model {
 };
 
 static Model g_model;
+static std::vector<float> g_pose, g_from;   // last drawn pose / pose being faded from (see pose_for)
+static std::string g_pose_anim;
+static double g_blend_t0 = -1;
 static bool g_loaded = false, g_load_failed = false, g_gl_ok = false;
 static char g_status[256] = "native: idle";
 
@@ -149,14 +152,26 @@ static bool load_model(const std::string& path) {
     return ok;
 }
 
-static std::string model_path(const char* dll_dir) {
+static std::string model_path(const char* dll_dir, const char* champ) {
+    std::string file = std::string(champ) + ".l3d";
     char docs[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
         std::string p = std::string(docs) +
-                        "\\My Games\\Binding of Isaac Afterbirth+ Mods\\isaac-league\\resources\\gfx\\generated\\aatrox.l3d";
+                        "\\My Games\\Binding of Isaac Afterbirth+ Mods\\isaac-league\\resources\\gfx\\generated\\" + file;
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
     }
-    return std::string(dll_dir) + "aatrox.l3d";
+    return std::string(dll_dir) + file;
+}
+
+// Which champion's model and HUD to use (Lua: IsaacLeagueNative.model("pyke")); switching reloads both.
+static std::string g_champ = "aatrox", g_loaded_champ;
+void renderer_set_champion(const char* name) { if (name && *name) g_champ = name; }
+
+static void unload_model() {
+    for (GLuint t : g_model.tex) glDeleteTextures(1, &t);
+    g_model = Model();
+    g_loaded = g_load_failed = false;
+    g_pose.clear(); g_from.clear(); g_pose_anim.clear(); g_blend_t0 = -1;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -288,9 +303,7 @@ static const Anim* find_anim(const char* name) {
 // Pose for this draw: the baked frames are interpolated (smooth at any frame rate), and a change of animation
 // cross-fades from the last drawn pose like League's animation graph (TimeBlendData, 0.1 s for Aatrox's
 // locomotion). Flag 4 (r.snap) skips the fade.
-static std::vector<float> g_pose, g_from;
-static std::string g_pose_anim;
-static double g_blend_t0 = -1;
+typedef void (APIENTRY* PFNGLBLENDSEP_)(GLenum, GLenum, GLenum, GLenum);
 static double now_s() {
     static LARGE_INTEGER f = {};
     if (!f.QuadPart) QueryPerformanceFrequency(&f);
@@ -363,8 +376,13 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         g_pos[i * 3] = ox + x1 * k;
         g_pos[i * 3 + 1] = oy - y2 * k;
         g_pos[i * 3 + 2] = z2 * k;
-        g_col[i * 4] = g_col[i * 4 + 1] = g_col[i * 4 + 2] = shade;
-        g_col[i * 4 + 3] = 1;
+        if (r.ghost) {   // camouflage: dim, blue-grey, see-through
+            g_col[i * 4] = shade * 0.55f; g_col[i * 4 + 1] = shade * 0.7f; g_col[i * 4 + 2] = shade * 0.8f;
+            g_col[i * 4 + 3] = 0.38f;
+        } else {
+            g_col[i * 4] = g_col[i * 4 + 1] = g_col[i * 4 + 2] = shade;
+            g_col[i * 4 + 3] = 1;
+        }
         g_uv[i * 2] = v.uv[0];
         g_uv[i * 2 + 1] = v.uv[1];
     }
@@ -378,6 +396,13 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glClearDepth(1.0);
     glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_LIGHTING); glDisable(GL_SCISSOR_TEST);
     glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0.5f);
+    static PFNGLBLENDSEP_ blendSep = (PFNGLBLENDSEP_)wglGetProcAddress("glBlendFuncSeparate");
+    if (r.ghost && blendSep) {
+        // texture alpha is a 0/1 cut-out times the vertex alpha: keep the cut-out, blend premultiplied
+        glAlphaFunc(GL_GREATER, 0.1f);
+        glEnable(GL_BLEND);
+        blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    }
     glEnable(GL_TEXTURE_2D);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -436,8 +461,12 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
     glBindBuffer_(GL_ARRAY_BUFFER, 0);
     glBindBuffer_(GL_ELEMENT_ARRAY_BUFFER, 0);
 
+    if (g_loaded_champ != g_champ) {
+        if (!g_loaded_champ.empty()) unload_model();
+        g_loaded_champ = g_champ;
+    }
     if (!g_loaded && !g_load_failed) {
-        std::string mp = model_path(dll_dir);
+        std::string mp = model_path(dll_dir, g_champ.c_str());
         g_loaded = load_model(mp);
         g_load_failed = !g_loaded;
         overlay_load((mp.substr(0, mp.size() - 4) + "_hud.pak").c_str());   // aatrox.l3d -> aatrox_hud.pak

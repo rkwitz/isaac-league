@@ -41,7 +41,13 @@ static std::map<std::string, Tex> g_tex;
 static std::string g_pak_path;
 static bool g_pak_tried = false;
 
-void overlay_load(const char* path) { g_pak_path = path; }
+void overlay_load(const char* path) {
+    if (g_pak_path == path) return;
+    for (auto& kv : g_tex) glDeleteTextures(1, &kv.second.id);   // another champion: drop the old HUD art
+    g_tex.clear();
+    g_pak_path = path;
+    g_pak_tried = false;
+}
 
 static void load_pak() {
     g_pak_tried = true;
@@ -85,7 +91,7 @@ struct Ground { std::string kind; float x, y, dx, dy, len, width, r, g, b, a; };
 struct Marker { float x, y, age, r = 1, g = 1, b = 1; };
 struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; int rank = 0, maxrank = 0; bool set = false;
               std::string tip_title, tip_body; };
-struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; };
+struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; float grey = 0; };
 struct Room { int col, row, shape, flags, type; };
 struct Fx { std::string tex; float x, y, dx, dy, w, h, a, r, g, b; int mode, layer; float u0, v0, u1, v1; };
 static std::vector<Fx> g_fx;
@@ -141,6 +147,7 @@ static int l_hud(lua_State* L) {
     g_hud.shield = (float)luaL_optnumber(L, 4, 0);
     g_hud.xp = (float)luaL_optnumber(L, 5, 0);
     g_hud.points = (int)luaL_optnumber(L, 6, 0);
+    g_hud.grey = (float)luaL_optnumber(L, 7, 0);   // Pyke's stored damage (League's grey health), after the HP
     return 0;
 }
 
@@ -634,6 +641,10 @@ static void draw_hud(int w, int h, HDC dc) {
             bind(t); glColor4f(1, 1, 1, 0.9f);
             rect(bx + x0, hy, x1 - x0, hh, x0 / bw, 0, x1 / bw, 1);
         }
+    }
+    if (g_hud.grey > 0 && total > 0) {
+        float x0 = bw * g_hud.hp / total, x1 = bw * std::min(1.0f, (g_hud.hp + g_hud.grey) / total);
+        if (x1 > x0) { glDisable(GL_TEXTURE_2D); glColor4f(0.55f, 0.55f, 0.58f, 0.85f); rect(bx + x0, hy, x1 - x0, hh); }
     }
     char buf[64];
     snprintf(buf, sizeof buf, g_hud.shield > 0 ? "%d / %d  (+%d)" : "%d / %d", (int)g_hud.hp, (int)g_hud.maxhp, (int)g_hud.shield);

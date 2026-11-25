@@ -43,6 +43,29 @@ HUD_ATLAS = [
 
 
 
+# Per champion: portrait, ability icons (slot key -> file in hud/icons2d), ability indicator textures, and the
+# particle textures main.lua draws as effects (packed as fx_<name>; looked up as <champ>_base_<name>.tex).
+CHAMP_HUD = {
+    "aatrox": {
+        "portrait": "aatrox_circle.tex",
+        "icons": {k: f"aatrox_{k}.dds" for k in ("passive", "q", "q2", "q3", "w", "e", "r")},
+        "indicators": {n: f"skins/base/particles/aatrox_base_{n}.tex" for n in ("q_indicator_01", "q_indicator_02", "q_indicator_03")},
+    },
+    "pyke": {
+        "portrait": "pyke_circle_0.tex",
+        "icons": {"passive": "pykepassive.dds", "q": "pykeq.dds", "w": "pykew.dds", "e": "pykee.dds", "r": "pyker.dds"},
+        "indicators": {"r_indicator": "hud/textures/pyke_r_indicator.tex"},
+        "fx": ["ba_hit_flash", "ba_hit_glow_blend", "q_hit_glow", "q_hit_tar_flash", "q_rope_trail", "q_ranged_mis_glow",
+               "q_ground_decal", "q_chargeup_glow_blend", "q_channel_flares", "q_splash_circular", "q_pullback",
+               "w_flash", "w_start_burstwater", "w_wisps", "e_clone_trail", "e_land_splash", "e_puddle",
+               "e_watersplashes", "e_ground_puddle", "e_hit_dark", "r_indicator_ground", "r_cas_strike", "r_slash",
+               "r_spike2", "r_waterspike32", "r_execute_beam", "r_coin", "r_tarbig_splash", "r_burstsmoke",
+               "z_splash_circular", "z_smoke", "z_splash_2x2", "passive_flash_halo"],
+        # trail textures that run left-right in League; turned so their length runs along v like the others
+        "rotate": ["q_rope_trail"],
+    },
+}
+
 FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",
       "q_impact_glow", "q_magma_hit", "q_smoke_01", "aa_hit_flash", "aa_hit_splash", "aa_trail_01", "e_dash_burst",
       "e_dash_glow", "w_chain_beam", "w_mis_core", "w_zone_activate", "w_cast_ground", "w_circle_break", "w_ground_burn",
@@ -118,21 +141,25 @@ def main():
     atlas = load(UI / "ux" / "lol" / "clarity_hudatlas.tex")
     for name, x, y, w, h in HUD_ATLAS:
         images.append((name, atlas.crop((x, y, x + w, y + h))))
-    images.append(("portrait", load(champ / "hud" / f"{args.champ}_circle.tex")))
-    for key in ("passive", "q", "q2", "q3", "w", "e", "r"):
-        images.append((f"icon_{key}", load(champ / "hud" / "icons2d" / f"{args.champ}_{key}.dds")))
+    cfg = CHAMP_HUD[args.champ]
+    images.append(("portrait", load(champ / "hud" / cfg["portrait"])))
+    for key, fn in cfg["icons"].items():
+        images.append((f"icon_{key}", load(champ / "hud" / "icons2d" / fn)))
     parts = champ / "skins" / "base" / "particles"
-    for n in ("q_indicator_01", "q_indicator_02", "q_indicator_03"):
-        p = parts / f"{args.champ}_base_{n}.tex"
+    for n, rel in cfg["indicators"].items():
+        p = champ / rel
         if p.is_file():
             images.append((n, load(p)))
     # ability effects (League particle textures), drawn by main.lua through native.fx
-    for n in FX:
+    for n in cfg.get("fx", FX):
         p = parts / f"{args.champ}_base_{n}.tex"
         if not p.is_file():
             p = parts / f"{args.champ}_{n}.tex"
         try:
-            images.append(("fx_" + n, load(p)))
+            im = load(p)
+            if n in cfg.get("rotate", ()):
+                im = im.transpose(getattr(Image, "Transpose", Image).ROTATE_90)
+            images.append(("fx_" + n, im))
         except Exception as e:  # noqa: BLE001  (a few textures use formats our reader can't decode)
             print("skip", n, type(e).__name__)
     images.append(("cursor", load(UI / "ux" / "cursors" / "hover_precise.tga")))

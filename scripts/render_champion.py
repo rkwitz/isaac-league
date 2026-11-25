@@ -42,7 +42,23 @@ CHAMPS = {
         },
         "hidden": {"Wings"},
         "self_illumination": 0.7,
-    }
+    },
+    # Pyke base skin (skin0.bin: materialOverride, initialSubmeshToHide "Pyke_Base_Scroll_Mat Pyke_Base_Nensi_Mat")
+    "pyke": {
+        "base": "assets/characters/pyke/skins/base",
+        "skn": "pyke_base.skn",
+        "skl": "pyke_base.skl",
+        "textures": {
+            "Body": "pyke_base_tx_cm.tex",
+            "Pyke_Base_Mat": "pyke_base_tx_cm.tex",
+            "Pyke_Base_Weapon_A_Mat": "pyke_base_tx_harpoon.tex",
+            "Pyke_Base_Scroll_Mat": "pyke_base_scroll_tx_cm.tex",
+            "Pyke_Base_Scroll_Onbody_Mat": "pyke_base_scroll_tx_cm.tex",
+            "Pyke_Base_Nensi_Mat": "pyke_base_nensi_tx_cm.tex",
+        },
+        "hidden": {"Pyke_Base_Scroll_Mat", "Pyke_Base_Nensi_Mat"},
+        "self_illumination": 0.7,
+    },
 }
 
 

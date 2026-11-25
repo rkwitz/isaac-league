@@ -26,7 +26,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render_champion import CHAMPS, LU, POINTS_PER_WORLD, REPO, Model, tex_to_image  # noqa: E402
 from pyritofile import skn as _skn  # noqa: E402
 
-ANIMS = [  # League .anm names to bake (first one is the fallback when the mod asks for an unknown name)
+ANIMS = {"aatrox": [  # League .anm names to bake (first one is the fallback when the mod asks for an unknown name)
     "aatrox_idle1", "aatrox_sheath_run01", "aatrox_passive_run", "aatrox_attack1", "aatrox_attack3",
     "aatrox_crit", "aatrox_passive_attack", "aatrox_ground_q1", "aatrox_ground_q2", "aatrox_ground_q3",
     "aatrox_channel", "aatrox_spell3", "aatrox_spell3_dash", "aatrox_ult", "aatrox_ult_idle", "aatrox_ult_run",
@@ -36,7 +36,8 @@ ANIMS = [  # League .anm names to bake (first one is the fallback when the mod a
     "aatrox_ult_attack1", "aatrox_ult_attack2", "aatrox_ult_spell_dash", "aatrox_spell3_ult", "aatrox_channel_windup",
     "aatrox_idle_in_sheath", "aatrox_passive_into_idle1", "aatrox_resheath_fullbody", "aatrox_unsheath_to_passive",
     "aatrox_unsheath",
-]
+]}
+# Other champions: every base-skin .anm, with <champ>_idle1 first (skin-specific clips skipped)
 
 
 def main():
@@ -63,7 +64,12 @@ def main():
     nv, nj = len(m.pos), len(m.skl.joints)
     idx = np.array(skn.indices, dtype=np.uint16)
     anims = []
-    for name in ANIMS:
+    names = ANIMS.get(args.champ)
+    if names is None:
+        found = sorted(p.stem for p in (m.base / "animations").glob("*.anm") if "_skin" not in p.stem)
+        first = f"{args.champ}_idle1"
+        names = ([first] if first in found else []) + [n for n in found if n != first]
+    for name in names:
         path = m.base / "animations" / f"{name}.anm"
         if not path.is_file():
             print("skip (missing)", name)

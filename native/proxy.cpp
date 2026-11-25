@@ -91,11 +91,12 @@ static int l_draw(lua_State* L) {
     strncpy(g_req.anim, anim, sizeof(g_req.anim) - 1);
     g_req.time = (float)luaL_optnumber(L, 5, 0.0);
     g_req.scale = (float)luaL_optnumber(L, 6, 1.0);
-    // flags: 1 = show hidden submeshes (wings), 2 = play once (no loop), 4 = no cross-fade into this animation
+    // flags: 1 = show hidden submeshes (wings), 2 = play once (no loop), 4 = no cross-fade, 8 = see-through
     int flags = (int)luaL_optnumber(L, 7, 0.0);
     g_req.show_hidden = (flags & 1) != 0;
     g_req.loop = (flags & 2) == 0;
     g_req.snap = (flags & 4) != 0;
+    g_req.ghost = (flags & 8) != 0;   // 8 = see-through (camouflage)
     g_req.blend = (float)luaL_optnumber(L, 10, 0.1);   // arg 10: cross-fade seconds
     // args 8, 9: the mouse in Isaac screen points, for the points -> pixels calibration
     g_req.has_mouse = lua_gettop(L) >= 9;
@@ -104,6 +105,11 @@ static int l_draw(lua_State* L) {
         g_req.mouse_pt_y = (float)luaL_checknumber(L, 9);
     }
     g_has_req = true;
+    return 0;
+}
+
+static int l_model(lua_State* L) {   // model("pyke"): draw this champion (and its HUD) from now on
+    renderer_set_champion(luaL_optlstring(L, 1, "aatrox", nullptr));
     return 0;
 }
 
@@ -127,6 +133,7 @@ static void register_native(lua_State* L) {
     lua_createtable(L, 0, 4);
     lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
+    lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
     overlay_register(L);
