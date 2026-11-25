@@ -9,6 +9,15 @@ Writes (git-ignored) mod/resources/gfx/generated/select/:
   * <champ>_name.png         a 480x1024 sheet: the name in the top-left 224x64 (versus screen) and in every 80x32
                              name cell of CharacterMenu.anm2
 content/players.xml points portraitroot/bigportraitroot/nameimageroot at that folder.
+
+Character select menu (needs scripts/extract_isaac.py run first, for Isaac's own menu page):
+Afterbirth+ shows a modded character on the select screen only when the mod has content/gfx/CharacterMenu.anm2,
+content/gfx/CharacterPortraits.anm2 and content/gfx/Death Screen.anm2, each with an animation named exactly like the
+character in players.xml (found by reading the game's code: it loads <mod>/content/gfx/<file> for every modded
+player). This writes those three files (git-ignored) plus their sheet, gfx/league_select/menu.png:
+  * CharacterMenu "<Name>":      Isaac's menu page with our name, the League passive as the starting "item"
+  * CharacterPortraits "<Name>": the 48x48 wheel portrait
+  * Death Screen "<Name>":       the small portrait and name on the death diary
 The art is League's square champion portrait (hud/<champ>_square.tex).
 
     python scripts/export_select.py [--champ aatrox pyke]
@@ -16,6 +25,8 @@ The art is League's square champion portrait (hud/<champ>_square.tex).
 import argparse
 import pathlib
 import sys
+
+import re
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -85,15 +96,120 @@ def wheel_face(art):
     return im.resize((48, 48), Image.LANCZOS)
 
 
+PASSIVE = {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones")}
+INK = (52, 40, 40, 255)   # Isaac's menu is drawn in dark pencil on paper
+ROW0 = 760                # our cells sit below Isaac's 480x752 menu sheet
+
+
+def ink_text(text, w, h, size, left=False):
+    """Dark pencil-coloured text fitted inside a w x h cell (drawn 4x and scaled down)."""
+    im = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    while True:
+        f = font(size * 4)
+        l, t, r, b = d.textbbox((0, 0), text, font=f)
+        if (r - l <= (w - 2) * 4 and b - t <= (h - 2) * 4) or size <= 6:
+            break
+        size -= 1
+    x = 4 - l if left else (w * 4 - (r - l)) // 2 - l
+    d.text((x, (h * 4 - (b - t)) // 2 - t), text, font=f, fill=INK)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def cells(i):
+    y = ROW0 + 120 * i
+    return {"name": (0, y, 80, 32), "wheel": (96, y, 48, 48), "dport": (160, y, 32, 32), "dname": (200, y, 64, 16),
+            "icon": (280, y, 32, 32), "item": (320, y, 112, 32)}
+
+
+def frame(x, y, px, py, c, visible=True):
+    return (f'<Frame XPosition="{x}" YPosition="{y}" XPivot="{px}" YPivot="{py}" XCrop="{c[0]}" YCrop="{c[1]}" '
+            f'Width="{c[2]}" Height="{c[3]}" XScale="100" YScale="100" Delay="1" Visible="{str(visible).lower()}" '
+            'RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" '
+            'Rotation="0" Interpolated="false"/>')
+
+
+ROOT = ('<RootAnimation><Frame XPosition="0" YPosition="0" XScale="100" YScale="100" Delay="1" Visible="true" '
+        'RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" '
+        'Rotation="0" Interpolated="false"/></RootAnimation>')
+
+
+def anm2(layers, anims, default):
+    out = ['<AnimatedActor>', '  <Info CreatedBy="isaac-league export_select.py" Version="1" Fps="30"/>', '  <Content>',
+           '    <Spritesheets><Spritesheet Path="league_select/menu.png" Id="0"/></Spritesheets>', '    <Layers>']
+    out += [f'      <Layer Name="{n}" Id="{i}" SpritesheetId="0"/>' for i, n in enumerate(layers)]
+    out += ['    </Layers>', '    <Nulls/>', '    <Events/>', '  </Content>', f'  <Animations DefaultAnimation="{default}">']
+    for name, frames in anims:
+        out.append(f'    <Animation Name="{name}" FrameNum="1" Loop="false">{ROOT}<LayerAnimations>')
+        for i, fr in enumerate(frames):
+            out.append(f'      <LayerAnimation LayerId="{i}" Visible="true">{fr}</LayerAnimation>')
+        out.append('    </LayerAnimations><NullAnimations/><Triggers/></Animation>')
+    out += ['  </Animations>', '</AnimatedActor>']
+    return "\n".join(out) + "\n"
+
+
+def menu_files(champs, arts):
+    """The three anm2 files the select screen needs, and their sheet."""
+    ref = WORKSPACE / "reference" / "isaac" / "resources" / "gfx" / "ui"
+    page = ref / "main menu" / "charactermenu.png"
+    vanilla_menu = (ref / "main menu" / "charactermenu.anm2").read_text(encoding="utf-8-sig")
+    sheet = Image.new("RGBA", (480, 1024), (0, 0, 0, 0))
+    sheet.alpha_composite(Image.open(page).convert("RGBA").crop((0, 0, 480, 752)), (0, 0))
+    isaac = re.search(r'<Animation Name="01_Isaac".*?</Animation>', vanilla_menu, re.S).group()
+    layer_names = re.findall(r'<Layer Name="([^"]*)" Id="\d+"', vanilla_menu)
+    menu, wheel, death = [], [], []
+    for i, champ in enumerate(champs):
+        c = cells(i)
+        art = arts[champ]
+        sheet.alpha_composite(ink_text(NAME[champ], *c["name"][2:], 20), c["name"][:2])
+        sheet.alpha_composite(wheel_face(art), c["wheel"][:2])
+        sheet.alpha_composite(art.resize((32, 32), Image.LANCZOS), c["dport"][:2])
+        sheet.alpha_composite(ink_text(NAME[champ], *c["dname"][2:], 11), c["dname"][:2])
+        icon_file, item = PASSIVE[champ]
+        hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud" / "icons2d"
+        sheet.alpha_composite(load(hud / icon_file).resize((28, 28), Image.LANCZOS), (c["icon"][0] + 2, c["icon"][1] + 2))
+        sheet.alpha_composite(ink_text(item, *c["item"][2:], 16, left=True), c["item"][:2])
+        title = NAME[champ].capitalize()
+        # menu page: Isaac's own frames, with our name, icon and item name swapped in and Isaac's extra items hidden
+        frames = []
+        for lid in range(len(layer_names)):
+            m = re.search(r'<LayerAnimation LayerId="%d"[^>]*>\s*<Frame ([^>]*)/>' % lid, isaac)
+            if not m:
+                frames.append(frame(0, 0, 0, 0, (0, 0, 1, 1), False))
+                continue
+            a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+            crop = tuple(int(a[k]) for k in ("XCrop", "YCrop", "Width", "Height"))
+            visible = a.get("Visible", "true") == "true" and crop[1] + crop[3] <= 752
+            swap = {"Name": "name", "Item Icon": "icon", "Item Name": "item"}.get(layer_names[lid])
+            if swap:
+                crop, visible = c[swap], True
+            frames.append(frame(a["XPosition"], a["YPosition"], a["XPivot"], a["YPivot"], crop, visible))
+        menu.append((title, frames))
+        wheel.append((title, [frame(0, 0, 24, 24, c["wheel"])]))
+        # death diary: the vanilla Diary's Portrait and Name spots
+        death.append((title, [frame(70, -85, 32, 16, c["dport"]), frame(17, 82, 32, 8, c["dname"])]))
+    default = menu[0][0]
+    outs = [REPO / "mod" / "content" / "gfx", REPO / "mod" / "resources" / "gfx"]
+    for gfx in outs:
+        (gfx / "league_select").mkdir(parents=True, exist_ok=True)
+        sheet.save(gfx / "league_select" / "menu.png")
+        (gfx / "CharacterMenu.anm2").write_text(anm2(layer_names, menu, default))
+        (gfx / "CharacterPortraits.anm2").write_text(anm2(["Portrait"], wheel, default))
+        (gfx / "Death Screen.anm2").write_text(anm2(["Portrait", "Name"], death, default))
+    print("wrote the select menu files to", ", ".join(str(g) for g in outs))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=list(SQUARE))
     args = ap.parse_args()
     out = REPO / "mod" / "resources" / "gfx" / "generated" / "select"
     out.mkdir(parents=True, exist_ok=True)
+    arts = {}
     for champ in args.champ:
         hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud"
         art = load(hud / SQUARE[champ])
+        arts[champ] = art
         portrait = Image.new("RGBA", SHEET, (0, 0, 0, 0))
         portrait.alpha_composite(framed(art, 70), (112 - 70 - 4, 78 - 70 - 2))   # bottom right, like Isaac's
         face = wheel_face(art)
@@ -114,6 +230,7 @@ def main():
             name.alpha_composite(t, (x + (w - t.width) // 2, y + (h - t.height) // 2))
         name.save(out / f"{champ}_name.png")
         print("wrote", champ, "select art to", out)
+    menu_files(args.champ, arts)
 
 
 if __name__ == "__main__":

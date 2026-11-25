@@ -38,3 +38,10 @@ logs/
 # League sounds converted by scripts/extract_sounds.py (from your own League files)
 mod/resources/sfx/generated/
 mod/content/sounds.xml
+
+# Character select files built by scripts/export_select.py from your own Isaac and League files
+mod/content/gfx/
+mod/resources/gfx/league_select/
+mod/resources/gfx/CharacterMenu.anm2
+mod/resources/gfx/CharacterPortraits.anm2
+mod/resources/gfx/Death Screen.anm2
