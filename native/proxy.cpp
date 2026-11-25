@@ -17,6 +17,7 @@
 
 #include "renderer.h"
 #include "overlay.h"
+#include "vfx.h"
 
 // ------------------------------------------------------------------------------------------------
 // Minimal Lua 5.3 declarations (calls go through our own thunks to Lua5.3.3f.dll)
@@ -203,6 +204,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
     lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");
     overlay_register(L);
+    vfx_register(L);
     lua_setglobal(L, "IsaacLeagueNative");
     nlog("registered IsaacLeagueNative in lua_State %p", (void*)L);
 }

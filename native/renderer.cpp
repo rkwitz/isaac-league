@@ -17,6 +17,7 @@
 
 #include "renderer.h"
 #include "overlay.h"
+#include "vfx.h"
 
 // ------------------------------------------------------------------------------------------------
 // GL entry points beyond 1.1
@@ -40,6 +41,8 @@
 #define GL_TEXTURE0 0x84C0
 #define GL_SAMPLER_BINDING 0x8919
 #define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_DEPTH24_STENCIL8 0x88F0
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
 #define GL_GENERATE_MIPMAP 0x8191
 #define GL_CLAMP_TO_EDGE 0x812F
 #define GL_MAX_SAMPLES 0x8D57
@@ -241,8 +244,9 @@ static bool ensure_targets(int w, int h) {
     glFramebufferRenderbuffer_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g_ms_color);
     glGenRenderbuffers_(1, &g_ms_depth);
     glBindRenderbuffer_(GL_RENDERBUFFER, g_ms_depth);
-    glRenderbufferStorageMultisample_(GL_RENDERBUFFER, g_samples, GL_DEPTH_COMPONENT24, w, h);
-    glFramebufferRenderbuffer_(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_ms_depth);
+    // depth and stencil: League's particle stencil masks (Aatrox's W zone) need the stencil bits
+    glRenderbufferStorageMultisample_(GL_RENDERBUFFER, g_samples, GL_DEPTH24_STENCIL8, w, h);
+    glFramebufferRenderbuffer_(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_ms_depth);
     GLenum s1 = glCheckFramebufferStatus_(GL_FRAMEBUFFER);
     glGenTextures(1, &g_res_tex);
     glBindTexture(GL_TEXTURE_2D, g_res_tex);
@@ -360,10 +364,29 @@ static const float* pose_for(const DrawRequest& r, const Anim* a) {
     return g_pose.data();
 }
 
+// The skinned mesh in model space (League units, League's own left-handed axes), for this frame's pose. The
+// particle system reads it too (effects that ride the body), so it is computed once, before either draws.
+static std::vector<float> g_skin_p, g_skin_n;
+static void skin_model(const float* M) {
+    size_t nv = g_model.v.size();
+    g_skin_p.assign(nv * 3, 0); g_skin_n.assign(nv * 3, 0);
+    for (size_t i = 0; i < nv; i++) {
+        const Vtx& v = g_model.v[i];
+        float* p = &g_skin_p[i * 3]; float* n = &g_skin_n[i * 3];
+        for (int k4 = 0; k4 < 4; k4++) {
+            float wgt = v.w[k4];
+            if (wgt <= 0) continue;
+            const float* m = M + v.j[k4] * 12;
+            for (int r3 = 0; r3 < 3; r3++) {
+                p[r3] += wgt * (m[r3 * 4] * v.p[0] + m[r3 * 4 + 1] * v.p[1] + m[r3 * 4 + 2] * v.p[2] + m[r3 * 4 + 3]);
+                n[r3] += wgt * (m[r3 * 4] * v.n[0] + m[r3 * 4 + 1] * v.n[1] + m[r3 * 4 + 2] * v.n[2]);
+            }
+        }
+    }
+}
+
 static void draw_model(const DrawRequest& r, int w, int h) {
-    const Anim* a = find_anim(r.anim);
-    if (!a || a->frames == 0) return;
-    const float* M = pose_for(r, a);
+    if (g_skin_p.size() != g_model.v.size() * 3) return;
 
     float px_per_point = g_map.ay;
     float k = g_model.units_to_points * px_per_point * r.scale;
@@ -380,16 +403,10 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     g_pos.resize(nv * 3); g_col.resize(nv * 4); g_uv.resize(nv * 2); g_shadow.resize(nv * 3);
     for (size_t i = 0; i < nv; i++) {
         const Vtx& v = g_model.v[i];
-        float p[3] = {0, 0, 0}, n[3] = {0, 0, 0};
-        for (int k4 = 0; k4 < 4; k4++) {
-            float wgt = v.w[k4];
-            if (wgt <= 0) continue;
-            const float* m = M + v.j[k4] * 12;
-            for (int r3 = 0; r3 < 3; r3++) {
-                p[r3] += wgt * (m[r3 * 4] * v.p[0] + m[r3 * 4 + 1] * v.p[1] + m[r3 * 4 + 2] * v.p[2] + m[r3 * 4 + 3]);
-                n[r3] += wgt * (m[r3 * 4] * v.n[0] + m[r3 * 4 + 1] * v.n[1] + m[r3 * 4 + 2] * v.n[2]);
-            }
-        }
+        // League's data is left-handed: mirror X so the champion is drawn as League draws him (weapon hand, part
+        // layout), not as his mirror image. Triangle winding flips too, which is harmless with culling off.
+        const float* sp3 = &g_skin_p[i * 3]; const float* sn3 = &g_skin_n[i * 3];
+        float p[3] = {-sp3[0], sp3[1], sp3[2]}, n[3] = {-sn3[0], sn3[1], sn3[2]};
         // yaw around Y, then pitch around X (same camera as render_champion.py)
         float x1 = cy * p[0] + sy * p[2], z1 = -sy * p[0] + cy * p[2], y1 = p[1];
         float y2 = cp * y1 - sp * z1, z2 = sp * y1 + cp * z1;
@@ -572,17 +589,54 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
         g_loaded = load_model(mp);
         g_load_failed = !g_loaded;
         overlay_load((mp.substr(0, mp.size() - 4) + "_hud.pak").c_str());   // aatrox.l3d -> aatrox_hud.pak
+        vfx_clear();
+        vfx_load((mp.substr(0, mp.size() - 4) + "_vfx.pak").c_str());       // aatrox.l3d -> aatrox_vfx.pak
     }
+    // ---- this frame's pose, then the particle simulation (animation events start effects on bones)
+    static bool vfx_hooked = false;
+    if (!vfx_hooked) {
+        vfx_hooked = true;
+        vfx_set_log([](const char* m) { nlog("%s", m); });
+        vfx_set_proc_loader([](const char* n) { return (void*)wglGetProcAddress(n); });
+    }
+    VfxModelFrame mf;
+    const Anim* anim = g_loaded ? find_anim(req.anim) : nullptr;
+    float pitch_deg = g_pitch_override >= 0 ? g_pitch_override : g_model.pitch_deg;
+    mf.pitch_rad = pitch_deg * 3.14159265f / 180.0f;
+    if (anim && anim->frames > 0) {
+        skin_model(pose_for(req, anim));
+        mf.valid = true;
+        mf.x_pt = req.x; mf.y_pt = req.y; mf.yaw = req.yaw; mf.scale = req.scale;
+        mf.skin_scale = g_model.units_to_points / 0.13f;
+        mf.anim = anim->name.c_str();
+        mf.anim_time = req.time; mf.anim_len = anim->fps > 0 ? anim->frames / anim->fps : 0; mf.anim_loop = req.loop;
+        mf.joints = (int)g_model.joints; mf.pose = g_pose.data();
+        mf.verts = g_model.v.size(); mf.skin_pos = g_skin_p.data();
+        static std::vector<float> uvs;
+        if (uvs.size() != g_model.v.size() * 2) {
+            uvs.resize(g_model.v.size() * 2);
+            for (size_t i = 0; i < g_model.v.size(); i++) { uvs[i * 2] = g_model.v[i].uv[0]; uvs[i * 2 + 1] = g_model.v[i].uv[1]; }
+        }
+        mf.uv = uvs.data(); mf.idx = g_model.idx.data();
+        for (auto& s : g_model.sub) mf.subs.push_back({s.start, s.count, !(s.hidden && !req.show_hidden)});
+    }
+    static double vfx_t = -1;
+    double tnow = now_s();
+    vfx_frame(mf, vfx_t < 0 ? 0 : tnow - vfx_t);
+    vfx_t = tnow;
     if (ensure_targets(w, h)) {
         // ---- draw into the MSAA target
         glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
         glViewport(0, 0, w, h);
         update_mapping(req, w, h);
         glDepthMask(GL_TRUE);
-        glClearColor(0, 0, 0, 0); glClearDepth(1.0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glClearColor(0, 0, 0, 0); glClearDepth(1.0); glClearStencil(0); glStencilMask(0xFF);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        vfx_set_mapping(g_map.ax, g_map.bx, g_map.ay, g_map.by);
         overlay_ground(w, h);                       // indicators and move arrows, under the model
+        vfx_draw(true, w, h);                       // League ground effects (decals, indicators)
         if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
+        vfx_draw(false, w, h);                      // League particles, depth-tested against the model
         // ---- resolve, then composite over the game's back buffer
         glBindFramebuffer_(GL_READ_FRAMEBUFFER, g_ms_fb);
         glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, g_res_fb);
@@ -607,6 +661,7 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
         glTexCoord2f(1, 1); glVertex2f(1, 1);
         glTexCoord2f(0, 1); glVertex2f(0, 1);
         glEnd();
+        vfx_draw_distortion(w, h);                  // heat-haze warps read the finished frame (colour only)
         overlay_screen(w, h, dc);                    // HUD and cursor on top
     }
     snprintf(g_status, sizeof g_status, "native: %s, window %dx%d, scale %.2f %s, anim %s",

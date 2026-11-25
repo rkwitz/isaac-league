@@ -1,0 +1,253 @@
+"""Export a champion's League particle systems for the native effect renderer (native/vfx.cpp).
+
+Writes mod/resources/gfx/generated/<champ>_vfx.pak (git-ignored), built only from your own extracted League
+files (../reference/league/<champ>/wad, see extract_league.py):
+
+  * every VfxSystemDefinitionData the base skin's ResourceResolver names, kept in the bin's own field layout
+    (as cdtb serialises it), with asset paths swapped for texture and mesh indices,
+  * the textures (decoded to RGBA) and particle meshes (.scb/.sco) those systems use,
+  * the skeleton's bind pose (for effects that ride a bone) and the skin's submesh names,
+  * the ParticleEventData of every animation clip (effects an animation starts on a bone at a frame).
+
+    python scripts/export_vfx.py [--champ aatrox] [--max-tex 512]
+
+File layout (little endian):
+  "ILVX" u32 version=1
+  u32 json_bytes, then UTF-8 JSON {systems, resolver, events, joints, submeshes, textures, meshes}
+  u32 textures, then per texture { u16 w, h; u8 rgba[w*h*4] }   (straight alpha, rows top to bottom)
+  u32 meshes, then per mesh { u32 verts; verts * { f32 pos[3], uv[2]; u8 rgba[4] } }   (a triangle list)
+"""
+import argparse
+import glob
+import json
+import os
+import pathlib
+import struct
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from render_champion import CHAMPS, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
+
+from pyritofile import skn as _skn, so as _so  # noqa: E402
+
+os.environ.setdefault("CDTB_HASHES_DIR", str(WORKSPACE / "tools" / "cdtb" / "hashes" / "lol"))
+from cdtb.binfile import BinFile  # noqa: E402
+
+# Class names cdtb cannot name (fnv1a of the lowercase name, checked against the hash)
+CLASS_NAMES = {"{ee39916f}": "VfxShapePointDoNotUse"}
+
+
+def fnv1a(s):
+    h = 0x811C9DC5
+    for c in s.lower().encode():
+        h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def load_bin(path):
+    with open(path, "rb") as f:
+        return BinFile(f).to_serializable()
+
+
+def wad_path(wad, asset):
+    """An asset path as a bin writes it -> the extracted file (lowercase), or None."""
+    p = wad / asset.lower().replace("\\", "/")
+    if p.exists():
+        return p
+    for ext in (".tex", ".dds"):
+        q = p.with_suffix(ext)
+        if q.exists():
+            return q
+    return None
+
+
+TEX_FIELDS = ("texture", "erosionMapName", "paletteTexture", "particleColorTexture", "textureMult",
+              "falloffTexture", "normalMapTexture", "reflectionMapTexture", "rimColorTexture")
+MESH_FIELDS = ("mSimpleMeshName", "emissionMeshName")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--champ", default="aatrox")
+    ap.add_argument("--max-tex", type=int, default=512)
+    ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--dump-json", type=pathlib.Path, help="also write the JSON part here (for inspection)")
+    args = ap.parse_args()
+    champ = args.champ
+    out = args.out or REPO / "mod" / "resources" / "gfx" / "generated" / f"{champ}_vfx.pak"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    wad = WORKSPACE / "reference" / "league" / champ / "wad"
+    data = wad / "data"
+
+    # --- bins: the skin, every bin it links (systems shared between skins), the animation graph, the character
+    entries = {}
+    skin = load_bin(data / "characters" / champ / "skins" / "skin0.bin")
+    entries.update({k: v for k, v in skin.items() if isinstance(v, dict)})
+    for f in sorted(glob.glob(str(data / f"{champ}_skins_*.bin"))):
+        for k, v in load_bin(f).items():
+            if isinstance(v, dict) and v.get("__type") == "VfxSystemDefinitionData":
+                entries.setdefault(k, v)
+    anim = load_bin(data / "characters" / champ / "animations" / "skin0.bin")
+    character = load_bin(data / "characters" / champ / f"{champ}.bin")
+
+    resolver = {}
+    for k, v in entries.items():
+        if v.get("__type") == "ResourceResolver" and "Skin0" in k:
+            resolver.update(v.get("resourceMap", {}))
+    # hashed keys: name them after the system they point at (Aatrox_Base_AA_Hit_Tar01 -> Aatrox_AA_Hit_Tar01)
+    for key, target in list(resolver.items()):
+        if key.startswith("{") and not target.startswith("{"):
+            stem = target.rsplit("/", 1)[-1]
+            for cand in (stem.replace("_Base_", "_", 1), stem):
+                if "{%08x}" % fnv1a(cand) == key:
+                    resolver[cand] = target
+
+    systems = {}
+    for key, target in resolver.items():
+        if target in entries and entries[target].get("__type") == "VfxSystemDefinitionData":
+            systems[target] = entries[target]
+    missing = sorted({t for t in resolver.values() if t not in systems and not t.startswith("{")})
+    print(f"{len(systems)} systems, unresolved targets: {missing}")
+
+    # --- assets
+    textures, tex_index, meshes, mesh_index = [], {}, [], {}
+    absent = set()
+
+    def tex(asset):
+        if asset in tex_index:
+            return tex_index[asset]
+        p = wad_path(wad, asset)
+        if p is None:
+            absent.add(asset)
+            return -1
+        img = tex_to_image(p).convert("RGBA")
+        w, h = img.size
+        s = max(w, h)
+        if s > args.max_tex:
+            img = img.resize((max(1, w * args.max_tex // s), max(1, h * args.max_tex // s)), 1)  # LANCZOS
+        tex_index[asset] = len(textures)
+        textures.append(img)
+        return tex_index[asset]
+
+    def mesh(asset):
+        if asset in mesh_index:
+            return mesh_index[asset]
+        p = wad_path(wad, asset)
+        if p is None:
+            absent.add(asset)
+            return -1
+        so = _so.SO()
+        (so.read_scb if p.suffix.lower() == ".scb" else so.read_sco)(str(p))
+        pos = np.array([[v.x, v.y, v.z] for v in so.positions], np.float32)
+        idx = np.array(so.indices, np.int64)
+        uv = np.array([[u.x, u.y] for u in so.uvs], np.float32) if so.uvs else np.zeros((len(idx), 2), np.float32)
+        if getattr(so, "colors", None):
+            col = np.array([[c.r, c.g, c.b, c.a] if hasattr(c, "r") else list(c) for c in so.colors], np.float64)
+            if col.max() <= 1.0:
+                col = col * 255
+            col = np.clip(col, 0, 255).astype(np.uint8)
+            col = col[idx]
+        else:
+            col = np.full((len(idx), 4), 255, np.uint8)
+        verts = np.zeros(len(idx), dtype=[("p", "<f4", 3), ("uv", "<f4", 2), ("c", "u1", 4)])
+        verts["p"] = pos[idx]
+        verts["uv"] = uv
+        verts["c"] = col
+        mesh_index[asset] = len(meshes)
+        meshes.append(verts)
+        return mesh_index[asset]
+
+    def walk(o):
+        if isinstance(o, dict):
+            r = {}
+            for k, v in o.items():
+                if k == "__type" and v in CLASS_NAMES:
+                    v = CLASS_NAMES[v]
+                if isinstance(v, str) and k in TEX_FIELDS:
+                    r[k] = {"tex": tex(v), "path": v}
+                elif isinstance(v, str) and k in MESH_FIELDS:
+                    r[k] = {"mesh": mesh(v), "path": v}
+                else:
+                    r[k] = walk(v)
+            return r
+        if isinstance(o, list):
+            return [walk(x) for x in o]
+        return o
+
+    systems = {k: walk(v) for k, v in systems.items()}
+
+    # --- animation events (ParticleEventData on each atomic clip)
+    graph = next(v for v in anim.values() if isinstance(v, dict) and v.get("__type") == "AnimationGraphData")
+    events = []
+    for ck, clip in graph.get("mClipDataMap", {}).items():
+        res = clip.get("mAnimationResourceData") or {}
+        path = res.get("mAnimationFilePath")
+        if not path:
+            continue
+        stem = path.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+        tick = clip.get("mTickDuration", 1.0 / 30.0)
+        for ek, ev in (clip.get("mEventDataMap") or {}).items():
+            if ev.get("__type") != "ParticleEventData":
+                continue
+            pairs = ev.get("mParticleEventDataPairList") or [{}]
+            for pair in pairs:
+                events.append({
+                    "anim": stem, "key": ev.get("mEffectKey", ""),
+                    "start": ev.get("mStartFrame", 0.0) * tick,
+                    "end": ev["mEndFrame"] * tick if "mEndFrame" in ev else -1.0,
+                    "bone": pair.get("mBoneName", ""), "target": pair.get("mTargetBoneName", ""),
+                    "scaleSpeed": bool(ev.get("mScalePlaySpeedWithAnimation", False)),
+                    "kill": bool(ev.get("mIsKillEvent", False)),
+                    "detach": bool(ev.get("mIsDetachable", False)),
+                    "loop": bool(ev.get("mIsLoop", True)),
+                })
+    print(f"{len(events)} animation particle events")
+
+    # --- skeleton bind pose (global, League units) and submesh names, in the .skl / .skn order the l3d uses
+    m = Model(champ)
+    joints = []
+    for j, jt in enumerate(m.skl.joints):
+        glob_bind = np.linalg.inv(m.ibind[j])
+        joints.append({"name": jt.name, "hash": "{%08x}" % fnv1a(jt.name),
+                       "bind": [round(float(x), 6) for x in glob_bind[:3, :4].reshape(-1)]})
+    skn = _skn.SKN()
+    skn.read(str(m.base / CHAMPS[champ]["skn"]))
+    submeshes = ["{%08x}" % fnv1a(sm.name) for sm in skn.submeshes]
+
+    # --- what the character's spells name (hit effects on basic attacks, missiles, buffs), for the mod
+    spells = {}
+    for k, v in character.items():
+        if isinstance(v, dict) and v.get("__type") == "SpellObject":
+            sd = v.get("mSpell") or {}
+            info = {f: sd[f] for f in ("mHitEffectKey", "mMissileEffectKey", "mCastTime", "mCastFrame")
+                    if f in sd}
+            if info:
+                spells[v.get("mScriptName", k)] = info
+
+    doc = {"champ": champ, "systems": systems, "resolver": resolver, "events": events, "joints": joints,
+           "submeshes": submeshes, "spells": spells,
+           "textures": sorted(tex_index, key=tex_index.get), "meshes": sorted(mesh_index, key=mesh_index.get)}
+    blob = json.dumps(doc, separators=(",", ":")).encode()
+    if args.dump_json:
+        args.dump_json.write_text(json.dumps(doc, indent=1))
+
+    with open(out, "wb") as f:
+        f.write(b"ILVX" + struct.pack("<I", 1))
+        f.write(struct.pack("<I", len(blob)) + blob)
+        f.write(struct.pack("<I", len(textures)))
+        for img in textures:
+            f.write(struct.pack("<2H", *img.size) + img.tobytes())
+        f.write(struct.pack("<I", len(meshes)))
+        for v in meshes:
+            f.write(struct.pack("<I", len(v)) + v.tobytes())
+    tex_bytes = sum(i.size[0] * i.size[1] * 4 for i in textures)
+    print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB: {len(textures)} textures {tex_bytes / 1e6:.1f} MB, "
+          f"{len(meshes)} meshes)")
+    if absent:
+        print("MISSING assets:", *sorted(absent), sep="\n  ")
+
+
+if __name__ == "__main__":
+    main()

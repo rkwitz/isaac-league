@@ -17,6 +17,7 @@ isaac-league/
     export_model.py     bakes the model (mesh, textures, animations) into gfx/generated/<champ>.l3d for native/
     extract_league_ui.py  copies League's HUD atlases, cursors and move-click arrow into ../reference/league/ui
     export_hud.py       cuts the HUD pieces, icons and indicator textures into gfx/generated/<champ>_hud.pak
+    export_vfx.py       the champion's League particle systems, their textures and meshes into gfx/generated/<champ>_vfx.pak
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
@@ -53,7 +54,17 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
 - **Audio**: League events (e.g. `sfx_Aatrox_AatroxQ1_OnCast_all`) are Isaac sounds made by `scripts/extract_sounds.py`;
   main.lua plays them by name (`Isaac.GetSoundIdByName`). Voice lines play one at a time with League-like chances.
-- **Effects**: `native.fx(texture, x, y, dx, dy, w, h, alpha, r, g, b, mode, layer, uv...)` draws League particle
+- **Effects (Aatrox)**: League's own particle systems. `scripts/export_vfx.py` writes every `VfxSystemDefinitionData`
+  the skin names (in the bin's field layout), their textures and meshes, the bind pose and each animation's
+  `ParticleEventData` into `<champ>_vfx.pak`. `native/vfx.cpp` simulates them with the client's rules (emission,
+  curves, fields, orientation, flipbooks, palettes, erosion, blend modes, stencil, distortion, attached meshes and
+  afterimages) and draws them in the model's framebuffer, depth-tested against it. Animation events (the sword trails)
+  fire on their bones by themselves; main.lua starts the rest with `native.vfx(key, x, y, yaw, scale, flags, height,
+  bone[, tx, ty, theight])` and keeps world-placed ones in place with `vfxmove` (`vfxstop`, `vfxkill`, `vfxclear`).
+  Effects on the champion use the model's draw scale; effects placed in the world use gameplay scale (1 League unit =
+  LU world units) so they line up with the hitboxes. League's model data is left-handed, so the renderer mirrors X
+  to draw the champion as League does.
+- **Effects (Pyke)**: `native.fx(texture, x, y, dx, dy, w, h, alpha, r, g, b, mode, layer, uv...)` draws League particle
   textures (packed as `fx_*` by export_hud.py) on the ground layer (under the model) or above it, additive or alpha.
 - **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
   correctly before the mouse has moved.
