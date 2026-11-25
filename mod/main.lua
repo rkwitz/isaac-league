@@ -58,6 +58,7 @@ local C = {
     -- (56 degrees) and the skin's own 1.09 scale, this makes him the same share of the screen height as in League
     -- (about 15%, measured from a 1440p League recording)
     modelScale = 1.7,
+    startLevel = 3,                 -- for testing: new runs start at this champion level (League: 1)
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
     slowRadius = 10,                -- ease off only this close (League stops dead, no glide)
@@ -501,7 +502,7 @@ local function resetKit()
     A.E = { cd = 0, dash = 0, dir = nil }
     A.R = { cd = 0, active = 0, total = 0, cast = 0 }
     A.P = { cd = 0, attacks = 0 }
-    A.level, A.xp = 1, 0
+    A.level, A.xp = C.startLevel or 1, 0
     A.rank = { Q = 0, W = 0, E = 0, R = 0 }   -- League: 1 skill point per level, Ctrl+key spends it
     A.flashes = {}        -- Q impact flashes drawn on the ground: { stage, pos, dir, age }
     A.hitstop = 0
@@ -525,6 +526,8 @@ local function skillPoints()
 end
 -- League's rules: basic abilities max at 5 and rank n needs level 2n-1; R unlocks at 6, 11 and 16.
 local gainXp    -- defined in the Experience section
+local vfx       -- League particle effects, defined with the effects below (bladeHit needs it first)
+local mouseWorld   -- the mouse in world coordinates, corrected for the HUD's shrink of the picture
 local saveRun   -- defined in the Lifecycle section
 
 local function canRankUp(k)
@@ -681,7 +684,7 @@ local function vo(name, chance, force)
         SFX:Stop(cur)
     end
     local id = play(name, 1.0)
-    if id then S.voId, S.voIs3D = id, name:find("3D") ~= nil end
+    if id then S.voId, S.voIs3D, S.voCount = id, name:find("3D") ~= nil, (S.voCount or 0) + 1 end
 end
 
 -- League ability effects: quads textured with Aatrox's particle textures (export_hud.py packs them as fx_*), drawn
@@ -720,7 +723,7 @@ local VFX_MODEL = { scale = C.modelScale }   -- the model's draw scale (set each
 local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and CHAMP == "aatrox" end
 local function vfxYaw(d) return d and math.atan(d.X, d.Y) or 0 end   -- 0 faces the camera, pi/2 faces right
 local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a target's middle, in League units
-local function vfx(key, o)
+function vfx(key, o)
     if not hasVfx() then return nil end
     o = o or {}
     local N = IsaacLeagueNative
@@ -747,6 +750,10 @@ local function vfxStop(id)
     if id and hasVfx() then IsaacLeagueNative.vfxstop(id) end
     if id then VFX[id] = nil end
 end
+local function vfxKill(id)   -- gone at once, particles and all
+    if id and hasVfx() then IsaacLeagueNative.vfxkill(id) end
+    if id then VFX[id] = nil end
+end
 local function tickVfx()
     for id, v in pairs(VFX) do
         v.left = v.left - 1
@@ -769,6 +776,22 @@ local function placeVfx()
         end
     end
 end
+-- The mouse in world coordinates, as the player sees it: the DLL shrinks Isaac's picture to make room for the
+-- League HUD, so the point under the cursor isn't the one Isaac reads (native.viewfix gives the correction).
+function mouseWorld()
+    local raw = Input.GetMousePosition(true)
+    local N = IsaacLeagueNative
+    if not (N and N.viewfix) then return raw end
+    local v, ox, oy = N.viewfix()
+    if not v or v >= 0.999 or v <= 0 then return raw end
+    local q = Isaac.WorldToScreen(raw)
+    local a, b = Isaac.WorldToScreen(Vector(0, 0)), Isaac.WorldToScreen(Vector(100, 100))
+    local kx, ky = (b.X - a.X) / 100, (b.Y - a.Y) / 100   -- points per world unit
+    if kx == 0 or ky == 0 then return raw end
+    local qx, qy = q.X / v + ox, q.Y / v + oy
+    return raw + Vector((qx - q.X) / kx, (qy - q.Y) / ky)
+end
+
 local function clearVfx()
     VFX = {}
     if hasVfx() then IsaacLeagueNative.vfxclear() end
@@ -791,15 +814,24 @@ local function castQ(player, aim)
     log("Q" .. Q.stage, "rank", A.rank.Q)
     play("sfx_Aatrox_AatroxQ" .. Q.stage .. "_OnCast_all")
     -- League's telegraph (it rides with him: an E during the wind-up carries the slash along)
-    vfx("Aatrox_Q_Indicator_0" .. Q.stage, { pos = player.Position, follow = player, dir = Q.dir, track = K.Q.windup + 2.5 })
+    vfxKill(Q.ind)
+    Q.ind = vfx("Aatrox_Q_Indicator_0" .. Q.stage, { pos = player.Position, follow = player, dir = Q.dir,
+        track = K.Q.windup + 2.5 })
     vo("vo_Aatrox_AatroxQ" .. (Q.stage == 1 and "" or Q.stage) .. "_cast3D", 0.6)
 end
 
 local function qHits(player)
     local Q, shape = A.Q, K.Q.shapes[A.Q.stage]
+    local stage = Q.stage
+    -- next stage first, so nothing that goes wrong while landing the hits can leave Q stuck on this one
+    if stage < 3 then
+        Q.stage, Q.window = stage + 1, frames(K.Q.window)
+    else
+        Q.stage, Q.cd = 1, frames(at(K.Q.cd, A.rank.Q))
+    end
     local rank = A.rank.Q
     local dmg = at(K.Q.base, rank) * DMG_PER_LEAGUE + at(K.Q.ratio, rank) * ad(player)
-    dmg = dmg * (1 + K.Q.ramp * (Q.stage - 1))
+    dmg = dmg * (1 + K.Q.ramp * (stage - 1))
     local origin, d = player.Position, Q.dir
     local perp = Vector(-d.Y, d.X)
     local hit, sweetHits = 0, 0
@@ -834,9 +866,9 @@ local function qHits(player)
         end
     end
     -- the slash landing: League's Q impact (cracked ground, the spike line, flash and dust), on his spot
-    vfx("Aatrox_Q_cas" .. Q.stage, { pos = origin, dir = d })
-    game:ShakeScreen(Q.stage == 3 and 14 or 8)
-    local qn = "sfx_Aatrox_AatroxQ" .. Q.stage .. "_OnHit_"
+    vfx("Aatrox_Q_cas" .. stage, { pos = origin, dir = d })
+    game:ShakeScreen(stage == 3 and 14 or 8)
+    local qn = "sfx_Aatrox_AatroxQ" .. stage .. "_OnHit_"
     if hit == 0 then play(qn .. "miss")
     elseif sweetHits > 0 then play(qn .. "sweetspot_all"); play(qn .. "sweetspot_player", 0.8)
     else play(qn .. "normal_all"); play(qn .. "normal_player", 0.8) end
@@ -849,27 +881,28 @@ local function qHits(player)
         end
         if best then
             local rel = best.Position - origin
-            log("Q" .. Q.stage, "missed: nearest enemy", math.floor(bd), "px away, along", math.floor(rel:Dot(d)),
+            log("Q" .. stage, "missed: nearest enemy", math.floor(bd), "px away, along", math.floor(rel:Dot(d)),
                 "side", math.floor(math.abs(rel:Dot(perp))), "size", best.Size)
         else
-            log("Q" .. Q.stage, "missed: no enemy within 400 px")
+            log("Q" .. stage, "missed: no enemy within 400 px")
         end
     else
-        log("Q" .. Q.stage, "hit", hit)
+        log("Q" .. stage, "hit", hit)
     end
 end
 
 local function updateQ(player)
     local Q = A.Q
+    if Q.indKill then
+        Q.indKill = Q.indKill - 1
+        if Q.indKill <= 0 then vfxKill(Q.ind); Q.ind, Q.indKill = nil, nil end
+    end
     if Q.windup > 0 then
         Q.windup = Q.windup - 1
         if Q.windup == 0 then
+            -- the telegraph goes when the blade lands (its own flash at the impact still shows for a moment)
+            Q.indKill = frames(0.2)
             qHits(player)
-            if Q.stage < 3 then
-                Q.stage, Q.window = Q.stage + 1, frames(K.Q.window)
-            else
-                Q.stage, Q.cd = 1, frames(at(K.Q.cd, A.rank.Q))
-            end
         end
     elseif Q.window > 0 then
         Q.window = Q.window - 1
@@ -1989,7 +2022,7 @@ local CASTS = { Q = castQ, W = castW, E = castE }
 
 local function updateKit(player)
     local ci = player.ControllerIndex
-    local aim = Input.GetMousePosition(true)
+    local aim = mouseWorld()
     -- Q/W/E: holding the key shows the indicator, releasing casts (League's quick cast with indicator).
     -- Right-click while aiming cancels, as in League.
     -- Level up: Ctrl+Q/W/E/R or a left-click on the gold button above the ability, as in League.
@@ -2130,7 +2163,7 @@ local function updateModel(player, moving)
     if charge and not act then   -- Pyke winding up Bone Skewer: his charge pose, facing the cursor
         model.anim = moving and "pyke_spell1_long_move" or "pyke_spell1_long_nomove"
         model.time, model.flags = math.min(3.0, charge / FPS), 2
-        local d = Input.GetMousePosition(true) - player.Position
+        local d = mouseWorld() - player.Position
         if d:Length() > 1 then model.goalYaw = yawOf(d.X, d.Y) end
     elseif act then
         model.anim, model.time, model.flags = act.anim, act.t, 2
@@ -2219,10 +2252,11 @@ local function updateLook(player)
     player:GetSprite().Color = Color(1, 1, 1, 0, 0, 0, 0)
 end
 
-local function onPlayerRender(_, player, offset)
-    if not isAatrox(player) or not look.ok then return end
-    if native and game:IsPaused() then return end   -- don't draw over the pause menu
-    if native then
+-- The 3D model, sent every frame from MC_POST_RENDER: MC_POST_PLAYER_RENDER skips frames while Isaac blinks
+-- through its invincibility after a hit, which made the model and HUD flicker (League shows no such blink)
+local function drawModel(player)
+    if not look.ok then return end
+    do
         local p = Isaac.WorldToScreen(player.Position)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
         local anim, time, flags = model.anim, model.time, model.flags
@@ -2232,8 +2266,11 @@ local function onPlayerRender(_, player, offset)
         if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         VFX_MODEL.scale = model.scale * C.modelScale
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags, m.X, m.Y)
-        return
     end
+end
+
+local function onPlayerRender(_, player, offset)
+    if not isAatrox(player) or not look.ok or native then return end
     look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))
 end
 addCallback(ModCallbacks.MC_POST_PLAYER_RENDER, onPlayerRender, "playerRender")
@@ -2257,13 +2294,18 @@ local function onPlayerUpdate(_, player)
 
     local rightDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT)
     if rightDown then
-        local pos = Input.GetMousePosition(true)
+        local pos = mouseWorld()
         local enemy = enemyAt(pos)
-        if not S.rightWasDown then   -- League: a voice line now and then on move/attack orders
+        -- League: a voice line now and then on move/attack orders, but never back to back: after one, orders stay
+        -- quiet for a while (players click several times a second, so a per-click chance alone chatters)
+        local now = Isaac.GetFrameCount()
+        if not S.rightWasDown and now >= (S.orderVoAt or 0) then
             local N = cname()
+            local before = S.voCount
             if enemy then vo("vo_" .. N .. "_Attack2DGeneral", 0.2)
             elseif CHAMP == "aatrox" and A.R.active > 0 then vo("vo_Aatrox_Move2DRReady", 0.15)
             else vo(math.random() < 0.85 and "vo_" .. N .. "_Move2DStandard" or "vo_" .. N .. "_Move2DLong", 0.12) end
+            if S.voCount ~= before then S.orderVoAt = now + 60 * (15 + math.random() * 10) end   -- 15-25 s
         end
         if enemy then
             if S.attackTarget ~= enemy or not S.rightWasDown then
@@ -2352,7 +2394,7 @@ local function drawMarkers()
 end
 
 local function drawIndicators(player)
-    local pos, aim = player.Position, Input.GetMousePosition(true)
+    local pos, aim = player.Position, mouseWorld()
     local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
     local dir = dirTo(pos, aim)
     local col = AIM_COLOR
@@ -2471,7 +2513,7 @@ local function drawHud(player)
     local frame = game:GetFrameCount()
     if frame - mini.frame >= 15 or frame < mini.frame then mini.frame, mini.rooms = frame, collectRooms() end
     for _, r in ipairs(mini.rooms) do native.room(r[1], r[2], r[3], r[4], r[5]) end
-    native.cursor(enemyAt(Input.GetMousePosition(true)) and 1 or 0)
+    native.cursor(enemyAt(mouseWorld()) and 1 or 0)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -2483,10 +2525,49 @@ local lastAatroxState = nil
 -- indicator), and floating damage numbers. Bosses and champion enemies get the big bar with level and ticks.
 ----------------------------------------------------------------------------------------------------
 local BARS = {}   -- GetPtrHash -> { trail = shown lost fraction, last = last hp fraction, hold = frame it starts draining }
-local function drawUnitBars()
+-- League puts the bar at the champion's C_Buffbone_Glb_Overhead_Loc: 283 units up x skinScale 1.09, seen from
+-- the 56 degree camera (x cos 56) = ~175 units of screen height at gameplay scale before the model's own scale
+local K_HEAD_HEIGHT = 175
+local SELF_BAR = { trail = 1, last = 1, hold = 0 }
+local BOSS_BAR = { trail = 1, last = 1, hold = 0 }
+local function drainTrail(b, frac, now)   -- League's lost chunk: holds ~0.25 s, then drains toward the health
+    if frac < b.last then b.hold = now + 15 end
+    if frac > b.trail then b.trail = frac end
+    if now >= b.hold then b.trail = math.max(frac, b.trail - 0.025) end
+    b.last = frac
+end
+local function drawUnitBars(player)
     if not native.unitbar then return end
     local now = Isaac.GetFrameCount()   -- 60 per second
     local seen = {}
+    -- your own champion's bar over his head, green with the level, like League (where a hit shows as the light
+    -- chunk draining off it rather than as a blink)
+    if player and not H.dead then
+        local mx = maxHp(player)
+        local total = math.max(mx, H.hp + H.shield)
+        local frac = total > 0 and H.hp / total or 0
+        drainTrail(SELF_BAR, (H.hp + H.shield) / math.max(1, total), now)
+        local k = screenScale(player.Position)
+        local p = Isaac.WorldToScreen(player.Position)
+        local above = (lu(K_HEAD_HEIGHT) * VFX_MODEL.scale + 6) * k
+        native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, H.shield / math.max(1, total))
+    end
+    -- the boss's health at the top of the screen (Isaac's own boss bar would sit under the League HUD)
+    if native.bossbar then
+        local hp, maxhp, name = 0, 0, nil
+        for _, e in ipairs(Isaac.GetRoomEntities()) do
+            if e:IsBoss() and e:IsVulnerableEnemy() and not e:IsDead() and e.MaxHitPoints > 0 then
+                hp, maxhp = hp + math.max(0, e.HitPoints), maxhp + e.MaxHitPoints
+            end
+        end
+        if maxhp > 0 then
+            local frac = hp / maxhp
+            drainTrail(BOSS_BAR, frac, now)
+            native.bossbar(frac, BOSS_BAR.trail, "")
+        else
+            BOSS_BAR.trail, BOSS_BAR.last = 1, 1
+        end
+    end
     local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP, so the ticks match the numbers
     for _, e in ipairs(Isaac.GetRoomEntities()) do
         if e:IsVulnerableEnemy() and e:IsActiveEnemy(false) and not e:IsDead() and e.MaxHitPoints > 0
@@ -2496,10 +2577,7 @@ local function drawUnitBars()
             local frac = math.max(0, math.min(1, e.HitPoints / e.MaxHitPoints))
             local b = BARS[h]
             if not b then b = { trail = frac, last = frac, hold = now }; BARS[h] = b end
-            if frac < b.last then b.hold = now + 15 end          -- League holds the lost chunk ~0.25 s
-            if frac > b.trail then b.trail = frac end
-            if now >= b.hold then b.trail = math.max(frac, b.trail - 0.025) end
-            b.last = frac
+            drainTrail(b, frac, now)
             local big = e:IsBoss() or (e:ToNPC() and e:ToNPC():IsChampion())
             local p = Isaac.WorldToScreen(e.Position + e.PositionOffset)
             local k = screenScale(e.Position)
@@ -2543,8 +2621,9 @@ local function onRender()
             end)
             if ok then native.screen(w, h) end
         end
+        drawModel(player)
         drawIndicators(player)
-        drawUnitBars()
+        drawUnitBars(player)
         drawHud(player)
         return
     end

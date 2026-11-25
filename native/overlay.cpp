@@ -98,6 +98,8 @@ static std::vector<Fx> g_fx;
 struct UnitBar { float x, y, w, frac, lost, maxhp, shield; int kind, level; };
 struct FloatText { std::string s; float x, y, size, r, g, b, a; };
 static std::vector<UnitBar> g_bars;
+struct BossBar { bool set = false; float frac = 0, lost = 0; std::string name; };
+static BossBar g_boss;
 static std::vector<FloatText> g_texts;
 static int g_click_slot = -1;   // level-up button clicked since Lua last asked
 static bool g_lmb_prev = false;
@@ -113,7 +115,7 @@ void overlay_clear() {
     g_ground.clear(); g_markers.clear(); g_fx.clear(); g_bars.clear(); g_texts.clear();
     for (auto& s : g_slots) { s.set = false; s.tip_title.clear(); }
     g_rooms.clear();
-    g_hud.set = false; g_cursor = false;
+    g_hud.set = false; g_cursor = false; g_boss.set = false;
 }
 
 bool overlay_wants_cursor() { return g_cursor; }
@@ -234,6 +236,24 @@ static int l_text(lua_State* L) {
     return 0;
 }
 
+// bossbar(hp_frac, lost_frac, name)   the boss's health, at the top of the screen like League's target frame
+//   (Isaac's own boss bar is blanked by mod/resources/gfx/ui/ui_bosshealthbar.png: the HUD would cover it)
+static int l_bossbar(lua_State* L) {
+    g_boss.set = true;
+    g_boss.frac = (float)luaL_checknumber(L, 1); g_boss.lost = (float)luaL_optnumber(L, 2, g_boss.frac);
+    g_boss.name = luaL_optlstring(L, 3, "", nullptr);
+    return 0;
+}
+
+// viewfix() -> view, offx, offy   Isaac's picture is shrunk to make room for the HUD; the point really under the
+//   mouse is q / view + off (q: the mouse in points as Isaac reads it)
+static int l_viewfix(lua_State* L) {
+    float v, ox, oy;
+    view_fix(v, ox, oy);
+    lua_pushnumber(L, v); lua_pushnumber(L, ox); lua_pushnumber(L, oy);
+    return 3;
+}
+
 static int l_screen(lua_State* L) {
     set_screen_points((float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2));
     return 0;
@@ -259,6 +279,8 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_room, 0);   lua_setfield(L, -2, "room");
     lua_pushcclosure(L, l_unitbar, 0); lua_setfield(L, -2, "unitbar");
     lua_pushcclosure(L, l_text, 0);   lua_setfield(L, -2, "text");
+    lua_pushcclosure(L, l_bossbar, 0); lua_setfield(L, -2, "bossbar");
+    lua_pushcclosure(L, l_viewfix, 0); lua_setfield(L, -2, "viewfix");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -552,9 +574,12 @@ static void bar(const char* fill, float x, float y, float w, float h, float frac
     rect(x, y, w * frac, h, 0, 0, frac, 1);
 }
 
+static float hud_scale(int h) { return h / 1080.0f * 1.15f; }   // League's HUD at ~115% scale for a 1080p window
+float hud_top(int w, int h) { (void)w; return h - 177 * hud_scale(h); }
+
 static void draw_hud(int w, int h, HDC dc) {
     if (!g_hud.set || !tex("panel")) return;
-    float s = h / 1080.0f * 1.15f;                       // League's HUD at ~115% scale for a 1080p window
+    float s = hud_scale(h);
     float pw = 577 * s, ph = 177 * s;
     float px = (w - pw) / 2 + 50 * s, py = h - ph;
     Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
@@ -633,6 +658,21 @@ static void draw_hud(int w, int h, HDC dc) {
     float bx = px + 72 * s, bw = 464 * s;
     float hy = py + 121 * s, hh = 19 * s, wy = py + 142 * s, wh = 18 * s;
     float total = std::max(g_hud.maxhp, g_hud.hp + g_hud.shield);
+    // League's damage indicator: the health just lost stays as a light chunk, holds a moment, then drains
+    {
+        static float trail = -1, last = -1; static DWORD hold = 0, prev = 0;
+        DWORD now = GetTickCount();
+        float dt = prev ? std::min(0.1f, (now - prev) / 1000.0f) : 0; prev = now;
+        float cur = g_hud.hp + g_hud.shield;
+        if (trail < 0 || cur > trail) trail = cur;
+        if (last >= 0 && cur < last - 0.01f) hold = now + 250;
+        last = cur;
+        if (now >= hold) trail = std::max(cur, trail - std::max(1.0f, total) * 0.9f * dt);
+        if (trail > cur && total > 0) {
+            float x0 = bw * cur / total, x1 = bw * std::min(1.0f, trail / total);
+            glDisable(GL_TEXTURE_2D); glColor4f(1.0f, 0.86f, 0.78f, 0.95f); rect(bx + x0, hy, x1 - x0, hh);
+        }
+    }
     bar("bar_green", bx, hy, bw, hh, total > 0 ? g_hud.hp / total : 0);
     if (g_hud.shield > 0 && total > 0) {
         const Tex* t = tex("bar_white");
@@ -695,7 +735,7 @@ static void room_color(const Room& r) {
 
 static void draw_minimap(int w, int h) {
     if (g_rooms.empty()) return;
-    float s = h / 1080.0f * 1.15f;
+    float s = hud_scale(h);
     float size = 250 * s, x0 = w - size - 6 * s, y0 = h - size - 6 * s;
     // frame: League's dark square with a gold edge
     glDisable(GL_TEXTURE_2D);
@@ -871,7 +911,7 @@ static void solid(float x, float y, float w, float h, float r, float g, float b,
 static void draw_unit_bars(HDC dc) {
     float k = map_scale();   // pixels per point
     for (auto& b : g_bars) {
-        bool big = b.kind == 1;
+        bool big = b.kind >= 1;   // 1 enemy champion / boss, 2 your own champion (green)
         float bw = b.w * k, bh = (big ? 5.0f : 3.0f) * k, pad = std::max(1.0f, 0.6f * k);
         float lvl = big ? bh + 2 * pad : 0;             // level box on the left of champion bars
         float px, py;
@@ -884,8 +924,9 @@ static void draw_unit_bars(HDC dc) {
         solid(x, y, bw, bh, 0.16f, 0.05f, 0.05f, 0.95f);
         // the chunk just lost (light, drains toward the fill), then the health itself in League's enemy red
         if (lost > f) solid(x + bw * f, y, bw * (lost - f), bh, 1.0f, 0.86f, 0.78f, 0.95f);
-        const Tex* red = tex("bar_red");
-        if (red) { bind(red); glColor4f(1, 1, 1, 1); rect(x, y, bw * f, bh, 0, 0, f, 1); }
+        const Tex* fill = tex(b.kind == 2 ? "bar_green" : "bar_red");
+        if (fill) { bind(fill); glColor4f(1, 1, 1, 1); rect(x, y, bw * f, bh, 0, 0, f, 1); }
+        else if (b.kind == 2) solid(x, y, bw * f, bh, 0.2f, 0.75f, 0.2f, 1);
         else solid(x, y, bw * f, bh, 0.82f, 0.13f, 0.11f, 1);
         if (sh > 0) solid(x + bw * f, y, bw * sh, bh, 0.92f, 0.92f, 0.92f, 1);
         // top highlight
@@ -908,6 +949,23 @@ static void draw_unit_bars(HDC dc) {
             text(dc, font(dc, 0, px_size), t, x - lvl / 2 - pad, y + bh / 2, 1, 0.95f, 0.9f, 0.75f);
         }
     }
+}
+
+static void draw_boss_bar(int w, int h, HDC dc) {
+    if (!g_boss.set) return;
+    float s = hud_scale(h);
+    float bw = 420 * s, bh = 16 * s, pad = std::max(1.0f, 2 * s);
+    float x = (w - bw) / 2, y = 30 * s;
+    float f = std::max(0.0f, std::min(1.0f, g_boss.frac)), lost = std::max(f, std::min(1.0f, g_boss.lost));
+    solid(x - pad, y - pad, bw + 2 * pad, bh + 2 * pad, 0.02f, 0.02f, 0.03f, 0.92f);
+    solid(x, y, bw, bh, 0.16f, 0.05f, 0.05f, 0.95f);
+    if (lost > f) solid(x + bw * f, y, bw * (lost - f), bh, 1.0f, 0.86f, 0.78f, 0.95f);
+    const Tex* red = tex("bar_red");
+    if (red) { bind(red); glColor4f(1, 1, 1, 1); rect(x, y, bw * f, bh, 0, 0, f, 1); }
+    else solid(x, y, bw * f, bh, 0.82f, 0.13f, 0.11f, 1);
+    solid(x, y, bw * f, std::max(1.0f, bh * 0.25f), 1, 1, 1, 0.12f);
+    if (!g_boss.name.empty())
+        text(dc, font(dc, 1, std::max(10, (int)(15 * s))), g_boss.name.c_str(), w / 2.0f, y - 11 * s, 1, 0.95f, 0.9f, 0.8f, 1);
 }
 
 static void draw_float_texts(HDC dc) {
@@ -938,6 +996,7 @@ void overlay_screen(int w, int h, HDC dc) {
     draw_float_texts(dc);
     draw_minimap(w, h);
     draw_hud(w, h, dc);
+    draw_boss_bar(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));
     if (g_cursor) draw_cursor(w, h, WindowFromDC(dc));
     glDisable(GL_BLEND);

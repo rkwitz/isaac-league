@@ -265,6 +265,16 @@ static bool ensure_targets(int w, int h) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Room for the League HUD. League's HUD sits along the bottom of the screen; drawn over Isaac's full frame it
+// would hide the bottom wall and its doorway. So Isaac's finished frame is shrunk by g_view (anchored to the top,
+// centred) just enough that the bottom wall of a one-screen room ends where the HUD begins. Everything we draw in
+// Isaac points goes through the same shrink (g_vmap), and Lua corrects the mouse with view_fix().
+// ------------------------------------------------------------------------------------------------
+static float g_view = 1, g_view_cx = 0;
+static GLuint g_isaac_tex = 0;
+static int g_isaac_w = 0, g_isaac_h = 0;
+
+// ------------------------------------------------------------------------------------------------
 // Isaac screen points -> window pixels, fitted from (mouse in points, mouse in pixels) pairs
 // ------------------------------------------------------------------------------------------------
 struct AxisFit {
@@ -291,7 +301,8 @@ struct AxisFit {
 static AxisFit g_fx, g_fy;
 static int g_cal_w = 0, g_cal_h = 0, g_cal_frames = 0;
 struct Mapping { float ax, bx, ay, by; bool fitted; };
-static Mapping g_map = {1, 0, 1, 0, false};
+static Mapping g_map = {1, 0, 1, 0, false};    // Isaac's own points -> pixels (what the mouse sees)
+static Mapping g_vmap = {1, 0, 1, 0, false};   // where those points are drawn after the HUD shrink
 static float g_screen_w = 0, g_screen_h = 0;
 void set_screen_points(float w, float h) { if (w > 50 && h > 50) { g_screen_w = w; g_screen_h = h; } }
 
@@ -312,9 +323,19 @@ static void update_mapping(const DrawRequest& r, int w, int h) {
         float sx = g_screen_w > 0 ? w / g_screen_w : h / 270.0f, sy = g_screen_h > 0 ? h / g_screen_h : sx;
         g_map = {sx, 0, sy, 0, false};
     }
+    // the shrink: the bottom of a one-screen room's bottom wall (floor centred: half the screen + 3.5 floor tiles
+    // + the 1-tile wall, 26 points each) must end at the HUD's top edge
+    float screen_h = g_screen_h > 0 ? g_screen_h : 270.0f;
+    float wall_px = (screen_h / 2 + 4.5f * 26) * g_map.ay + g_map.by;
+    float top = hud_top(w, h);
+    g_view = (wall_px > top && wall_px > 0) ? std::max(0.7f, top / wall_px) : 1.0f;
+    g_view_cx = w * 0.5f;
+    g_vmap = {g_map.ax * g_view, g_map.bx * g_view + (1 - g_view) * g_view_cx, g_map.ay * g_view, g_map.by * g_view,
+              g_map.fitted};
     if (++g_cal_frames % 600 == 1)
         nlog("mapping %s: px = %.3f*pt + %.1f, %.3f*pt + %.1f (window %dx%d, %.0f samples)",
              g_map.fitted ? "fitted" : "guess", g_map.ax, g_map.bx, g_map.ay, g_map.by, w, h, g_fx.n);
+    if (g_cal_frames % 600 == 1) nlog("view shrink %.3f for the HUD (top at %.0f px)", g_view, top);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -388,9 +409,9 @@ static void skin_model(const float* M) {
 static void draw_model(const DrawRequest& r, int w, int h) {
     if (g_skin_p.size() != g_model.v.size() * 3) return;
 
-    float px_per_point = g_map.ay;
+    float px_per_point = g_vmap.ay;
     float k = g_model.units_to_points * px_per_point * r.scale;
-    float ox = r.x * g_map.ax + g_map.bx, oy = r.y * g_map.ay + g_map.by;
+    float ox = r.x * g_vmap.ax + g_vmap.bx, oy = r.y * g_vmap.ay + g_vmap.by;
     float cy = cosf(r.yaw), sy = sinf(r.yaw);
     float pitch = (g_pitch_override >= 0 ? g_pitch_override : g_model.pitch_deg) * 3.14159265f / 180.0f;
     float cp = cosf(pitch), sp = sinf(pitch);
@@ -537,7 +558,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
 }
 
 static void draw_marker(const DrawRequest& r, int w, int h) {
-    float x = r.x * g_map.ax + g_map.bx, y = r.y * g_map.ay + g_map.by;
+    float x = r.x * g_vmap.ax + g_vmap.bx, y = r.y * g_vmap.ay + g_vmap.by;
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     glDisable(GL_DEPTH_TEST); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST);
@@ -549,8 +570,52 @@ static void draw_marker(const DrawRequest& r, int w, int h) {
     glEnd();
 }
 
-void map_point(float x, float y, float& px, float& py) { px = x * g_map.ax + g_map.bx; py = y * g_map.ay + g_map.by; }
-float map_scale() { return g_map.ay; }
+void map_point(float x, float y, float& px, float& py) { px = x * g_vmap.ax + g_vmap.bx; py = y * g_vmap.ay + g_vmap.by; }
+float map_scale() { return g_vmap.ay; }
+// The mouse in Isaac points as Isaac reads it -> the point actually under the cursor in the shrunk picture:
+// q' = q / view + off (per axis)
+void view_fix(float& view, float& offx, float& offy) {
+    view = g_view;
+    offx = (g_map.ax != 0 && g_view > 0) ? (1 - g_view) * (g_map.bx - g_view_cx) / (g_map.ax * g_view) : 0;
+    offy = (g_map.ay != 0 && g_view > 0) ? (1 - g_view) * g_map.by / (g_map.ay * g_view) : 0;
+}
+
+// Isaac's finished frame, shrunk into the space above the HUD (black around it)
+static void shrink_isaac_frame(int w, int h) {
+    if (g_view >= 0.999f) return;
+    if (!g_isaac_tex || g_isaac_w != w || g_isaac_h != h) {
+        if (!g_isaac_tex) glGenTextures(1, &g_isaac_tex);
+        glBindTexture(GL_TEXTURE_2D, g_isaac_tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        g_isaac_w = w; g_isaac_h = h;
+    }
+    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    glBindTexture(GL_TEXTURE_2D, g_isaac_tex);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    glDisable(GL_DEPTH_TEST); glDisable(GL_ALPHA_TEST); glDisable(GL_SCISSOR_TEST); glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND); glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glMatrixMode(GL_TEXTURE); glLoadIdentity();
+    glEnable(GL_TEXTURE_2D);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    float x0 = g_view_cx * (1 - g_view), x1 = x0 + w * g_view, y1 = h * g_view;
+    glBegin(GL_QUADS);   // the texture's rows are bottom-up, the projection top-down
+    glTexCoord2f(0, 1); glVertex2f(x0, 0);
+    glTexCoord2f(1, 1); glVertex2f(x1, 0);
+    glTexCoord2f(1, 0); glVertex2f(x1, y1);
+    glTexCoord2f(0, 0); glVertex2f(x0, y1);
+    glEnd();
+    glDisable(GL_TEXTURE_2D);
+}
 
 void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HDC dc) {
     if (w <= 0 || h <= 0) return;
@@ -625,14 +690,15 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
     vfx_frame(mf, vfx_t < 0 ? 0 : tnow - vfx_t);
     vfx_t = tnow;
     if (ensure_targets(w, h)) {
+        update_mapping(req, w, h);
+        shrink_isaac_frame(w, h);                   // make room for the HUD under Isaac's picture
         // ---- draw into the MSAA target
         glBindFramebuffer_(GL_FRAMEBUFFER, g_ms_fb);
         glViewport(0, 0, w, h);
-        update_mapping(req, w, h);
         glDepthMask(GL_TRUE);
         glClearColor(0, 0, 0, 0); glClearDepth(1.0); glClearStencil(0); glStencilMask(0xFF);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-        vfx_set_mapping(g_map.ax, g_map.bx, g_map.ay, g_map.by);
+        vfx_set_mapping(g_vmap.ax, g_vmap.bx, g_vmap.ay, g_vmap.by);
         overlay_ground(w, h);                       // indicators and move arrows, under the model
         vfx_draw(true, w, h);                       // League ground effects (decals, indicators)
         if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);

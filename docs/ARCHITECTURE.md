@@ -50,6 +50,10 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   with the player as source so on-hit items still count it.
 - **Stats**: `MC_EVALUATE_CACHE` turns Isaac stats into Aatrox numbers.
 - **HUD**: Lua queues slots, tooltips, HP and minimap rooms each frame; the native overlay draws them. Isaac hearts/minimap are hidden by transparent PNG overrides in `mod/resources/gfx/ui/`.
+  The HUD would cover the bottom wall and doorway, so the renderer shrinks Isaac's finished picture (top-anchored,
+  centred) until a one-screen room's bottom wall ends at the HUD's top; everything drawn in Isaac points goes through
+  the same shrink, and Lua corrects the mouse with `native.viewfix()` (`mouseWorld()`). Isaac's boss bar is blanked
+  (`ui_bosshealthbar.png`) and drawn League-style at the top of the screen (`native.bossbar`).
 - **Movement**: right-click runs A* over the room grid (8-way, no corner cutting), flying during R ignores rocks and pits.
 - **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
 - **Audio**: League events (e.g. `sfx_Aatrox_AatroxQ1_OnCast_all`) are Isaac sounds made by `scripts/extract_sounds.py`;
