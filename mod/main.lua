@@ -54,7 +54,10 @@ local C = {
     autoDamageMult = 1.0,           -- auto-attack damage = player.Damage * this (League: 100% AD)
     damageScale = 2.0,              -- every blade hit x this: Aatrox swings ~1/s where Isaac fires ~3 tears/s, so a
                                     -- level 1 auto (60 AD) does 7, enough to kill flies and spiders in one hit
-    modelScale = 1.3,               -- draw the model this much bigger than League's proportions (ranges unchanged)
+    -- draw the model this much bigger than the gameplay scale (ranges unchanged): with League's steeper camera
+    -- (56 degrees) and the skin's own 1.09 scale, this makes him the same share of the screen height as in League
+    -- (about 15%, measured from a 1440p League recording)
+    modelScale = 1.7,
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
     slowRadius = 10,                -- ease off only this close (League stops dead, no glide)
@@ -462,7 +465,7 @@ local K = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 0)
 
 -- League animation lengths in seconds (export_model.py output; 30 fps)
 local ANIM_LEN = {
-    aatrox_attack1 = 2.33, aatrox_attack3 = 2.37, aatrox_passive_attack = 1.03, aatrox_ult_attack1 = 1.4,
+    aatrox_attack1 = 2.33, aatrox_attack3 = 2.37, aatrox_sheath_to_attack = 2.33, aatrox_passive_attack = 1.03, aatrox_ult_attack1 = 1.4,
     aatrox_ult_attack2 = 1.4, aatrox_ground_q1 = 0.83, aatrox_ground_q2 = 0.97, aatrox_ground_q3 = 0.8,
     aatrox_ult_q1 = 1.3, aatrox_ult_q2 = 1.47, aatrox_ult_q3 = 1.47, aatrox_channel = 1.03, aatrox_spell3_dash = 0.53,
     aatrox_ult_spell_dash = 0.5, aatrox_spell4 = 1.0, aatrox_ult_into = 1.67, aatrox_crit = 1.5,
@@ -484,7 +487,7 @@ local ANIM_LEN = {
 local IMPACT = {
     aatrox_ground_q1 = 21.5, aatrox_ground_q2 = 22.5, aatrox_ground_q3 = 20.5,
     aatrox_ult_q1 = 21.5, aatrox_ult_q2 = 22.5, aatrox_ult_q3 = 20.5,
-    aatrox_attack1 = 10.5, aatrox_attack3 = 8.5, aatrox_crit = 10.5, aatrox_passive_attack = 10.5,
+    aatrox_attack1 = 10.5, aatrox_attack3 = 8.5, aatrox_sheath_to_attack = 12.5, aatrox_crit = 10.5, aatrox_passive_attack = 10.5,
     aatrox_ult_attack1 = 12.5, aatrox_ult_attack2 = 11.5,
     pyke_attack1 = 11.5, pyke_attack2 = 11.5,
 }
@@ -652,9 +655,15 @@ local function pick(name)
     if #g == 0 then return nil end
     return g[math.random(#g)]
 end
+local SNDLOG = 0   -- the first plays of each session go to the log with their sound ids (sound diagnosis)
 local function play(name, vol)
     local id = pick(name)
     if id then SFX:Play(id, vol or 1, 0, false, 1) end
+    if SNDLOG < 25 then
+        SNDLOG = SNDLOG + 1
+        log("sound", name, "id", id, "playing", id and SFX:IsPlaying(id), "| vanilla sounds end at",
+            SoundEffect.NUM_SOUND_EFFECTS)
+    end
     return id
 end
 -- Voice lines, one at a time like League. "2D" lines (move/attack chatter, only you hear them) never talk over
@@ -1878,6 +1887,12 @@ local function autoAttack(player)
     elseif passiveReady() and not (t.isGrid or isFire(t)) then
         anim, sndName = "aatrox_passive_attack", "sfx_Aatrox_AatroxBasicAttack2"
         play("sfx_Aatrox_AatroxPassiveAttack_OnCast")
+    elseif A.combat <= 0 and ANIM_LEN.aatrox_sheath_to_attack then
+        -- League's "Attack1" clip: out of combat his sword is sheathed, so the first swing draws it
+        -- (Aatrox_Sheath_to_Attack). In combat he alternates Attack2 / Attack3 (Aatrox_Attack1 / Aatrox_Attack3),
+        -- the order of skin0.bin's attack sequence.
+        anim, sndName = "aatrox_sheath_to_attack", "sfx_Aatrox_AatroxBasicAttack"
+        A.P.attacks = -1   -- the next swing is Attack2
     else
         anim = n == 0 and "aatrox_attack1" or "aatrox_attack3"
         sndName = n == 0 and "sfx_Aatrox_AatroxBasicAttack2" or "sfx_Aatrox_AatroxBasicAttack3"
@@ -2488,6 +2503,7 @@ local function loadSettings()
     autoAatrox = t.novanilla ~= 0
 end
 
+runStarted = false   -- true between MC_POST_GAME_STARTED and leaving the run (global: used above too)
 local function saveSettings() saveRun() end
 
 function saveRun()
@@ -2510,7 +2526,9 @@ end
 addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     reset()
     S.path, mini.frame = nil, -99
-    if isAatrox(getPlayer()) then saveRun() end
+    -- Isaac enters the first room before MC_POST_GAME_STARTED, so on a continue this would overwrite the save with a
+    -- fresh level 1 kit before loadRun reads it: only save once the run has started.
+    if runStarted and isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
     if A.PK then PY.newRoom(getPlayer()) end
     S.action, S.swing = nil, nil
@@ -2526,6 +2544,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
     if continued then loadRun() else S.greet = 20 end
+    runStarted = true
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
         "| Aatrox id used =", AATROX, "| Pyke id =", PYKE, "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
         "| autoaatrox =", autoAatrox)
@@ -2537,7 +2556,10 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     end
 end, "gameStarted")
 
-addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function() if isAatrox(getPlayer()) then saveRun() end end, "gameExit")
+addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function()
+    if runStarted and isAatrox(getPlayer()) then saveRun() end
+    runStarted = false
+end, "gameExit")
 
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
     if S.greet then
@@ -2560,6 +2582,13 @@ addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
         forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
         return cmd .. " controls " .. (forceChamp and "on" or "off")
+    elseif cmd == "sndtest" then   -- sndtest <League sound name>: play it and report its id
+        local name = params ~= "" and params or "sfx_Aatrox_AatroxQ1_OnCast_all"
+        local id = play(name)
+        return name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and SFX:IsPlaying(id))
+    elseif cmd == "campitch" then   -- tune the model camera's elevation live: campitch 56 (no number: back to default)
+        if native and native.camera then native.camera(tonumber(params)) end
+        return "model camera pitch " .. (tonumber(params) and params or "default")
     elseif cmd == "aatroxxp" then
         gainXp(getPlayer(), tonumber(params) or 280)
         return "Aatrox level " .. A.level

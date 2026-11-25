@@ -23,3 +23,4 @@ void set_screen_points(float w, float h);   // Isaac's screen size in points, fr
 void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll_dir, HDC dc);
 const char* renderer_status();
 void renderer_set_champion(const char* name);   // "aatrox", "pyke": which <champ>.l3d / <champ>_hud.pak to draw
+void renderer_set_pitch(float deg);          // camera elevation in degrees for the model (< 0: the model file's)

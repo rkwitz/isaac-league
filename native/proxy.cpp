@@ -113,13 +113,19 @@ static int l_model(lua_State* L) {   // model("pyke"): draw this champion (and i
     return 0;
 }
 
+// camera(pitch): the model camera's elevation in degrees (League's camera looks down at about 56); no argument resets
+static int l_camera(lua_State* L) {
+    renderer_set_pitch(lua_gettop(L) >= 1 ? (float)luaL_checknumber(L, 1) : -1.0f);
+    return 0;
+}
+
 static int l_log(lua_State* L) {
     nlog("[lua] %s", luaL_checklstring(L, 1, nullptr));
     return 0;
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.5");
+    lua_pushstring(L, "isaac-league-native 0.6");
     return 1;
 }
 
@@ -192,6 +198,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
+    lua_pushcclosure(L, l_camera, 0);  lua_setfield(L, -2, "camera");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
     lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");

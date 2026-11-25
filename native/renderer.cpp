@@ -74,6 +74,10 @@ static PFNBINDBUFFER glBindBuffer_;
 static PFNACTIVETEX glActiveTexture_;
 static PFNBINDSAMPLER glBindSampler_;
 
+#ifndef GL_TEXTURE1
+#define GL_TEXTURE1 0x84C1
+#endif
+
 template <class T> static bool load(T& fn, const char* name) {
     fn = (T)wglGetProcAddress(name);
     return fn != nullptr;
@@ -83,7 +87,14 @@ template <class T> static bool load(T& fn, const char* name) {
 // Model file (.l3d, written by scripts/export_model.py)
 // ------------------------------------------------------------------------------------------------
 struct Vtx { float p[3], n[3], uv[2]; unsigned char j[4]; float w[4]; };
-struct Submesh { unsigned start, count, tex; unsigned char hidden; };
+// base_tex: the opaque cut-out body texture (-1: none, e.g. Aatrox's banner). fx_tex/fx_scroll_tex: the League
+// material's glow or see-through layer and its scrolling detail (see scripts/export_model.py MATERIALS).
+struct Submesh {
+    unsigned start = 0, count = 0;
+    int base_tex = -1, fx_tex = -1, fx_scroll_tex = -1;
+    unsigned char hidden = 0, casts_shadow = 1, fx_blend = 0;   // fx_blend: 0 none, 1 alpha, 2 additive
+    float scroll_u = 0, scroll_v = 0, pulse_rate = 0, pulse_max = 0;
+};
 struct Anim { std::string name; unsigned frames; float fps; std::vector<float> mats; };   // frames*joints*12
 struct Model {
     std::vector<Vtx> v;
@@ -96,6 +107,8 @@ struct Model {
 };
 
 static Model g_model;
+static float g_pitch_override = -1;   // degrees; < 0: the model file's (Lua: IsaacLeagueNative.camera(pitch))
+void renderer_set_pitch(float deg) { g_pitch_override = deg; }
 static std::vector<float> g_pose, g_from;   // last drawn pose / pose being faded from (see pose_for)
 static std::string g_pose_anim;
 static double g_blend_t0 = -1;
@@ -109,7 +122,7 @@ static bool load_model(const std::string& path) {
     if (!f) { nlog("model not found: %s", path.c_str()); return false; }
     char magic[4];
     unsigned ver, nv, ni, nj, ns, nt, na;
-    bool ok = fread(magic, 1, 4, f) == 4 && memcmp(magic, "IL3D", 4) == 0 && rd(f, ver) && ver == 1;
+    bool ok = fread(magic, 1, 4, f) == 4 && memcmp(magic, "IL3D", 4) == 0 && rd(f, ver) && (ver == 1 || ver == 2);
     ok = ok && rd(f, nv) && rd(f, ni) && rd(f, nj) && rd(f, ns) && rd(f, nt) && rd(f, na);
     ok = ok && rd(f, g_model.selfillum) && rd(f, g_model.pitch_deg) && rd(f, g_model.units_to_points);
     if (!ok) { nlog("bad model header: %s", path.c_str()); fclose(f); return false; }
@@ -118,7 +131,17 @@ static bool load_model(const std::string& path) {
     g_model.idx.resize(ni);
     ok = fread(g_model.v.data(), sizeof(Vtx), nv, f) == nv && fread(g_model.idx.data(), 2, ni, f) == ni;
     g_model.sub.resize(ns);
-    for (auto& s : g_model.sub) ok = ok && rd(f, s.start) && rd(f, s.count) && rd(f, s.tex) && rd(f, s.hidden);
+    for (auto& s : g_model.sub) {
+        if (ver == 1) {   // older export: one cut-out texture per submesh
+            unsigned tex = 0;
+            ok = ok && rd(f, s.start) && rd(f, s.count) && rd(f, tex) && rd(f, s.hidden);
+            s.base_tex = (int)tex;
+        } else {
+            ok = ok && rd(f, s.start) && rd(f, s.count) && rd(f, s.base_tex) && rd(f, s.fx_tex) &&
+                 rd(f, s.fx_scroll_tex) && rd(f, s.hidden) && rd(f, s.casts_shadow) && rd(f, s.fx_blend) &&
+                 rd(f, s.scroll_u) && rd(f, s.scroll_v) && rd(f, s.pulse_rate) && rd(f, s.pulse_max);
+        }
+    }
     for (unsigned i = 0; ok && i < nt; i++) {
         unsigned w, h;
         ok = rd(f, w) && rd(f, h);
@@ -293,7 +316,7 @@ static void update_mapping(const DrawRequest& r, int w, int h) {
 // ------------------------------------------------------------------------------------------------
 // Skinning + drawing
 // ------------------------------------------------------------------------------------------------
-static std::vector<float> g_pos, g_col, g_uv;
+static std::vector<float> g_pos, g_col, g_uv, g_shadow;
 
 static const Anim* find_anim(const char* name) {
     for (auto& a : g_model.anims) if (a.name == name) return &a;
@@ -346,12 +369,15 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     float k = g_model.units_to_points * px_per_point * r.scale;
     float ox = r.x * g_map.ax + g_map.bx, oy = r.y * g_map.ay + g_map.by;
     float cy = cosf(r.yaw), sy = sinf(r.yaw);
-    float pitch = g_model.pitch_deg * 3.14159265f / 180.0f, cp = cosf(pitch), sp = sinf(pitch);
+    float pitch = (g_pitch_override >= 0 ? g_pitch_override : g_model.pitch_deg) * 3.14159265f / 180.0f;
+    float cp = cosf(pitch), sp = sinf(pitch);
+    // League's character shadow: the model flattened onto the ground along the light, falling down and to the right
+    const float shx = 0.45f, shz = 0.35f;
     float lx = -0.4f, ly = 0.7f, lz = 0.6f, ll = sqrtf(lx * lx + ly * ly + lz * lz);
     lx /= ll; ly /= ll; lz /= ll;
 
     size_t nv = g_model.v.size();
-    g_pos.resize(nv * 3); g_col.resize(nv * 4); g_uv.resize(nv * 2);
+    g_pos.resize(nv * 3); g_col.resize(nv * 4); g_uv.resize(nv * 2); g_shadow.resize(nv * 3);
     for (size_t i = 0; i < nv; i++) {
         const Vtx& v = g_model.v[i];
         float p[3] = {0, 0, 0}, n[3] = {0, 0, 0};
@@ -376,6 +402,10 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         g_pos[i * 3] = ox + x1 * k;
         g_pos[i * 3 + 1] = oy - y2 * k;
         g_pos[i * 3 + 2] = z2 * k;
+        float gx = x1 + y1 * shx, gz = z1 + y1 * shz;   // ground point (y = 0) under this vertex along the light
+        g_shadow[i * 3] = ox + gx * k;
+        g_shadow[i * 3 + 1] = oy + sp * gz * k;
+        g_shadow[i * 3 + 2] = 99000.0f;                 // one depth for the whole shadow: overlaps don't darken twice
         if (r.ghost) {   // camouflage: dim, blue-grey, see-through
             g_col[i * 4] = shade * 0.55f; g_col[i * 4 + 1] = shade * 0.7f; g_col[i * 4 + 2] = shade * 0.8f;
             g_col[i * 4 + 3] = 0.38f;
@@ -407,13 +437,85 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_NORMAL_ARRAY);
+    glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
+    auto visible = [&](const Submesh& s) { return !(s.hidden && !r.show_hidden); };
+    auto texture = [&](int t) { return t >= 0 && (size_t)t < g_model.tex.size(); };
+
+    // ---- shadow (not while see-through): black at 35%, one depth so overlapping parts darken once
+    if (!r.ghost && blendSep) {
+        glVertexPointer(3, GL_FLOAT, 0, g_shadow.data());
+        glDisableClientState(GL_COLOR_ARRAY);
+        glColor4f(0, 0, 0, 0.35f);
+        glEnable(GL_BLEND);
+        blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glAlphaFunc(GL_GREATER, 0.1f);
+        for (auto& s : g_model.sub) {
+            if (!visible(s) || !s.casts_shadow || !texture(s.base_tex)) continue;
+            glBindTexture(GL_TEXTURE_2D, g_model.tex[s.base_tex]);
+            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+        }
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_BLEND);
+        glAlphaFunc(GL_GREATER, r.ghost ? 0.1f : 0.5f);
+        glEnableClientState(GL_COLOR_ARRAY);
+    }
+
+    // ---- body: opaque cut-out textures
     glVertexPointer(3, GL_FLOAT, 0, g_pos.data());
     glColorPointer(4, GL_FLOAT, 0, g_col.data());
-    glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
+    if (r.ghost && blendSep) {
+        glEnable(GL_BLEND);
+        blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    }
     for (auto& s : g_model.sub) {
-        if ((s.hidden && !r.show_hidden) || s.tex >= g_model.tex.size()) continue;
-        glBindTexture(GL_TEXTURE_2D, g_model.tex[s.tex]);
+        if (!visible(s) || !texture(s.base_tex)) continue;
+        glBindTexture(GL_TEXTURE_2D, g_model.tex[s.base_tex]);
         glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+    }
+
+    // ---- League material layers: glow (additive) and see-through flames (alpha), each times a scrolling detail
+    static PFNACTIVETEX clientActive = (PFNACTIVETEX)wglGetProcAddress("glClientActiveTexture");
+    if (!r.ghost && blendSep && clientActive) {
+        double now = GetTickCount64() / 1000.0;
+        glDisableClientState(GL_COLOR_ARRAY);
+        glDisable(GL_ALPHA_TEST);
+        glDepthMask(GL_FALSE);
+        glDepthFunc(GL_LEQUAL);
+        glEnable(GL_BLEND);
+        for (auto& s : g_model.sub) {
+            if (!visible(s) || !s.fx_blend || !texture(s.fx_tex)) continue;
+            float pulse = 1.0f;
+            if (s.pulse_rate > 0) pulse = 1 - s.pulse_max + s.pulse_max * (0.5f + 0.5f * (float)sin(now * s.pulse_rate));
+            if (s.fx_blend == 2) blendSep(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);   // add light, keep coverage
+            else blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glColor4f(pulse, pulse, pulse, 1);
+            glActiveTexture_(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, g_model.tex[s.fx_tex]);
+            bool detail = texture(s.fx_scroll_tex);
+            if (detail) {
+                glActiveTexture_(GL_TEXTURE1);
+                glEnable(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, g_model.tex[s.fx_scroll_tex]);
+                glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+                glMatrixMode(GL_TEXTURE); glLoadIdentity();
+                glTranslatef((float)fmod(now * s.scroll_u, 1.0), (float)fmod(now * s.scroll_v, 1.0), 0);
+                clientActive(GL_TEXTURE1);
+                glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+                glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
+            }
+            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+            if (detail) {
+                glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+                clientActive(GL_TEXTURE0);
+                glLoadIdentity();
+                glDisable(GL_TEXTURE_2D);
+                glActiveTexture_(GL_TEXTURE0);
+            }
+        }
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LESS);
+        glDisable(GL_BLEND);
+        glEnableClientState(GL_COLOR_ARRAY);
     }
 }
 
