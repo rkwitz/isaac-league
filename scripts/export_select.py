@@ -1,9 +1,13 @@
 """Character select / versus screen art for each champion, from your own extracted League files.
 
 Writes (git-ignored) mod/resources/gfx/generated/select/:
-  * <champ>_portrait.png     112x78   versus screen before a boss (Isaac's playerportrait size), art on the right
+  * <champ>_portrait.png     a 480x1024 sheet: the versus-screen portrait in the top-left 112x80 (Isaac's
+                             playerportrait frame) and a 48x48 wheel portrait in every cell the character select
+                             wheel crops from (gfx/ui/main menu/CharacterPortraits.anm2 draws modded characters from
+                             their portrait image with a vanilla character's crop)
   * <champ>_bigportrait.png  112x112  the floor-transition screen (Isaac's playerportraitbig size)
-  * <champ>_name.png         224x64   the champion's name, League style (Isaac's playername frame)
+  * <champ>_name.png         a 480x1024 sheet: the name in the top-left 224x64 (versus screen) and in every 80x32
+                             name cell of CharacterMenu.anm2
 content/players.xml points portraitroot/bigportraitroot/nameimageroot at that folder.
 The art is League's square champion portrait (hud/<champ>_square.tex).
 
@@ -60,6 +64,27 @@ def name_image(text):
     return im
 
 
+# crop rectangles (x, y, w, h) read from Afterbirth+'s CharacterPortraits.anm2 / CharacterMenu.anm2 "Name" layer
+WHEEL = [(x, y, 48, 48) for y in (288, 336, 384) for x in (176, 224, 272, 320, 368, 416)] + \
+        [(x, 432, 48, 48) for x in (176, 224, 272, 320, 368)] + [(x, 928, 48, 48) for x in (336, 384, 432)]
+NAMES = [(0, 288, 80, 32), (80, 288, 80, 32), (0, 320, 80, 32), (80, 320, 80, 32), (0, 352, 80, 32), (80, 352, 80, 32),
+         (0, 384, 80, 32), (80, 384, 80, 32), (0, 416, 80, 32), (0, 448, 80, 32), (0, 480, 80, 32), (176, 480, 80, 32),
+         (256, 480, 96, 32), (176, 512, 80, 32), (256, 512, 80, 32), (432, 992, 48, 32)]
+SHEET = (480, 1024)
+
+
+def wheel_face(art):
+    """48x48 wheel cell: the art in a circle with a gold ring, like League's champion icons."""
+    s = 4
+    big = art.resize((44 * s, 44 * s), Image.LANCZOS)
+    mask = Image.new("L", big.size, 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, big.width - 1, big.height - 1], fill=255)
+    im = Image.new("RGBA", (48 * s, 48 * s), (0, 0, 0, 0))
+    im.paste(big, (2 * s, 2 * s), mask)
+    ImageDraw.Draw(im).ellipse([2 * s, 2 * s, 46 * s - 1, 46 * s - 1], outline=(200, 160, 80, 255), width=2 * s)
+    return im.resize((48, 48), Image.LANCZOS)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=list(SQUARE))
@@ -69,13 +94,25 @@ def main():
     for champ in args.champ:
         hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud"
         art = load(hud / SQUARE[champ])
-        portrait = Image.new("RGBA", (112, 78), (0, 0, 0, 0))
+        portrait = Image.new("RGBA", SHEET, (0, 0, 0, 0))
         portrait.alpha_composite(framed(art, 70), (112 - 70 - 4, 78 - 70 - 2))   # bottom right, like Isaac's
+        face = wheel_face(art)
+        for x, y, w, h in WHEEL:
+            portrait.alpha_composite(face, (x, y))
         portrait.save(out / f"{champ}_portrait.png")
         big = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
         big.alpha_composite(framed(art, 104), (4, 4))
         big.save(out / f"{champ}_bigportrait.png")
-        name_image(NAME[champ]).save(out / f"{champ}_name.png")
+        name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
+        big_name = name_image(NAME[champ])
+        name.alpha_composite(big_name, (0, 0))
+        bb = big_name.getbbox()
+        tight = big_name.crop(bb)
+        for x, y, w, h in NAMES:
+            t = tight.copy()
+            t.thumbnail((w - 4, h - 4), Image.LANCZOS)
+            name.alpha_composite(t, (x + (w - t.width) // 2, y + (h - t.height) // 2))
+        name.save(out / f"{champ}_name.png")
         print("wrote", champ, "select art to", out)
 
 

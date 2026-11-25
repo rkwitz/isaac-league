@@ -2440,10 +2440,10 @@ addCallback(ModCallbacks.MC_POST_RENDER, onRender, "render")
 ----------------------------------------------------------------------------------------------------
 -- Lifecycle and debug command
 ----------------------------------------------------------------------------------------------------
--- Auto-start (off by default now that Aatrox and Pyke are on the character select screen): a NEW run with a
--- vanilla character is restarted as Aatrox. Toggle with the `autoaatrox` console command (saved). Continued runs
--- are left alone.
-local autoAatrox = false
+-- Only League champions: Afterbirth+ can't take the vanilla characters off the select wheel (the list is built into
+-- the game), so a NEW run started with one of them is restarted as Aatrox. Toggle with the `autoaatrox` console
+-- command (saved). Continued runs are left alone.
+local autoAatrox = true
 local pendingRestart = false
 
 -- Save data: "key=value;..." with the auto-start setting and this run's level, XP, ranks and HP
@@ -2456,13 +2456,13 @@ end
 
 local function loadSettings()
     local t = readSave()
-    autoAatrox = t.autostart == 1
+    autoAatrox = t.novanilla ~= 0
 end
 
 local function saveSettings() saveRun() end
 
 function saveRun()
-    local t = { autostart = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
+    local t = { novanilla = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
                 rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield) }
     local parts = {}
     for k, v in pairs(t) do parts[#parts + 1] = k .. "=" .. v end
