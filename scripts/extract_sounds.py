@@ -237,11 +237,28 @@ def convert(jobs, out_dir, list_only=False):
     return xml, done, failed
 
 
+ISAAC_MAX_SAMPLES = 5   # Isaac keeps only 5 samples per sound ("exceeding max samples" in its log)
+
+
+def split_samples(xml):
+    """A League event with more variations than Isaac allows becomes <name>, <name>__2, <name>__3 ... of up to 5
+    samples each; main.lua's play() picks among the groups."""
+    out = []
+    for m in re.finditer(r'  <sound name="([^"]+)">\n(.*?)  </sound>', xml, re.S):
+        name, samples = m.group(1), re.findall(r"    <sample [^>]*/>", m.group(2))
+        for g in range(0, len(samples), ISAAC_MAX_SAMPLES):
+            n = name if g == 0 else f"{name}__{g // ISAAC_MAX_SAMPLES + 1}"
+            out.append(f'  <sound name="{n}">')
+            out += samples[g:g + ISAAC_MAX_SAMPLES]
+            out.append("  </sound>")
+    return "\n".join(out)
+
+
 def write_sounds_xml():
     """Join every generated/*/sounds.part.xml into mod/content/sounds.xml."""
     gen = REPO / "mod" / "resources" / "sfx" / "generated"
     parts = sorted(gen.glob("*/sounds.part.xml"))
-    body = [p.read_text().rstrip("\n") for p in parts]
+    body = [split_samples(p.read_text().rstrip("\n")) for p in parts]
     (REPO / "mod" / "content" / "sounds.xml").write_text(
         '<sounds root="sfx/generated/">\n' + "\n".join(b for b in body if b) + "\n</sounds>\n")
     print("mod/content/sounds.xml:", ", ".join(p.parent.name for p in parts))
@@ -282,7 +299,10 @@ def main():
     ap.add_argument("--locale", default="en_US")
     ap.add_argument("--list", action="store_true", help="only print events and how many variations each has")
     ap.add_argument("--shared", action="store_true", help="League's shared HUD/gameplay sounds instead of a champion")
+    ap.add_argument("--xml-only", action="store_true", help="only rebuild mod/content/sounds.xml from the generated parts")
     args = ap.parse_args()
+    if args.xml_only:
+        return write_sounds_xml()
     if args.shared:
         return main_shared(args)
     champ = args.champ

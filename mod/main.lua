@@ -631,8 +631,29 @@ local function snd(name)
     end
     return SND[name]
 end
+-- Isaac keeps 5 samples per sound, so League events with more variations are split into name, name__2, ...
+-- (extract_sounds.py); a play picks a random group, then Isaac picks a sample in it.
+local GROUPS = {}
+local function pick(name)
+    local g = GROUPS[name]
+    if not g then
+        g = {}
+        local first = snd(name)
+        if first then
+            g[1] = first
+            for i = 2, 20 do
+                local id = Isaac.GetSoundIdByName(name .. "__" .. i)
+                if not id or id <= 0 then break end
+                g[#g + 1] = id
+            end
+        end
+        GROUPS[name] = g
+    end
+    if #g == 0 then return nil end
+    return g[math.random(#g)]
+end
 local function play(name, vol)
-    local id = snd(name)
+    local id = pick(name)
     if id then SFX:Play(id, vol or 1, 0, false, 1) end
     return id
 end

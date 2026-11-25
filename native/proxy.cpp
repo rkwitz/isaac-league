@@ -208,12 +208,35 @@ static void install_hooks() {
     nlog("SwapBuffers hook %s", ok ? "installed" : "FAILED (not found in isaac-ng.exe imports)");
 }
 
+// Research aid: the exe on disk is SteamStub-encrypted, so once per install write the game's decrypted image (as
+// mapped in memory) next to the DLL. Used to learn how the character select screen draws modded characters.
+static void dump_game_image() {
+    std::string path = std::string(g_dir) + "isaac-ng.image.bin";
+    if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)base;
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    size_t size = nt->OptionalHeader.SizeOfImage;
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return;
+    static unsigned char zero[4096];
+    for (size_t off = 0; off < size; off += 4096) {
+        MEMORY_BASIC_INFORMATION mi;
+        bool ok = VirtualQuery(base + off, &mi, sizeof mi) && mi.State == MEM_COMMIT &&
+                  !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD));
+        fwrite(ok ? base + off : zero, 1, 4096, f);
+    }
+    fclose(f);
+    nlog("wrote game image (%u bytes at %p) to %s", (unsigned)size, (void*)base, path.c_str());
+}
+
 // ------------------------------------------------------------------------------------------------
 // Overridden Lua exports
 // ------------------------------------------------------------------------------------------------
 extern "C" __declspec(dllexport) lua_State* luaL_newstate(void) {
     lua_State* L = real_luaL_newstate();
     nlog("luaL_newstate -> %p", (void*)L);
+    dump_game_image();
     install_hooks();
     // Isaac opens its libs one by one with luaL_requiref (luaL_openlibs only with --luadebug), so register here:
     // the base lib later adds its functions to this same global table without replacing it.
