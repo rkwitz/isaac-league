@@ -174,7 +174,7 @@ def voice_files(champ_dir, champ, league, locale):
         print("no voice WAD at", wad)
         return None
     vo.mkdir(parents=True, exist_ok=True)
-    w = Wad(str(wad))
+    w = Wad(str(wad), hashes={})   # only the two path hashes below are needed, not CDTB's name lists
     hashes = {xxhash.xxh64(k.encode()).intdigest(): v for k, v in want.items()}
     with open(wad, "rb") as f:
         for wf in w.files:

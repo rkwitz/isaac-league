@@ -63,6 +63,16 @@ CHAMP_HUD = {
                "z_splash_circular", "z_smoke", "z_splash_2x2", "passive_flash_halo"],
         # trail textures that run left-right in League; turned so their length runs along v like the others
         "rotate": ["q_rope_trail"],
+    },    "kogmaw": {
+        "portrait": "kogmaw_circle_0.tex",
+        "icons": {"passive": "kogmaw_icathiansurprise.dds", "q": "kogmaw_causticspittle.dds",
+                  "w": "kogmaw_bioarcanebarrage.dds", "e": "kogmaw_voidooze.dds", "r": "kogmaw_livingartillery.dds"},
+        "indicators": {"r_indicator": "skins/base/particles/kogmaw_base_r_ring_indicator_v2.tex",
+                       "r_warning": "skins/base/particles/kogmaw_base_r_warning_area.tex"},
+        # fallback quads for when the League particle systems (kogmaw_vfx.pak) aren't there
+        "fx": ["w_mis_ball", "w_void_mis_ball", "q_missile_head_half", "q_armor_mr_shred", "e_waterwave",
+               "r_floor_puddle", "r_flash", "r_hit_aoering", "p_aoe_explosion", "z_hiteffect", "splash_2x2",
+               "splash_2x2_yellow", "w_glow"],
     },
 }
 

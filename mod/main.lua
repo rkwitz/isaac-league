@@ -1,6 +1,6 @@
 -- Isaac League: entry point. Afterbirth+ Lua API only (see tools/LuaDocs in the Isaac install).
 --
--- League champions (Aatrox, Pyke) with League controls and their kits (Q W E R + passive).
+-- League champions (Aatrox, Pyke, Kog'Maw) with League controls and their kits (Q W E R + passive).
 --   Right-click ground   move there (hold to keep following the cursor)
 --   Right-click enemy    walk into range and auto-attack it
 --   Q / W / E (hold, release) abilities aimed at the cursor; R casts on press
@@ -9,7 +9,7 @@
 --   hold Backspace       restart (was R)
 --   Space, Ctrl          active item, drop (unchanged)
 --   WASD, arrows         ignored (League keys)
--- Debug console: `aatrox` / `pyke` toggle that champion's controls on whatever character you're playing.
+-- Debug console: `aatrox` / `pyke` / `kogmaw` toggle that champion's controls on whatever character you're playing.
 
 local mod = RegisterMod("Isaac League", 1)
 local game = Game()
@@ -73,12 +73,14 @@ local C = {
 -- State
 ----------------------------------------------------------------------------------------------------
 -- Custom characters get ids after the vanilla ones; anything else means content/players.xml didn't load.
-local AATROX, PYKE = -1, -1
+local AATROX, PYKE, KOGMAW = -1, -1, -1
 local function resolveAatrox()
     local id = Isaac.GetPlayerTypeByName("Aatrox")
     AATROX = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
     local p = Isaac.GetPlayerTypeByName("Pyke")
     PYKE = (p ~= nil and p >= PlayerType.NUM_PLAYER_TYPES) and p or -1
+    local k = Isaac.GetPlayerTypeByName("KogMaw")
+    KOGMAW = (k ~= nil and k >= PlayerType.NUM_PLAYER_TYPES) and k or -1
     return id
 end
 log("main.lua loaded; GetPlayerTypeByName('Aatrox') at load =", resolveAatrox())
@@ -114,10 +116,12 @@ local function isAatrox(player)
     local t = player:GetPlayerType()
     if forceChamp then CHAMP = forceChamp; return true end
     if PYKE >= 0 and t == PYKE then CHAMP = "pyke"; return true end
+    if KOGMAW >= 0 and t == KOGMAW then CHAMP = "kogmaw"; return true end
     if AATROX >= 0 and t == AATROX then CHAMP = "aatrox"; return true end
     return false
 end
-local function cname() return CHAMP == "pyke" and "Pyke" or "Aatrox" end   -- as in League's sound event names
+local CNAME = { aatrox = "Aatrox", pyke = "Pyke", kogmaw = "KogMaw" }
+local function cname() return CNAME[CHAMP] or "Aatrox" end   -- as in League's sound event names
 
 ----------------------------------------------------------------------------------------------------
 -- Helpers
@@ -436,6 +440,7 @@ local DMG_PER_LEAGUE = 3.5 / 60
 local BASE = {
     aatrox = { hp = 650, hpLvl = 114, regen = 3, regenLvl = 0.5, adLvl = 5, ad = 0, ms = 345 },
     pyke = { hp = 670, hpLvl = 110, regen = 7, regenLvl = 0.5, adLvl = 2, ad = 2, ms = 330 },
+    kogmaw = { hp = 635, hpLvl = 99, regen = 3.75, regenLvl = 0.55, adLvl = 3.1, ad = 1, ms = 330 },
 }
 local BLOOD_WELL_HP = 650 / 6           -- League HP per half heart: the champion's base HP over Isaac's 6 (set in resetKit)
 local FPS = 30
@@ -496,6 +501,7 @@ local IMPACT = {
 local A = {}
 local FXL = {}
 local PY = {}   -- Pyke's kit (the Pyke section below)
+local KG = {}   -- Kog'Maw's kit (the Kog'Maw section below)
 local function resetKit()
     A.Q = { cd = 0, stage = 1, window = 0, windup = 0, dir = nil }
     A.W = { cd = 0, missile = nil, tethered = nil }
@@ -511,6 +517,7 @@ local function resetKit()
     A.champ = CHAMP
     BLOOD_WELL_HP = BASE[CHAMP].hp / 6
     if PY.reset then PY.reset() end
+    if KG.reset then KG.reset() end
     FXL = {}
 end
 resetKit()
@@ -528,6 +535,7 @@ end
 local gainXp    -- defined in the Experience section
 local vfx       -- League particle effects, defined with the effects below (bladeHit needs it first)
 local mouseWorld   -- the mouse in world coordinates, corrected for the HUD's shrink of the picture
+local champMana   -- defined before drawHud: (mana, max) of the running champion, 0, 0 without a resource
 local saveRun   -- defined in the Lifecycle section
 
 local function canRankUp(k)
@@ -720,7 +728,7 @@ end
 -- Returns an id for vfxStop, or nil when the native layer can't draw them.
 local VFX = {}                -- live world-placed effects Lua keeps in place: id -> { pos, follow, dir, target, left }
 local VFX_MODEL = { scale = C.modelScale }   -- the model's draw scale (set each render)
-local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and CHAMP == "aatrox" end
+local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and (CHAMP == "aatrox" or CHAMP == "pyke" or CHAMP == "kogmaw") end
 local function vfxYaw(d) return d and math.atan(d.X, d.Y) or 0 end   -- 0 faces the camera, pi/2 faces right
 local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a target's middle, in League units
 function vfx(key, o)
@@ -1118,6 +1126,10 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
     end
     -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0): Pyke's 330 is 4% slower
     if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms end
+    if CHAMP == "kogmaw" then   -- Icathian Surprise: 10% -> 40% move speed while he runs on after death
+        if flag == CacheFlag.CACHE_SPEED and A.KG then player.MoveSpeed = player.MoveSpeed * (1 + KG.speedBonus()) end
+        return
+    end
     if CHAMP == "pyke" then
         if flag == CacheFlag.CACHE_SPEED and A.PK then   -- W's decaying burst; charging Q slows him 20%
             local m = 1 + PY.wSpeed()
@@ -1177,6 +1189,7 @@ end
 
 function autoReach(player, t)
     if CHAMP == "pyke" then return lu(PY.D.autoRange) + t.Size + player.Size end
+    if CHAMP == "kogmaw" then return lu(KG.range()) + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
@@ -1195,6 +1208,7 @@ local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / BASE[CH
 addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, source, countdown)
     local player = ent:ToPlayer()
     if not player or not isAatrox(player) or H.dead then return nil end
+    if CHAMP == "kogmaw" and KG.zombie() then return false end   -- already dead: Icathian Surprise
     local dmg = amount * BLOOD_WELL_HP * damageScale()
     local fromShield = math.min(H.shield, dmg)
     H.shield = H.shield - fromShield
@@ -1203,6 +1217,10 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
     if CHAMP == "pyke" then PY.onDamage(player, dmg - fromShield) end
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
+    if H.hp <= 0 and CHAMP == "kogmaw" then   -- Kog'Maw runs on for 4 s and explodes before Isaac's death
+        H.hp = 0
+        if KG.startZombie(player) then return false end
+    end
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
         S.dying = Isaac.GetFrameCount()
@@ -1305,6 +1323,12 @@ local function tooltips(player)
         t[6] = { "Card / Pill", "Press F to use your card or pill." }
         return t
     end
+    if CHAMP == "kogmaw" then
+        KG.tooltips(player, t, fmt, rankLine)
+        t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
+        t[6] = { "Card / Pill", "Press F to use your card or pill." }
+        return t
+    end
     t[0] = { "Deathbringer Stance", string.format(
         "League's tooltip text (taken out of the history)",
         fmt(lerpLevel(K.P.cdFrom, K.P.cdTo)), fmt(100 * lerpLevel(K.P.hpFrom, K.P.hpTo))) }
@@ -1359,12 +1383,21 @@ local PKD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 
     R = { cd = { 115, 100, 85, 70 }, range = 750, radius = 250, armWidth = 140, delay = 0.5, recast = 20,
           reduced = 0.5 },   -- armWidth: wiki
     P = { one = 0.09, many = 0.40, nearby = 800, capBase = 80, capPerBonusAd = 8 },
+    -- mana (pyke.json arBase/arPerLevel/arBaseStaticRegen/arRegenPerLevel; spell "mana" arrays start at rank 1)
+    mana = { base = 415, perLevel = 50, regen = 1.6, regenPerLevel = 0.2,
+             Q = { 70, 75, 80, 85, 90, 95 }, W = { 65 }, E = { 40 }, R = { 100 } },
 }
 PY.D = PKD
 
+function PY.maxMana() return PKD.mana.base + PKD.mana.perLevel * (charLevel() - 1) end
+function PY.manaCost(k) local t = PKD.mana[k]; return t[math.min(#t, math.max(1, A.rank[k]))] end
+-- League refuses a cast you can't pay for; the cost is taken when the cast goes off
+function PY.canPay(k) return (A.PK.mana or 0) >= PY.manaCost(k) end
+function PY.pay(k) A.PK.mana = math.max(0, (A.PK.mana or 0) - PY.manaCost(k)) end
+
 function PY.reset()
     A.PK = { Q = { cd = 0 }, W = { cd = 0, camo = 0, ms = 0 }, E = { cd = 0, dash = 0 }, R = { cd = 0, recast = 0 },
-             grey = 0, regen = false }
+             grey = 0, regen = false, mana = PY.maxMana() }
 end
 
 function PY.baseAd() return PKD.baseAd + PKD.adPerLevel * (charLevel() - 1) end
@@ -1391,6 +1424,17 @@ function PY.breakCamo(player)
     if W.camo > 0 then
         W.camo = 0
         play("sfx_Pyke_PykeW_buffdeactivate_selfonly", 0.7)
+        PY.camoFx(false)
+    end
+end
+-- camouflage look: League's ring around him and the glowing eyes, on while camouflaged
+function PY.camoFx(on)
+    local W = A.PK.W
+    for _, id in ipairs(W.fx or {}) do vfxStop(id) end
+    W.fx = nil
+    if on then
+        W.fx = { vfx("Pyke_Camo_Ring", { model = true }),
+                 vfx("Pyke_W_EyeGlow", { model = true, bone = "C_Buffbone_Glb_Head_Loc" }) }
     end
 end
 
@@ -1441,11 +1485,14 @@ end
 ----------------------------------------------------------------------------------------------------
 function PY.qStart(player)
     local Q = A.PK.Q
-    if A.rank.Q == 0 or Q.cd > 0 or Q.charge or PY.locked() then return end
+    if A.rank.Q == 0 or Q.cd > 0 or Q.charge or PY.locked() or not PY.canPay("Q") then return end
+    PY.pay("Q")
     Q.charge = 0
     S.swing = nil
     if S.action and S.action.interruptible then S.action = nil end   -- straight into the charge pose
     play("sfx_Pyke_PykeQ_OnCast", 0.8)
+    -- League's charge glow on Pyke (the _Avatar one is what Pyke's own player sees)
+    Q.fx = { vfx("Pyke_Q_Channel", { model = true }), vfx("Pyke_Q_Channel_Avatar", { model = true }) }
     speedCache(player)
 end
 
@@ -1453,6 +1500,8 @@ local function qRelease(player, aim, cancelled)
     local Q = A.PK.Q
     local charge = Q.charge or 0
     Q.charge = nil
+    for _, id in ipairs(Q.fx or {}) do vfxStop(id) end
+    Q.fx = nil
     speedCache(player)
     Q.cd = frames(at(PKD.Q.cd, A.rank.Q))
     play("sfx_Pyke_PykeQ_buffdeactivate", 0.6)
@@ -1461,12 +1510,17 @@ local function qRelease(player, aim, cancelled)
     PY.breakCamo(player)
     if charge / FPS < PKD.Q.minCharge then
         Q.stab = { left = 4, dir = dir }
+        vfx("Pyke_Passive_QMelee_ThrustImpact", { pos = player.Position + dir * lu(PKD.Q.stabRange * 0.6), dir = dir })
         playAction("pyke_spell1_short_hit", 1, dir, false)
         play("sfx_Pyke_PykeQMelee_OnCast")
         pykeVo("vo_Pyke_PykeQMelee_cast3D", 0.5)
     else
         local range = lu(PY.qRange(charge))
         Q.hook = { pos = player.Position, dir = dir, left = range, back = false, speed = perFrame(PKD.Q.speed) }
+        -- PykeQRange's missile (mMissileEffectKey Pyke_Q_ranged_mis) and the rope back to Pyke (Pyke_Hook_Beam)
+        Q.hook.mis = vfx("Pyke_Q_ranged_mis", { pos = player.Position, dir = dir, height = 100, track = 600 })
+        Q.hook.rope = vfx("Pyke_Hook_Beam", { follow = player, height = 100, targetPos = player.Position,
+            targetHeight = 100, track = 600 })
         playAction("pyke_spell1_long_hook", 1, dir, false)
         play("sfx_Pyke_PykeQRange_OnMissileCast")
         pykeVo("vo_Pyke_PykeQRange_cast3D", 0.5)
@@ -1474,11 +1528,22 @@ local function qRelease(player, aim, cancelled)
     log("Pyke Q", charge / FPS < PKD.Q.minCharge and "stab" or "hook", "charge", string.format("%.2f", charge / FPS))
 end
 
-local function qHit(player, e)
+local function qHit(player, e, ranged)
     bladeHit(player, e, pdmg(at(PKD.Q.base, A.rank.Q), PKD.Q.ratio, player), true)
     if not e.isGrid and e:Exists() then slowE(player, e, PKD.Q.slowTime, PKD.Q.slow) end
-    fx("q_hit_glow", e.Position, { w = 150, add = true, life = 0.3 })
-    fx("q_hit_tar_flash", e.Position, { w = 120, add = true, life = 0.25 })
+    if not e.isGrid then
+        vfx(ranged and "Pyke_Q_Hit_Ranged_tar" or "Pyke_Q_Hit_tar", { follow = e, height = midHeight(e), track = 30 })
+        if not e:IsBoss() or not ranged then
+            vfx("Pyke_Q_Root_tar", { follow = e, track = frames(PKD.Q.slowTime) })   -- the slow on the target
+        end
+    end
+end
+-- keep the harpoon's missile and rope on the hook as it flies (world effects only track what Lua tells them)
+local function placeHook(player, hk)
+    local m = hk.mis and VFX[hk.mis]
+    if m then m.pos, m.dir, m.left = hk.pos, hk.back and (player.Position - hk.pos):Normalized() or hk.dir, 2 end
+    local r = hk.rope and VFX[hk.rope]
+    if r then r.targetPos, r.left = hk.pos, 2 end
 end
 
 local function updatePykeQ(player)
@@ -1486,15 +1551,13 @@ local function updatePykeQ(player)
     if Q.cd > 0 then Q.cd = Q.cd - 1 end
     if Q.charge then
         Q.charge = Q.charge + 1
-        if Q.charge % 8 == 0 then fx("q_chargeup_glow_blend", player.Position, { w = 90, add = true, life = 0.3, follow = player }) end
         if Q.charge > frames(PKD.Q.maxCharge) then qRelease(player, player.Position, true) end
     end
     if Q.stab then
         Q.stab.left = Q.stab.left - 1
         if Q.stab.left <= 0 then
             local e = firstInLine(player.Position, Q.stab.dir, lu(PKD.Q.stabRange), lu(PKD.Q.stabWidth))
-            if e then qHit(player, e); play("sfx_Pyke_PykeQMelee_hit") end
-            fx("ba_hit_glow_blend", player.Position + Q.stab.dir * lu(250), { dir = Q.stab.dir, w = 130, h = 300, add = true, life = 0.25 })
+            if e then qHit(player, e, false); play("sfx_Pyke_PykeQMelee_hit") end
             Q.stab = nil
         end
     end
@@ -1506,7 +1569,8 @@ local function updatePykeQ(player)
             H_.pos = H_.pos + H_.dir * step
             H_.left = H_.left - step
             if e then
-                qHit(player, e)
+                qHit(player, e, true)
+                H_.hit = true
                 play(isChampion(e) and "sfx_Pyke_PykeQRange_hit_champion" or "sfx_Pyke_PykeQRange_hit_nonchampion")
                 if not e:IsBoss() then   -- pulled 500 units toward him (bosses hold their ground, as with Aatrox's W)
                     local d = dirTo(e.Position, player.Position)
@@ -1519,9 +1583,13 @@ local function updatePykeQ(player)
             end
         else
             local d = player.Position - H_.pos
-            if d:Length() <= H_.speed then Q.hook = nil
+            if d:Length() <= H_.speed then
+                Q.hook = nil
+                vfxStop(H_.mis); vfxStop(H_.rope)
+                if H_.hit then vfx("Pyke_Q_Ranged_Resolve", { model = true }) end
             else H_.pos = H_.pos + d:Normalized() * H_.speed end
         end
+        if Q.hook then placeHook(player, H_) end
     end
     local pl = Q.pull
     if pl then
@@ -1541,14 +1609,15 @@ end
 ----------------------------------------------------------------------------------------------------
 function PY.castW(player)
     local W = A.PK.W
-    if A.rank.W == 0 or W.cd > 0 or PY.locked() then return end
+    if A.rank.W == 0 or W.cd > 0 or PY.locked() or not PY.canPay("W") then return end
+    PY.pay("W")
     W.cd = frames(at(PKD.W.cd, A.rank.W))
     W.camo, W.ms = frames(PKD.W.duration), frames(PKD.W.decay)
     play("sfx_Pyke_PykeW_buffactivate")
     play("sfx_Pyke_PykeW_buffactivate_selfonly", 0.6)
     vo("vo_Pyke_PykeW_cast2D", 0.5)
-    fx("w_start_burstwater", player.Position, { w = 200, life = 0.6, layer = 0 })
-    fx("w_flash", player.Position, { w = 160, add = true, life = 0.3 })
+    vfx("Pyke_W_Enter_Enemy", { pos = player.Position })   -- the dive splash (what the room sees)
+    PY.camoFx(true)
     if not S.action then playAction("pyke_spell2_enter", 1, nil, true) end
     speedCache(player)
     log("Pyke W rank", A.rank.W)
@@ -1569,7 +1638,7 @@ local function updatePykeW(player)
                 if npc and not npc:IsBoss() then npc:AddConfusion(EntityRef(player), 14, false) end
             end
         end
-        if W.camo == 0 then play("sfx_Pyke_PykeW_buffdeactivate_selfonly", 0.7) end
+        if W.camo == 0 then play("sfx_Pyke_PykeW_buffdeactivate_selfonly", 0.7); PY.camoFx(false) end
     end
 end
 function PY.wSpeed()
@@ -1580,11 +1649,13 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Pyke E: Phantom Undertow. Dashes 550 units; the phantom he leaves behind returns to him after a moment,
--- stunning and damaging champions (bosses and champion enemies) it passes through.
+-- stunning and damaging every enemy it passes through (League hits champions only; widened so it works on
+-- Isaac's monsters).
 ----------------------------------------------------------------------------------------------------
 function PY.castE(player, aim)
     local E = A.PK.E
-    if A.rank.E == 0 or E.cd > 0 or PY.locked() then return end
+    if A.rank.E == 0 or E.cd > 0 or PY.locked() or not PY.canPay("E") then return end
+    PY.pay("E")
     E.dir = dirTo(player.Position, aim)
     E.dash = math.max(1, frames(PKD.E.dashTime))
     E.speed = lu(PKD.E.range) / E.dash
@@ -1598,8 +1669,10 @@ function PY.castE(player, aim)
     play("sfx_Pyke_PykeE_OnCast")
     play("sfx_Pyke_PykeE_clone_charge", 0.6)
     if wasCamo then vo("vo_Pyke_PykeE_stealthExit3D", 0.6) end
-    fx("e_land_splash", player.Position, { w = 180, life = 0.5, layer = 0 })
-    fx("e_puddle", player.Position, { w = 140, life = PKD.E.returnDelay + 0.3, layer = 0, a = 0.8 })
+    -- where the phantom waits, and the line it will race back along
+    E.phantom.fx = vfx("Pyke_E_Start", { pos = player.Position, dir = E.dir, track = 600 })
+    E.phantom.beam = vfx("Pyke_E_beam", { pos = player.Position, height = 50, target = player, targetHeight = 50, track = 600 })
+    vfx("Pyke_E_Cas", { model = true })
     playAction("pyke_spell3", 1, E.dir, false)
     log("Pyke E rank", A.rank.E)
 end
@@ -1612,7 +1685,6 @@ local function updatePykeE(player)
         player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
         player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
         player.Velocity = E.dir * E.speed
-        if E.dash % 2 == 0 then fx("e_watersplashes", player.Position, { w = 90, life = 0.35, layer = 0, a = 0.8 }) end
         if E.dash == 0 then
             player.Velocity = Vector(0, 0)
             player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
@@ -1622,14 +1694,22 @@ local function updatePykeE(player)
             if coll ~= GridCollisionClass.COLLISION_NONE and not (player.CanFly and coll == GridCollisionClass.COLLISION_PIT) then
                 player.Position = room:FindFreeTilePosition(player.Position, 0)
             end
-            fx("e_land_splash", player.Position, { w = 160, life = 0.4, layer = 0 })
+            vfx("Pyke_E_land", { pos = player.Position })
         end
     end
     local ph = E.phantom
     if ph then
         if ph.wait > 0 then
             ph.wait = ph.wait - 1
-            if ph.wait == 0 then play("sfx_Pyke_PykeEMissile_missilelaunch") end
+            local b = ph.beam and VFX[ph.beam]
+            if b then b.left = 2 end
+            local m = ph.fx and VFX[ph.fx]
+            if m then m.left = 2 end
+            if ph.wait == 0 then
+                play("sfx_Pyke_PykeEMissile_missilelaunch")
+                vfxStop(ph.fx)
+                ph.fx = vfx("Pyke_E_Mis", { pos = ph.pos, dir = (player.Position - ph.pos):Normalized(), height = 50, track = 600 })
+            end
         else
             local d = player.Position - ph.pos
             local step = perFrame(PKD.E.speed)
@@ -1638,7 +1718,7 @@ local function updatePykeE(player)
             local seg = math.min(step, len)
             for _, e in ipairs(enemiesNear(ph.pos, seg + lu(PKD.E.width))) do
                 local h = GetPtrHash(e)
-                if not e.isGrid and not ph.hit[h] and isChampion(e) then
+                if not e.isGrid and not ph.hit[h] then   -- Ryan: E stuns every enemy (League: champions only)
                     local rel = e.Position - ph.pos
                     local along = rel:Dot(dir)
                     if along >= -e.Size and along <= seg + e.Size
@@ -1647,14 +1727,20 @@ local function updatePykeE(player)
                         bladeHit(player, e, pdmg(at(PKD.E.base, A.rank.E), PKD.E.ratio, player), true)
                         if e:Exists() then e:AddFreeze(EntityRef(player), frames(PKD.E.stun)) end
                         play("sfx_Pyke_PykeEMissile_hit")
-                        fx("e_hit_dark", e.Position, { w = 140, life = 0.4 })
+                        vfx("Pyke_E_Tar", { follow = e, height = midHeight(e), track = frames(PKD.E.stun) })
                     end
                 end
             end
             ph.dir = dir
             ph.pos = ph.pos + dir * seg
+            local m = ph.fx and VFX[ph.fx]
+            if m then m.pos, m.dir, m.left = ph.pos, dir, 2 end
+            local b = ph.beam and VFX[ph.beam]
+            if b then b.pos, b.left = ph.pos, 2 end
             if len <= step then
                 E.phantom = nil
+                vfxStop(ph.fx); vfxStop(ph.beam)
+                vfx("Pyke_E_land_tar", { model = true })
                 play("sfx_Pyke_PykeEMissile_return", 0.7)
                 if not S.action then playAction("pyke_spell3_hit", 1, nil, true) end
             end
@@ -1677,6 +1763,10 @@ end
 function PY.castR(player, aim)
     local R = A.PK.R
     if A.rank.R == 0 or PY.locked() or (R.cd > 0 and R.recast <= 0) then return end
+    if R.recast <= 0 then   -- the free recast after a kill costs nothing
+        if not PY.canPay("R") then return end
+        PY.pay("R")
+    end
     if A.PK.Q.charge then A.PK.Q.charge = nil; speedCache(player) end
     local pos = PY.rTarget(player, aim)
     R.strike = { pos = pos, left = frames(PKD.R.delay), recast = R.recast > 0 }
@@ -1685,7 +1775,8 @@ function PY.castR(player, aim)
     S.moveTarget, S.path, S.swing = nil, nil, nil
     play("sfx_Pyke_PykeR_cast")
     play("sfx_Pyke_PykeR_cast_selfonly", 0.6)
-    fx("r_indicator_ground", pos, { w = PKD.R.radius * 2.2, life = PKD.R.delay + 0.15, layer = 0, col = { 1, 0.35, 0.3 } })
+    if hasVfx() then R.strike.fx = vfx("Pyke_R_GroundIndicator", { pos = pos, track = frames(PKD.R.delay) + 2 })
+    else fx("r_indicator_ground", pos, { w = PKD.R.radius * 2.2, life = PKD.R.delay + 0.15, layer = 0, col = { 1, 0.35, 0.3 } }) end
     playAction("pyke_spell4", 1, dirTo(player.Position, pos), false)
     log("Pyke R", R.strike.recast and "(recast)" or "", "threshold", math.floor(PY.rThreshold(player)))
 end
@@ -1713,23 +1804,23 @@ local function rStrike(player, st)
                 e:TakeDamage(e.HitPoints + 10, 0, EntityRef(player), 0)
                 executed, champDied = executed or e, true
                 play("sfx_Pyke_PykeR_execute_enemy_target")
-                fx("r_execute_beam", e.Position, { w = 120, h = 260, life = 0.5, add = true })
-                fx("r_coin", e.Position + Vector(0, -20), { w = 60, life = 0.8, follow = e })
+                vfx("Pyke_R_execute_Hit_tar", { pos = e.Position, height = midHeight(e) })
+                vfx("Pyke_R_Gold", { pos = e.Position })
             else
                 bladeHit(player, e, T * PKD.R.reduced * DMG_PER_LEAGUE, true)
+                vfx("Pyke_R_Hit_tar", { follow = e, height = midHeight(e), track = 20 })
                 if isChampion(e) and (e:IsDead() or e.HitPoints <= 0) then champDied = true end
             end
         end
     end
     play(hitAny and "sfx_Pyke_PykeR_hitlocation_enemy" or "sfx_Pyke_PykeR_hitlocation_noenemy")
-    fx("r_cas_strike", st.pos, { w = 260, life = 0.5, add = true })
-    fx("r_slash", st.pos, { dir = Vector(1, 1), w = PKD.R.radius * 2.2, h = 120, life = 0.35, add = true })
-    fx("r_slash", st.pos, { dir = Vector(1, -1), w = PKD.R.radius * 2.2, h = 120, life = 0.35, add = true })
-    fx("r_tarbig_splash", st.pos, { w = 300, life = 0.6, layer = 0 })
-    fx("r_waterspike32", st.pos, { w = 200, life = 0.5 })
+    vfxStop(st.fx)
+    vfx("Pyke_R_TarBig", { pos = st.pos })
     game:ShakeScreen(6)
     if executed then
+        vfx("Pyke_R_Teleport", { pos = player.Position })
         player.Position = executed.Position   -- "teleporting to" the executed target
+        vfx("Pyke_R_TarBig_teleport", { pos = player.Position })
         vo("vo_Pyke_RExecuteEnemy2D", 0.8)
         playAction("pyke_spell4_hit", 1, nil, false)
     end
@@ -1781,7 +1872,7 @@ local function updatePykePassive(player)
         if not P.regen then
             P.regen = true
             play("sfx_Pyke_PykePassive_heal_start", 0.7)
-            fx("passive_flash_halo", player.Position, { w = 120, add = true, life = 0.5, follow = player })
+            vfx("Pyke_Passive_Heal", { model = true })
         end
         local amt = math.min(P.grey, math.max(25, P.grey * 0.6) / FPS)
         P.grey = P.grey - amt
@@ -1798,10 +1889,17 @@ function PY.newRoom(player)   -- nothing in flight carries over to the next room
         player.EntityCollisionClass = P.E.entColl or EntityCollisionClass.ENTCOLL_ALL
     end
     P.E.dash, P.E.phantom, P.Q.hook, P.Q.pull, P.Q.stab, P.R.strike = 0, nil, nil, nil, nil, nil
+    P.Q.fx, P.W.fx = nil, nil   -- the new room clears every effect
+    if P.W.camo > 0 then PY.camoFx(true) end
     if P.Q.charge then P.Q.charge = nil; if player then speedCache(player) end end
 end
 
 function PY.tick(player)
+    local mx = PY.maxMana()
+    if A.PK.mana == nil then A.PK.mana = mx end
+    if A.PK.manaMax and mx > A.PK.manaMax then A.PK.mana = A.PK.mana + (mx - A.PK.manaMax) end   -- level up adds the gain
+    A.PK.manaMax = mx
+    A.PK.mana = math.min(mx, A.PK.mana + (PKD.mana.regen + PKD.mana.regenPerLevel * (charLevel() - 1)) / FPS)
     updatePykeQ(player)
     updatePykeW(player)
     updatePykeE(player)
@@ -1892,6 +1990,7 @@ function PY.indicators(player, pos, aim, dir, p, k, col, castCol)
         local sz = lu(PKD.R.radius * 2) * k
         native.fx("r_indicator", c.X, c.Y, 0, -1, sz, sz, 0.8, 1, 1, 1, 0, 0)
     end
+    if hasVfx() then return end   -- League's own effects show the X, the harpoon and the phantom
     if P.R.strike then
         local c = Isaac.WorldToScreen(P.R.strike.pos)
         local sz = lu(PKD.R.radius * 2) * k
@@ -1920,10 +2019,576 @@ function PY.indicators(player, pos, aim, dir, p, k, col, castCol)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Kog'Maw. Numbers from reference/league/kogmaw/data_json/kogmaw.json (patch 16.23), tooltip text from League's
+-- lol.stringtable. Same mapping as the others: League "champions" are Isaac's bosses and champion enemies, AD is
+-- Isaac's Damage (3.5 = 60 AD), League HP per half heart = his base HP / 6. Isaac has no ability power, so his AP
+-- ratios use his bonus AD (Isaac damage ups make his spells stronger), and no armor or magic resist, so Caustic
+-- Spittle's shred makes the target take that much more damage from him instead. He is ranged: his attacks are
+-- missiles that fly to the target. He has League mana (325 + 40 per level, 1.75 + 0.14 per level per second).
+----------------------------------------------------------------------------------------------------
+do   -- Kog'Maw's helpers stay local to this block: main.lua's top level is close to Lua's 200-local limit
+local KGD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 0); mana costs are [rank]
+    baseAd = 61, autoRange = 500, missileSpeed = 1800, windup = 0.166,   -- 0.3 + mAttackDelayCastOffsetPercent -0.134
+    asPerLevel = 0.0265,
+    mana = 325, manaLvl = 40, manaRegen = 1.75, manaRegenLvl = 0.14,
+    -- KogMawQ: passive attack speed; active spit that shreds
+    Q = { as = { 0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30 }, base = { 35, 80, 125, 170, 215, 260, 305 }, ap = 0.9,
+          shred = { 12, 16, 20, 24, 28, 32, 36 }, shredTime = 4, cd = { 7, 7, 7, 7, 7, 7, 7 }, cost = 40,
+          range = 1175, width = 70, speed = 1650, castTime = 0.25 },
+    -- KogMawBioArcaneBarrage: 8 s of extra range and % max health on-hit (1.5% per 100 AP)
+    W = { hp = { 2.25, 3.0, 3.75, 4.5, 5.25, 6.0, 6.75 }, ap = 1.5, range = { 110, 130, 150, 170, 190, 210, 230 },
+          duration = 8, monsterCap = 100, cd = { 17, 17, 17, 17, 17, 17, 17 }, cost = 40 },
+    -- KogMawVoidOoze (+ KogMawVoidOozeMissile): damages everything it passes, leaves a slowing trail for 3 s
+    E = { base = { 30, 70, 110, 150, 190, 230, 270 }, ap = 0.65, slow = { 35, 40, 45, 50, 55, 60, 65 },
+          trail = 3, slowTime = 0.25, cd = { 12, 12, 12, 12, 12, 12, 12 }, cost = { 40, 55, 70, 85, 100, 110 },
+          range = 1360, width = 120, speed = 1400, castTime = 0.25 },
+    -- KogMawLivingArtillery: base damage, +0.833% per 1% missing health (x1.5 at 40% health), x2 below 40%.
+    -- Each shot within 8 s costs 40 more mana, up to 400. delay is not in the client data.
+    R = { base = { 60, 100, 140, 180 }, ap = { 0.35, 0.35, 0.4, 0.45 }, bonusAd = 0.75,
+          range = { 1300, 1300, 1550, 1800 }, radius = 240, cd = { 2, 2, 1.5, 1 }, delay = 1.1, castTime = 0.25,
+          missingAmp = 0.8333, lowHp = 0.4, lowMult = 2, cost = 40, stackTime = 8, costCap = 400 },
+    -- KogMawIcathianSurprise: 4 s after dying, 10% -> 40% move speed, then explodes for 140-650 true damage
+    -- (KogMawIcathianDisplay, by level). The radius is not in the client data (our pick).
+    P = { duration = 4, msFrom = 0.10, msTo = 0.40, dmgFrom = 140, dmgTo = 650, radius = 275 },
+}
+KG.D = KGD
+ANIM_LEN.kogmaw_idle1, ANIM_LEN.kogmaw_attack1, ANIM_LEN.kogmaw_attack2 = 1.63, 1.87, 1.87
+ANIM_LEN.kogmaw_spell1, ANIM_LEN.kogmaw_spell2, ANIM_LEN.kogmaw_spell3, ANIM_LEN.kogmaw_spell4 = 1.0, 1.03, 1.53, 1.0
+ANIM_LEN.kogmaw_death_for_mordekaiser, ANIM_LEN.kogmaw_laugh = 2.03, 5.37
+IMPACT.kogmaw_attack1, IMPACT.kogmaw_attack2, IMPACT.kogmaw_spell2 = 7.5, 7.5, 7.5   -- castFrame: the spit leaves
+local MAGIC = { 0.47, 0.62, 1.0 }   -- League's magic damage numbers
+local TRUE_DMG = { 1, 1, 1 }
+
+function KG.reset()
+    A.KG = { Q = { cd = 0 }, W = { cd = 0, left = 0 }, E = { cd = 0, trail = {} }, R = { cd = 0, stacks = 0, stackLeft = 0, shells = {} },
+             P = { zombie = 0, used = false }, missiles = {}, shred = {}, cast = nil, mana = nil, maxMana = nil }
+end
+
+function KG.maxMana() return KGD.mana + KGD.manaLvl * (charLevel() - 1) end
+function KG.bonusAd(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - (KGD.baseAd + BASE.kogmaw.adLvl * (charLevel() - 1))) end
+function KG.zombie() return A.KG ~= nil and A.KG.P.zombie > 0 end
+function KG.locked() return A.KG ~= nil and A.KG.cast ~= nil end
+function KG.busy() return KG.locked() or KG.zombie() end
+function KG.wActive() return A.KG ~= nil and A.KG.W.left > 0 end
+function KG.range() return KGD.autoRange + (KG.wActive() and at(KGD.W.range, A.rank.W) or 0) end
+function KG.rCost() return math.min(KGD.R.costCap, KGD.R.cost * (1 + A.KG.R.stacks)) end
+
+-- attack speed: his level growth and Caustic Spittle's passive shorten the time between attacks
+function KG.attackInterval(interval)
+    local q = A.rank.Q > 0 and at(KGD.Q.as, A.rank.Q) or 0
+    return math.max(4, math.floor(interval / (1 + KGD.asPerLevel * (charLevel() - 1) + q) + 0.5))
+end
+
+function KG.attackAnim(n)
+    if KG.wActive() then return "kogmaw_spell2", "sfx_KogMaw_KogMawBioArcaneBarrageAttack" end
+    return (n == 0 and "kogmaw_attack1" or "kogmaw_attack2"), (n == 0 and "sfx_KogMaw_KogMawBasicAttack" or "sfx_KogMaw_KogMawBasicAttack2")
+end
+
+local function spend(cost)
+    local K_ = A.KG
+    if (K_.mana or 0) < cost then
+        logOnce("kgmana" .. cost, "Kog'Maw: not enough mana for a", cost, "mana ability")
+        return false
+    end
+    K_.mana = K_.mana - cost
+    return true
+end
+
+-- All his damage goes through here: shred, then the shared hit (damage numbers, Isaac damage scale), recoloured
+-- magic blue or true-damage white like League's combat text.
+local function kgHit(player, e, isaacDmg, ability, col)
+    if not e.isGrid then
+        local s = A.KG.shred[GetPtrHash(e)]
+        if s and s.left > 0 then isaacDmg = isaacDmg * (1 + s.amount / 100) end
+    end
+    local n = #DMGTXT
+    bladeHit(player, e, isaacDmg, ability)
+    if col and #DMGTXT > n then DMGTXT[#DMGTXT].col = col end
+end
+
+local function moveVfx(id, pos)
+    if id and VFX[id] then VFX[id].pos, VFX[id].left = pos, frames(1) end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw attacks: the wind-up (shared with the others) ends in a spit that flies to the target at 1800 units/s.
+-- During Bio-Arcane Barrage it reaches further and adds % max health magic damage.
+----------------------------------------------------------------------------------------------------
+function KG.launch(player, sw)
+    local w = KG.wActive()
+    play(sw.snd .. "_OnMissileLaunch", 0.8)
+    local m = { target = sw.target, pos = player.Position, speed = perFrame(KGD.missileSpeed), w = w, snd = sw.snd }
+    m.vfx = vfx(w and "KogMaw_W_mis" or "KogMaw_BA_mis", { pos = m.pos, dir = sw.dir, height = 60, track = 1 })
+    if not m.vfx then fx(w and "w_void_mis_ball" or "w_mis_ball", m.pos, { w = 60, life = 0.08, add = true }) end
+    A.KG.missiles[#A.KG.missiles + 1] = m
+    if math.random() < 0.08 then vo("vo_KogMaw_KogMawBasicAttack2_cast3D") end
+end
+
+local function autoLands(player, m)
+    local t = m.target
+    kgHit(player, t, ad(player) * C.autoDamageMult, false)
+    play(m.w and "sfx_KogMaw_KogMawBioArcaneBarrageAttack_OnHit" or "sfx_KogMaw_KogMawBasicAttack_OnHit", 0.9)
+    if m.w and not t.isGrid and not isFire(t) and t:Exists() then
+        local pct = (at(KGD.W.hp, A.rank.W) + KGD.W.ap * KG.bonusAd(player) / 100) / 100
+        local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP
+        local amt = pct * t.MaxHitPoints
+        if not isChampion(t) then amt = math.min(amt, KGD.W.monsterCap * hpUnit) end
+        -- straight to TakeDamage: a share of max health is already in Isaac HP (shred still applies)
+        local s = A.KG.shred[GetPtrHash(t)]
+        if s and s.left > 0 then amt = amt * (1 + s.amount / 100) end
+        t:TakeDamage(amt, 0, EntityRef(player), 0)
+        damageNumber(t, amt / hpUnit, true)
+        if #DMGTXT > 0 then DMGTXT[#DMGTXT].col = MAGIC end
+    end
+    vfx(m.w and "KogMaw_W_tar" or "KogMaw_BA_tar", { follow = (not t.isGrid) and t or nil, pos = t.Position, height = midHeight(t) })
+    if not hasVfx() then fx("z_hiteffect", t.Position, { w = 90, add = true, life = 0.2 }) end
+end
+
+local function updateMissiles(player)
+    local list = A.KG.missiles
+    for i = #list, 1, -1 do
+        local m = list[i]
+        local t = m.target
+        if not validTarget(t) then
+            vfxStop(m.vfx); table.remove(list, i)
+        else
+            local d = t.Position - m.pos
+            local len = d:Length()
+            if len <= m.speed + (t.Size or 10) then
+                vfxStop(m.vfx); table.remove(list, i)
+                autoLands(player, m)
+            else
+                m.pos = m.pos + d * (m.speed / len)
+                moveVfx(m.vfx, m.pos)
+                if not m.vfx then fx(m.w and "w_void_mis_ball" or "w_mis_ball", m.pos, { w = 60, life = 0.07, add = true }) end
+            end
+        end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw Q: Caustic Spittle. Passive attack speed; the spit hits the first enemy for magic damage and shreds it.
+----------------------------------------------------------------------------------------------------
+local function startCast(kind, aim, anim, castTime, rate)
+    A.KG.cast = { kind = kind, aim = aim, left = math.max(1, frames(castTime)) }
+    S.swing = nil
+    S.moveTarget, S.path = S.moveTarget, nil
+    playAction(anim, rate or 1, dirTo(getPlayer().Position, aim), true)   -- movement is locked only for the cast time
+end
+
+function KG.castQ(player, aim)
+    local Q = A.KG.Q
+    if A.rank.Q == 0 or Q.cd > 0 or KG.busy() or not spend(KGD.Q.cost) then return end
+    Q.cd = frames(at(KGD.Q.cd, A.rank.Q))
+    startCast("Q", aim, "kogmaw_spell1", KGD.Q.castTime)
+    play("sfx_KogMaw_KogMawQ_OnCast")
+    vo("vo_KogMaw_KogMawQ_cast3D", 0.5)
+    log("Kog'Maw Q rank", A.rank.Q)
+end
+
+local function fireQ(player, aim)
+    local d = dirTo(player.Position, aim)
+    play("sfx_KogMaw_KogMawQ_OnMissileLaunch")
+    local q = { pos = player.Position, dir = d, left = lu(KGD.Q.range), speed = perFrame(KGD.Q.speed) }
+    q.vfx = vfx("KogMaw_Q_mis", { pos = q.pos, dir = d, height = 60, track = 1 })
+    A.KG.Q.mis = q
+end
+
+local function updateQ_(player)
+    local Q = A.KG.Q
+    if Q.cd > 0 then Q.cd = Q.cd - 1 end
+    local q = Q.mis
+    if not q then return end
+    local step = math.min(q.speed, q.left)
+    local e = firstInLine(q.pos, q.dir, step, lu(KGD.Q.width))
+    q.pos = q.pos + q.dir * step
+    q.left = q.left - step
+    moveVfx(q.vfx, q.pos)
+    if not q.vfx then fx("q_missile_head_half", q.pos, { dir = q.dir, w = 60, h = 120, life = 0.07, add = true }) end
+    if e then
+        local rank = A.rank.Q
+        kgHit(player, e, (at(KGD.Q.base, rank) + KGD.Q.ap * KG.bonusAd(player)) * DMG_PER_LEAGUE, true, MAGIC)
+        A.KG.shred[GetPtrHash(e)] = { e = e, amount = at(KGD.Q.shred, rank), left = frames(KGD.Q.shredTime) }
+        play("sfx_KogMaw_KogMawQ_hit")
+        vfx("KogMaw_Q_tar", { follow = e, height = midHeight(e) })
+        if not hasVfx() then fx("q_armor_mr_shred", e.Position, { w = 80, life = KGD.Q.shredTime, follow = e, a = 0.8 }) end
+        vfxStop(q.vfx); Q.mis = nil
+    elseif q.left <= 0 or not game:GetRoom():IsPositionInRoom(q.pos, 0) then
+        vfxStop(q.vfx); Q.mis = nil
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw W: Bio-Arcane Barrage. 8 s of extra attack range and % max health damage on his attacks.
+----------------------------------------------------------------------------------------------------
+function KG.castW(player)
+    local W = A.KG.W
+    if A.rank.W == 0 or W.cd > 0 or KG.busy() or not spend(KGD.W.cost) then return end
+    W.cd = frames(at(KGD.W.cd, A.rank.W))
+    W.left = frames(KGD.W.duration)
+    play("sfx_KogMaw_KogMawBioArcaneBarrage_OnCast")
+    play("sfx_KogMaw_KogMawBioArcaneBarrage_OnBuffActivate", 0.8)
+    vo("vo_KogMaw_KogMawBioArcaneBarrageAttack_cast3D", 0.5)
+    vfxStop(W.buf); vfxStop(W.mouth)
+    W.buf = vfx("KogMaw_W_buf", { model = true })
+    W.mouth = vfx("KogMaw_W_buff_mouth", { model = true, bone = "C_Mouth_d" })
+    vfx("KogMaw_W_Activate_Child", { model = true })
+    if not S.action then playAction("kogmaw_spell2", 1, nil, true) end
+    log("Kog'Maw W rank", A.rank.W)
+end
+
+local function updateW_(player)
+    local W = A.KG.W
+    if W.cd > 0 then W.cd = W.cd - 1 end
+    if W.left > 0 then
+        W.left = W.left - 1
+        if not W.buf and hasVfx() then W.buf = vfx("KogMaw_W_buf", { model = true }) end   -- remade after a new room
+        if W.left == 0 then vfxStop(W.buf); vfxStop(W.mouth); W.buf, W.mouth = nil, nil end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw E: Void Ooze. A wave of bile that hits everything it passes and leaves a trail that slows for 3 s.
+----------------------------------------------------------------------------------------------------
+function KG.castE(player, aim)
+    local E = A.KG.E
+    if A.rank.E == 0 or E.cd > 0 or KG.busy() or not spend(KGD.E.cost[A.rank.E] or KGD.E.cost[#KGD.E.cost]) then return end
+    E.cd = frames(at(KGD.E.cd, A.rank.E))
+    startCast("E", aim, "kogmaw_spell3", KGD.E.castTime)
+    play("sfx_KogMaw_KogMawVoidOoze_OnCast")
+    vo("vo_KogMaw_KogMawVoidOoze_cast3D", 0.5)
+    log("Kog'Maw E rank", A.rank.E)
+end
+
+local function fireE(player, aim)
+    local d = dirTo(player.Position, aim)
+    play("sfx_KogMaw_KogMawVoidOozeMissile_OnMissileLaunch")
+    local m = { pos = player.Position, dir = d, left = lu(KGD.E.range), speed = perFrame(KGD.E.speed), hit = {},
+                lastPuddle = player.Position }
+    m.vfx = vfx("KogMaw_E_mis", { pos = m.pos, dir = d, track = 1 })
+    A.KG.E.mis = m
+end
+
+local function addPuddle(pos, dir)
+    local E = A.KG.E
+    local p = { pos = pos, left = frames(KGD.E.trail) }
+    p.vfx = vfx("KogMaw_E_zone_green", { pos = pos, dir = dir, track = KGD.E.trail + 0.5 })
+    if not p.vfx then fx("e_waterwave", pos, { w = KGD.E.width * 1.4, life = KGD.E.trail, layer = 0, a = 0.7, col = { 0.6, 1, 0.5 } }) end
+    E.trail[#E.trail + 1] = p
+end
+
+local function updateE_(player)
+    local E = A.KG.E
+    if E.cd > 0 then E.cd = E.cd - 1 end
+    local m = E.mis
+    if m then
+        local step = math.min(m.speed, m.left)
+        local rank = A.rank.E
+        for _, e in ipairs(enemiesNear(m.pos, step + lu(KGD.E.width))) do
+            local h = GetPtrHash(e)
+            if not e.isGrid and not m.hit[h] then
+                local rel = e.Position - m.pos
+                local along = rel:Dot(m.dir)
+                if along >= -e.Size and along <= step + e.Size
+                        and math.abs(rel.X * m.dir.Y - rel.Y * m.dir.X) <= lu(KGD.E.width) / 2 + e.Size then
+                    m.hit[h] = true
+                    kgHit(player, e, (at(KGD.E.base, rank) + KGD.E.ap * KG.bonusAd(player)) * DMG_PER_LEAGUE, true, MAGIC)
+                    play("sfx_KogMaw_KogMawVoidOozeMissile_hit", 0.8)
+                    vfx("KogMaw_E_tar", { follow = e, height = midHeight(e) })
+                end
+            end
+        end
+        m.pos = m.pos + m.dir * step
+        m.left = m.left - step
+        moveVfx(m.vfx, m.pos)
+        if m.pos:Distance(m.lastPuddle) >= lu(KGD.E.width) then addPuddle(m.pos, m.dir); m.lastPuddle = m.pos end
+        if m.left <= 0 or not game:GetRoom():IsPositionInRoom(m.pos, 0) then vfxStop(m.vfx); E.mis = nil end
+    end
+    -- the trail: enemies standing in it stay slowed
+    local slow = at(KGD.E.slow, math.max(1, A.rank.E)) / 100
+    for i = #E.trail, 1, -1 do
+        local p = E.trail[i]
+        p.left = p.left - 1
+        if p.left <= 0 then
+            table.remove(E.trail, i)
+        elseif p.left % 6 == 0 then
+            for _, e in ipairs(enemiesNear(p.pos, lu(KGD.E.width) * 0.75 + 20)) do
+                if not e.isGrid and e.Position:Distance(p.pos) <= lu(KGD.E.width) * 0.75 + e.Size then
+                    e:AddSlowing(EntityRef(player), frames(KGD.E.slowTime) + 6, 1 - slow, Color(0.6, 0.85, 0.4, 1, 0, 0, 0))
+                end
+            end
+        end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw R: Living Artillery. After a moment the acid lands in an area; it hurts more the less health they
+-- have left. Every shot within 8 s costs 40 more mana (up to 400).
+----------------------------------------------------------------------------------------------------
+function KG.rTarget(player, aim)
+    local d = aim - player.Position
+    local r = lu(at(KGD.R.range, rankR()))
+    if d:Length() > r then d = d:Normalized() * r end
+    return player.Position + d
+end
+
+function KG.castR(player, aim)
+    local R = A.KG.R
+    if A.rank.R == 0 or R.cd > 0 or KG.busy() or not spend(KG.rCost()) then return end
+    R.cd = frames(at(KGD.R.cd, rankR()))
+    R.stacks, R.stackLeft = R.stacks + 1, frames(KGD.R.stackTime)
+    startCast("R", KG.rTarget(player, aim), "kogmaw_spell4", KGD.R.castTime)
+    play("sfx_KogMaw_KogMawLivingArtillery_OnCast")
+    vo("vo_KogMaw_KogMawLivingArtillery_cast3D", 0.35)
+    log("Kog'Maw R rank", A.rank.R, "next cost", KG.rCost())
+end
+
+local function fireR(player, pos)
+    local sh = { pos = pos, left = frames(KGD.R.delay) }
+    sh.vfx = vfx("KogMaw_R_cas_green", { pos = pos, track = KGD.R.delay + 0.3 })
+    A.KG.R.shells[#A.KG.R.shells + 1] = sh
+end
+
+local function rLands(player, sh)
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale
+    local rr = rankR()
+    local base = at(KGD.R.base, rr) + at(KGD.R.ap, rr) * KG.bonusAd(player) + KGD.R.bonusAd * KG.bonusAd(player)
+    local hit = 0
+    for _, e in ipairs(enemiesNear(sh.pos, lu(KGD.R.radius) + 40)) do
+        if e.Position:Distance(sh.pos) <= lu(KGD.R.radius) + (e.Size or 10) then
+            local frac = e.isGrid and 1 or math.max(0, math.min(1, e.HitPoints / math.max(1, e.MaxHitPoints)))
+            local mult = frac < KGD.R.lowHp and KGD.R.lowMult or (1 + KGD.R.missingAmp * (1 - frac))
+            kgHit(player, e, base * mult * DMG_PER_LEAGUE, true, MAGIC)
+            if not e.isGrid then vfx("KogMaw_R_tar", { follow = e, height = midHeight(e) }) end
+            hit = hit + 1
+        end
+    end
+    vfx("KogMaw_R_aoe_explosion", { pos = sh.pos })
+    if not hasVfx() then
+        fx("r_floor_puddle", sh.pos, { w = KGD.R.radius * 2.2, life = 0.8, layer = 0, col = { 0.6, 1, 0.4 } })
+        fx("r_hit_aoering", sh.pos, { w = KGD.R.radius * 2.4, life = 0.4, add = true, grow = 0.3 })
+    end
+    play("sfx_KogMaw_KogMawLivingArtillery_hit")
+    game:ShakeScreen(4)
+    if hit > 0 then log("Kog'Maw R hit", hit) end
+end
+
+local function updateR_(player)
+    local R = A.KG.R
+    if R.cd > 0 then R.cd = R.cd - 1 end
+    if R.stackLeft > 0 then
+        R.stackLeft = R.stackLeft - 1
+        if R.stackLeft == 0 then R.stacks = 0 end
+    end
+    for i = #R.shells, 1, -1 do
+        local sh = R.shells[i]
+        sh.left = sh.left - 1
+        if sh.left == frames(0.45) then play("sfx_KogMaw_KogMawLivingArtillery_fall", 0.8) end
+        if sh.left <= 0 then table.remove(R.shells, i); rLands(player, sh) end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw passive: Icathian Surprise. When he dies he keeps going for 4 s (ghosted, 10% -> 40% move speed, no
+-- attacks or spells), then explodes for true damage around him; only then does Isaac's own death run (so extra
+-- lives still work). The League health section calls KG.startZombie at 0 HP and blocks hits while it runs.
+----------------------------------------------------------------------------------------------------
+function KG.startZombie(player)
+    local P = A.KG and A.KG.P
+    if not P or P.used then return false end
+    P.used, P.zombie, P.total = true, frames(KGD.P.duration), frames(KGD.P.duration)
+    P.entColl = player.EntityCollisionClass
+    player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
+    S.swing, S.attackTarget, A.KG.cast = nil, nil, nil
+    S.action = nil
+    play("sfx_KogMaw_KogMawIcathianSurprise_OnBuffActivate")
+    P.fx = vfx("KogMaw_P_proc", { model = true })
+    vfx("KogMaw_P_idle", { model = true })
+    speedCache(player)
+    log("Kog'Maw: Icathian Surprise")
+    return true
+end
+
+function KG.speedBonus()
+    local P = A.KG and A.KG.P
+    if not P or P.zombie <= 0 then return 0 end
+    local t = 1 - P.zombie / P.total
+    return KGD.P.msFrom + (KGD.P.msTo - KGD.P.msFrom) * t
+end
+
+local function explode(player)
+    local P = A.KG.P
+    local dmg = (KGD.P.dmgFrom + (KGD.P.dmgTo - KGD.P.dmgFrom) * (charLevel() - 1) / 17) * DMG_PER_LEAGUE
+    for _, e in ipairs(enemiesNear(player.Position, lu(KGD.P.radius) + 40)) do
+        if e.Position:Distance(player.Position) <= lu(KGD.P.radius) + (e.Size or 10) then
+            -- true damage ignores shred, so straight to the shared hit
+            local n = #DMGTXT
+            bladeHit(player, e, dmg, true)
+            if #DMGTXT > n then DMGTXT[#DMGTXT].col = TRUE_DMG end
+        end
+    end
+    vfxStop(P.fx); P.fx = nil
+    vfx("KogMaw_P_aoe_explosion", { pos = player.Position })
+    vfx("KogMaw_P_splats", { pos = player.Position })
+    if not hasVfx() then fx("p_aoe_explosion", player.Position, { w = KGD.P.radius * 2.4, life = 0.5, add = true, grow = 0.4 }) end
+    play("sfx_KogMaw_KogMawIcathianSurprise_buffdeactivate")
+    game:ShakeScreen(10)
+    player.EntityCollisionClass = P.entColl or EntityCollisionClass.ENTCOLL_ALL
+    speedCache(player)
+    -- now Isaac's death: the last half heart goes with an unblockable hit (the health section lets it through)
+    player:AddSoulHearts(-player:GetSoulHearts())
+    player:AddHearts(-(player:GetHearts() - 1))
+    player:TakeDamage(1, DamageFlag.DAMAGE_INVINCIBLE, EntityRef(player), 0)
+end
+
+local function updatePassive(player)
+    local P = A.KG.P
+    if P.zombie > 0 then
+        P.zombie = P.zombie - 1
+        if P.zombie % 6 == 0 then speedCache(player) end
+        if P.zombie == 0 then explode(player) end
+    elseif P.used and H.hp > 0 and not H.dead then
+        P.used = false   -- revived (extra life): the passive is ready for the next death
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Kog'Maw per frame, input, look, HUD
+----------------------------------------------------------------------------------------------------
+function KG.tick(player)
+    local K_ = A.KG
+    local mx = KG.maxMana()
+    if not K_.mana then K_.mana, K_.maxMana = mx, mx end
+    if mx > K_.maxMana then K_.mana = K_.mana + (mx - K_.maxMana) end   -- level ups add the new mana, as in League
+    K_.maxMana = mx
+    if KG.zombie() then H.hp = 0 else   -- dead while the surprise runs: no regen or healing
+        K_.mana = math.min(mx, K_.mana + (KGD.manaRegen + KGD.manaRegenLvl * (charLevel() - 1)) / FPS)
+    end
+    local c = K_.cast
+    if c then
+        c.left = c.left - 1
+        if c.left <= 0 then
+            K_.cast = nil
+            if c.kind == "Q" then fireQ(player, c.aim)
+            elseif c.kind == "E" then fireE(player, c.aim)
+            elseif c.kind == "R" then fireR(player, c.aim) end
+        end
+    end
+    updateMissiles(player)
+    updateQ_(player)
+    updateW_(player)
+    updateE_(player)
+    updateR_(player)
+    updatePassive(player)
+    for h, s in pairs(K_.shred) do
+        s.left = s.left - 1
+        if s.left <= 0 or not s.e:Exists() then K_.shred[h] = nil end
+    end
+end
+
+-- Q, E and R: hold to aim, release to cast (League quick cast with indicator); W casts on press
+function KG.keys(player, ci, aim)
+    if KG.zombie() then
+        for _, k in ipairs({ "Q", "W", "E", "R" }) do S.keyDown[k] = Input.IsButtonPressed(KEYS[k], ci) end
+        S.aiming = nil
+        return
+    end
+    local wDown = Input.IsButtonPressed(KEYS.W, ci)
+    if wDown and not S.keyDown.W then KG.castW(player) end
+    S.keyDown.W = wDown
+    for _, k in ipairs({ "Q", "E", "R" }) do
+        local down = Input.IsButtonPressed(KEYS[k], ci)
+        if down and not S.keyDown[k] then S.aiming = k end
+        if not down and S.keyDown[k] and S.aiming == k then
+            S.aiming = nil
+            if k == "Q" then KG.castQ(player, aim) elseif k == "E" then KG.castE(player, aim) else KG.castR(player, aim) end
+        end
+        S.keyDown[k] = down
+    end
+    if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
+end
+
+function KG.newRoom(player)   -- nothing in flight carries over to the next room
+    local K_ = A.KG
+    K_.missiles, K_.Q.mis, K_.E.mis, K_.E.trail, K_.R.shells, K_.cast, K_.shred = {}, nil, nil, {}, {}, nil, {}
+    K_.W.buf, K_.W.mouth, K_.P.fx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
+end
+
+function KG.locomotion(moving, speed)
+    if KG.zombie() then return "kogmaw_deathrun", 727.4 end   -- 1039.1 x skinScale 0.7
+    if moving then return "kogmaw_run", 347.4 end              -- 496.3 x skinScale 0.7 (render_champion.py speed)
+    return "kogmaw_idle1", 347.4
+end
+
+function KG.slots(player, slot, cdSec, flags)
+    local K_ = A.KG
+    local P = K_.P
+    slot(0, "icon_passive", 0, 1, P.zombie > 0 and 1 or 0, P.zombie > 0 and string.format("%.1f", P.zombie / FPS) or "", 0, 0)
+    slot(1, "icon_q", cdSec(K_.Q.cd), at(KGD.Q.cd, A.rank.Q), flags("Q"), "", A.rank.Q, 5)
+    slot(2, "icon_w", K_.W.left > 0 and 0 or cdSec(K_.W.cd), at(KGD.W.cd, A.rank.W), flags("W", K_.W.left > 0 and 1 or 0),
+        K_.W.left > 0 and string.format("%.1f", K_.W.left / FPS) or "", A.rank.W, 5)
+    slot(3, "icon_e", cdSec(K_.E.cd), at(KGD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    slot(4, "icon_r", cdSec(K_.R.cd), at(KGD.R.cd, rankR()), flags("R", K_.R.stacks > 0 and 1 or 0),
+        K_.R.stacks > 0 and tostring(math.floor(KG.rCost())) or "", A.rank.R, 3)
+end
+
+function KG.tooltips(player, t, fmt, rankLine)
+    local bonus = KG.bonusAd(player)
+    t[0] = { "Icathian Surprise", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(KGD.P.dmgFrom + (KGD.P.dmgTo - KGD.P.dmgFrom) * (charLevel() - 1) / 17)) }
+    local rq = A.rank.Q
+    t[1] = { "Caustic Spittle", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(100 * (rq > 0 and at(KGD.Q.as, rq) or 0)), fmt(at(KGD.Q.base, rq) + KGD.Q.ap * bonus), fmt(at(KGD.Q.shred, rq)),
+        rankLine("Q", 5), fmt(at(KGD.Q.cd, rq)), fmt(KGD.Q.cost)) }
+    local rw = A.rank.W
+    t[2] = { "Bio-Arcane Barrage", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(KGD.W.range, rw)), fmt(at(KGD.W.hp, rw) + KGD.W.ap * bonus / 100), rankLine("W", 5), fmt(at(KGD.W.cd, rw)),
+        fmt(KGD.W.cost)) }
+    local re = A.rank.E
+    t[3] = { "Void Ooze", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(KGD.E.base, re) + KGD.E.ap * bonus), fmt(at(KGD.E.slow, re)), rankLine("E", 5), fmt(at(KGD.E.cd, re)),
+        fmt(KGD.E.cost[math.max(1, re)])) }
+    local rr = rankR()
+    local base = at(KGD.R.base, rr) + (at(KGD.R.ap, rr) + KGD.R.bonusAd) * bonus
+    t[4] = { "Living Artillery", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(base), fmt(base * KGD.R.lowMult), fmt(KG.rCost()), rankLine("R", 3), fmt(at(KGD.R.cd, rr))) }
+end
+
+function KG.indicators(player, pos, aim, dir, p, k, col, castCol)
+    local K_ = A.KG
+    if S.aiming == "Q" and K_.Q.cd == 0 then
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.Q.range) * k, lu(KGD.Q.width) * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "E" and K_.E.cd == 0 then
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.E.range) * k, lu(KGD.E.width) * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "R" and K_.R.cd == 0 then
+        native.ground("circle", p.X, p.Y, 0, 1, lu(at(KGD.R.range, rankR())) * k, 2, col[1], col[2], col[3], col[4])
+        local c = Isaac.WorldToScreen(KG.rTarget(player, aim))
+        native.ground("circle", c.X, c.Y, 0, 1, lu(KGD.R.radius) * k, 3, col[1], col[2], col[3], col[4])
+    end
+    -- the shells in the air: League's landing zone is a particle; without the particles, a red ring
+    if not hasVfx() then
+        for _, sh in ipairs(K_.R.shells) do
+            local c = Isaac.WorldToScreen(sh.pos)
+            native.ground("circle", c.X, c.Y, 0, 1, lu(KGD.R.radius) * k, 3, castCol[1], castCol[2], castCol[3], castCol[4])
+        end
+    end
+    if KG.zombie() then   -- where the explosion will reach
+        native.ground("circle", p.X, p.Y, 0, 1, lu(KGD.P.radius) * k, 2, castCol[1], castCol[2], castCol[3], 0.5)
+    end
+end
+end   -- Kog'Maw
+
+----------------------------------------------------------------------------------------------------
 -- Per-frame logic
 ----------------------------------------------------------------------------------------------------
 local function busy()
     if CHAMP == "pyke" then return PY.busy() end
+    if CHAMP == "kogmaw" then return KG.busy() end
     return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
 end
 -- each attack clip's spell and its hit effect: BasicAttack / BasicAttack3 / RAttack2 -> AA_Hit_Tar01,
@@ -1942,13 +2607,14 @@ local landSwing
 function landSwing(player, sw)
     local t = sw.target
     if player.Position:Distance(t.Position) > autoReach(player, t) + 30 or not lineOfSight(player.Position, t) then return end
+    if CHAMP == "kogmaw" then KG.launch(player, sw); return end   -- ranged: the spit flies, damage on arrival
     bladeHit(player, t, ad(player) * C.autoDamageMult, false)
     if sw.passive then passiveHit(player, t) end
     local id = play(sw.snd .. "_OnHit")
     logOnce("aahit", "auto attack landed:", math.floor(ad(player) * C.autoDamageMult * C.damageScale * 10) / 10, "damage, sound",
         sw.snd .. "_OnHit", "id", id)
     if CHAMP == "pyke" then
-        fx("ba_hit_flash", t.Position, { w = 120, add = true, life = 0.2 })
+        vfx("Pyke_BA_Hit_Tar", { follow = t, height = midHeight(t) })
         return
     end
     -- the hit effect League's attack spell names (aatrox.bin mHitEffectKey)
@@ -1974,13 +2640,16 @@ local function autoAttack(player)
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     if not lineOfSight(player.Position, t) then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear))
-    local windup = math.max(2, math.floor(interval * (CHAMP == "pyke" and PY.D.windup or 0.2) + 0.5))
+    if CHAMP == "kogmaw" then interval = KG.attackInterval(interval) end   -- level and Caustic Spittle attack speed
+    local windup = math.max(2, math.floor(interval * ((CHAMP == "pyke" and PY.D.windup) or (CHAMP == "kogmaw" and KG.D.windup) or 0.2) + 0.5))
     local anim, sndName
     local n = A.P.attacks % 2
     if CHAMP == "pyke" then
         anim = n == 0 and "pyke_attack1" or "pyke_attack2"
         sndName = n == 0 and "sfx_Pyke_PykeBasicAttack" or "sfx_Pyke_PykeBasicAttack2"
         PY.breakCamo(player)   -- attacking reveals him
+    elseif CHAMP == "kogmaw" then
+        anim, sndName = KG.attackAnim(n)
     elseif A.R.active > 0 then
         anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
         sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
@@ -2013,7 +2682,9 @@ local function rankUp(k)
         return
     end
     A.rank[k] = A.rank[k] + 1
-    play("sfx_hud_base_LevelUp_click", 0.8)   -- League's skill level-up button
+    -- League's skill level-up: hud_global Play_sfx_hud_base_spell_levelup (LevelUp_click belongs to the
+    -- SpellPickChoice screens in UI.wad, not to the ability "+" buttons)
+    play("sfx_hud_base_spell_levelup", 0.8)
     log("ranked up", k, "to", A.rank[k], "| level", A.level)
     saveRun()
 end
@@ -2047,6 +2718,7 @@ local function updateKit(player)
     end
     S.rankDown = {}
     if CHAMP == "pyke" then PY.keys(player, ci, aim); return false end
+    if CHAMP == "kogmaw" then KG.keys(player, ci, aim); return false end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -2064,6 +2736,14 @@ local function updateKit(player)
 end
 
 local function tickKit(player)
+    if CHAMP == "kogmaw" then
+        KG.tick(player)
+        tickFx()
+        tickVfx()
+        if A.combat > 0 then A.combat = A.combat - 1 end
+        S.moveLocked = KG.locked()
+        return
+    end
     if CHAMP == "pyke" then
         PY.tick(player)
         tickFx()
@@ -2123,6 +2803,7 @@ end
 -- Standing/running animation for his current state, and the League units/s its run cycle covers at 1x.
 local function locomotion(moving, speed)
     if CHAMP == "pyke" then return PY.locomotion(moving, speed) end
+    if CHAMP == "kogmaw" then return KG.locomotion(moving, speed) end
     if A.R.active > 0 then return moving and "aatrox_ult_run" or "aatrox_ult_idle", 300 end
     if passiveReady() then return moving and "aatrox_passive_run" or "aatrox_passive_idle", 259.7 end
     if A.combat > 0 then return moving and "aatrox_unsheath_run01" or "aatrox_unsheath_idle1", 419.8 end
@@ -2188,6 +2869,7 @@ local function updateModel(player, moving)
     end
     if A.R.active > 0 or A.R.cast > 0 then model.flags = model.flags | 1 end   -- wings out
     if PY.camo() then model.flags = model.flags | 8 end                          -- Pyke camouflaged: ghostly
+    if CHAMP == "kogmaw" and KG.zombie() then model.flags = model.flags | 8 end  -- Kog'Maw after death: ghostly
     local goalScale = A.R.active > 0 and K.R.scale or 1
     model.scale = model.scale + (goalScale - model.scale) * 0.15
     model.yaw = turnToward(model.yaw, model.goalYaw, 0.5)   -- League turns fast; ~6 updates for a half turn
@@ -2252,6 +2934,8 @@ local function updateLook(player)
     player:GetSprite().Color = Color(1, 1, 1, 0, 0, 0, 0)
 end
 
+-- each champion's death clip, when it isn't <champ>_death (Kog'Maw ships only his Mordekaiser-ult one)
+C.deathAnim = { kogmaw = "kogmaw_death_for_mordekaiser" }
 -- The 3D model, sent every frame from MC_POST_RENDER: MC_POST_PLAYER_RENDER skips frames while Isaac blinks
 -- through its invincibility after a hit, which made the model and HUD flicker (League shows no such blink)
 local function drawModel(player)
@@ -2261,7 +2945,7 @@ local function drawModel(player)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
         local anim, time, flags = model.anim, model.time, model.flags
         if S.dying then   -- League's death animation, held on its last frame
-            anim, time, flags = CHAMP .. "_death", (Isaac.GetFrameCount() - S.dying) / 60, 2
+            anim, time, flags = (C.deathAnim[CHAMP] or CHAMP .. "_death"), (Isaac.GetFrameCount() - S.dying) / 60, 2 | 16   -- 16: League hides the death clip's submeshes
         end
         if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         VFX_MODEL.scale = model.scale * C.modelScale
@@ -2400,6 +3084,8 @@ local function drawIndicators(player)
     local col = AIM_COLOR
     if CHAMP == "pyke" then
         PY.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
+    elseif CHAMP == "kogmaw" then
+        KG.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
     elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
     elseif S.aiming == "W" and A.W.cd == 0 then
@@ -2487,16 +3173,26 @@ local function collectRooms()
     return out
 end
 
+-- the champion's resource (mana, max), or 0, 0 for one without a resource (Aatrox). Drives the HUD's resource bar
+-- (native.hud args 8-9) and the strip under the overhead health bar (native.unitbar arg 10).
+champMana = function()
+    if CHAMP == "pyke" and A.PK then return A.PK.mana or 0, PY.maxMana() end
+    if CHAMP == "kogmaw" and A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end
+    return 0, 0
+end
+
 local function drawHud(player)
     local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
-    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), CHAMP == "pyke" and A.PK.grey or 0)
+    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), CHAMP == "pyke" and A.PK.grey or 0,
+        champMana())
     local function flags(k, extra)
         local f = extra or 0
         if A.rank[k] == 0 then f = f | 2 end
         if canRankUp(k) then f = f | 4 end
         return f
     end
-    if CHAMP == "pyke" then PY.slots(player, native.slot, cdSec, flags) else
+    if CHAMP == "pyke" then PY.slots(player, native.slot, cdSec, flags)
+    elseif CHAMP == "kogmaw" then KG.slots(player, native.slot, cdSec, flags) else
     native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
     native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
@@ -2549,8 +3245,9 @@ local function drawUnitBars(player)
         drainTrail(SELF_BAR, (H.hp + H.shield) / math.max(1, total), now)
         local k = screenScale(player.Position)
         local p = Isaac.WorldToScreen(player.Position)
-        local above = (lu(K_HEAD_HEIGHT) * VFX_MODEL.scale + 6) * k
-        native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, H.shield / math.max(1, total))
+        local above = (lu(K_HEAD_HEIGHT) * VFX_MODEL.scale + 20) * k   -- League floats the bar clear of the head
+        native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, H.shield / math.max(1, total),
+            (function() local m, mx = champMana(); return mx > 0 and m / mx or -1 end)())
     end
     -- the boss's health at the top of the screen (Isaac's own boss bar would sit under the League HUD)
     if native.bossbar then
@@ -2696,10 +3393,11 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     -- fresh level 1 kit before loadRun reads it: only save once the run has started.
     if runStarted and isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
-    if A.PK then PY.newRoom(getPlayer()) end
+    if A.KG then KG.newRoom(getPlayer()) end
     S.action, S.swing = nil, nil
     FXL = {}
     clearVfx()
+    if A.PK then PY.newRoom(getPlayer()) end   -- after the clear: it remakes camouflage's look
     A.P.readyFx, A.P.activateFx, A.R.speedFx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
 end, "newRoom")
 addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
@@ -2734,7 +3432,8 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
         S.greet = S.greet - 1
         if S.greet <= 0 then
             S.greet = nil
-            if isAatrox(getPlayer()) then vo(CHAMP == "pyke" and "vo_Pyke_Move2DFirst" or "vo_Aatrox_FirstEncounter3DGeneral") end
+            local greet = { pyke = "vo_Pyke_Move2DFirst", kogmaw = "vo_KogMaw_Laugh3DGeneral" }
+            if isAatrox(getPlayer()) then vo(greet[CHAMP] or "vo_Aatrox_FirstEncounter3DGeneral") end
         end
     end
     if pendingRestart then
@@ -2746,7 +3445,7 @@ end, "postUpdate")
 
 addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
     log("console command:", cmd, params)
-    if cmd == "aatrox" or cmd == "pyke" then
+    if cmd == "aatrox" or cmd == "pyke" or cmd == "kogmaw" then
         forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
         return cmd .. " controls " .. (forceChamp and "on" or "off")

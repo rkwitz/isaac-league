@@ -36,16 +36,20 @@ from export_hud import load  # noqa: E402
 from render_champion import REPO  # noqa: E402
 
 WORKSPACE = REPO.parent
-SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex"}
-NAME = {"aatrox": "AATROX", "pyke": "PYKE"}
+SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex"}
+NAME = {"aatrox": "AATROX", "pyke": "PYKE", "kogmaw": "KOG'MAW"}
+TITLE = {"kogmaw": "KogMaw"}   # the players.xml name, when it isn't NAME capitalized
 # Tally marks on the select page (Isaac's own 1-4 marks in charactermenu.png). Read from each champion's League base
 # stats (patch 16.1) against the League roster, the way Isaac rates its characters:
 #   Aatrox  life 4 (650 HP, +114 per level, and the most self-healing of the two)   speed 3 (345, above most)
 #           power 3 (60 AD, +5 per level)
 #   Pyke    life 3 (670 HP, but his passive turns any bonus health into AD)          speed 2 (330, among the slowest)
 #           power 3 (62 AD, burst and executes)
+#   Kog'Maw life 2 (635 HP, +99 per level, the frailest, though he keeps fighting after death)
+#           speed 2 (330)   power 4 (61 AD, the fastest attacks and %max health damage)
 STATS = {"aatrox": {"Life Stat": 4, "Speed Stat": 3, "Power Stat": 3},
-         "pyke": {"Life Stat": 3, "Speed Stat": 2, "Power Stat": 3}}
+         "pyke": {"Life Stat": 3, "Speed Stat": 2, "Power Stat": 3},
+         "kogmaw": {"Life Stat": 2, "Speed Stat": 2, "Power Stat": 4}}
 TALLY = {1: (80, 480), 2: (112, 480), 3: (80, 512), 4: (112, 512)}   # XCrop, YCrop of 1-4 marks (32x32)
 GOLD = (240, 230, 210, 255)        # League's title text: warm off-white with a gold edge
 EDGE = (120, 90, 40, 255)
@@ -106,7 +110,8 @@ def wheel_face(art):
     return im.resize((48, 48), Image.LANCZOS)
 
 
-PASSIVE = {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones")}
+PASSIVE = {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones"),
+           "kogmaw": ("kogmaw_icathiansurprise.dds", "Icathian Surprise")}
 INK = (52, 40, 40, 255)   # Isaac's menu is drawn in dark pencil on paper
 ROW0 = 760                # our cells sit below Isaac's 480x752 menu sheet
 
@@ -127,7 +132,7 @@ def ink_text(text, w, h, size, left=False):
 
 
 def cells(i):
-    y = ROW0 + 120 * i
+    y = ROW0 + 52 * i   # 48-tall cells: room for five champions in the 1024-high sheet
     return {"name": (0, y, 80, 32), "wheel": (96, y, 48, 48), "dport": (160, y, 32, 32), "dname": (200, y, 64, 16),
             "icon": (280, y, 32, 32), "item": (320, y, 112, 32)}
 
@@ -179,7 +184,7 @@ def menu_files(champs, arts):
         hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud" / "icons2d"
         sheet.alpha_composite(load(hud / icon_file).resize((28, 28), Image.LANCZOS), (c["icon"][0] + 2, c["icon"][1] + 2))
         sheet.alpha_composite(ink_text(item, *c["item"][2:], 16, left=True), c["item"][:2])
-        title = NAME[champ].capitalize()
+        title = TITLE.get(champ, NAME[champ].capitalize())
         # menu page: Isaac's own frames, with our name, icon and item name swapped in and Isaac's extra items hidden
         frames = []
         for lid in range(len(layer_names)):

@@ -58,6 +58,14 @@ CHAMPS = {
         },
         "hidden": {"Pyke_Base_Scroll_Mat", "Pyke_Base_Nensi_Mat"},
         "self_illumination": 0.7,
+    },    # Kog'Maw base skin: one submesh (skin0.bin: texture kogmaw_base_tx_cm, selfIllumination 0.7)
+    "kogmaw": {
+        "base": "assets/characters/kogmaw/skins/base",
+        "skn": "kogmaw.skn",
+        "skl": "kogmaw.skl",
+        "textures": {"Body": "kogmaw_base_tx_cm.tex"},
+        "hidden": set(),
+        "self_illumination": 0.7,
     },
 }
 

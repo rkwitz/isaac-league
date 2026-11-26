@@ -41,9 +41,12 @@ def main():
 
     json_dir = out / "data_json"
     json_dir.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(REPO / "scripts"))
+    import binfix  # noqa: F401  (bin types newer than cdtb 1.3.0)
+    from cdtb.binfile import BinFile
     for b in (out / "wad" / "data" / "characters" / champ).glob("*.bin"):
         with open(json_dir / (b.stem + ".json"), "w") as f:
-            subprocess.run([sys.executable, "-m", "cdtb", "bin-dump", "--json", str(b)], stdout=f, check=True)
+            json.dump(BinFile(str(b)).to_serializable(), f, indent=1, default=str)
 
     meta = args.league / "Game" / "content-metadata.json"
     if meta.is_file():

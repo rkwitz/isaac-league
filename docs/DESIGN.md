@@ -57,6 +57,32 @@ League's "champions" map neatly onto Isaac's champion enemies and bosses.
 
 Cooldowns are shown as four ability icons above the bottom of the screen, drawn in `MC_POST_RENDER`.
 
+## 2b. Kog'Maw's kit in Isaac
+
+Implemented in `mod/main.lua` ("Kog'Maw" section). Numbers from `kogmaw.json` (patch 16.23), tooltips from League's
+`lol.stringtable`. Isaac has no ability power, armor or magic resist, so his AP ratios use his bonus AD (damage ups)
+and Caustic Spittle's shred makes the target take that much more damage from him. He uses League mana.
+
+**Auto-attack.** Ranged (500 units): after the wind-up a spit flies to the target at 1800 units/s and deals damage on
+arrival. Attack speed grows with his level and Caustic Spittle's passive.
+
+**Passive: Icathian Surprise.** At 0 HP he keeps running for 4 s (ghosted, 10% to 40% move speed, no attacks or
+spells, hits ignored), then explodes for 140-650 true damage around him; only then does Isaac's death run, so extra
+lives still work. The explosion radius is not in the client data (275 units, our pick).
+
+**Q: Caustic Spittle.** Passive attack speed. Active: a spit that hits the first enemy for magic damage and shreds it
+for 4 s.
+
+**W: Bio-Arcane Barrage.** 8 s of extra attack range and % max health magic damage on his attacks (capped at 100
+against enemies that aren't bosses or champions).
+
+**E: Void Ooze.** A wave that damages everything it passes and leaves a trail that slows for 3 s.
+
+**R: Living Artillery.** Lands in an area after a short delay (1.1 s, not in the client data); more damage the less
+health the target has left, double below 40%. Each shot within 8 s costs 40 more mana, up to 400.
+
+Effects are his own League particle systems (`scripts/export_vfx.py --champ kogmaw`).
+
 ## 3. How Isaac items map onto the kit
 
 General rule: **everything an item does to tears, it does to the blade instead**, and every stat has a League

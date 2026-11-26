@@ -34,6 +34,17 @@ from pyritofile import skn as _skn, so as _so  # noqa: E402
 
 os.environ.setdefault("CDTB_HASHES_DIR", str(WORKSPACE / "tools" / "cdtb" / "hashes" / "lol"))
 from cdtb.binfile import BinFile  # noqa: E402
+import binfix  # noqa: E402,F401  (bin types newer than cdtb 1.3.0)
+import enum  # noqa: E402
+
+
+class _SOFlag(enum.IntFlag, **({"boundary": enum.KEEP} if hasattr(enum, "KEEP") else {})):   # pyritofile 0.2.6 rejects .scb flag bits newer than it (KEEP: Python 3.11+, older Pythons keep unknown bits anyway)
+    HasVcp = 1
+    HasLocalOriginLocatorAndPivot = 2
+
+
+_so.SOFlag = _SOFlag
+import xxhash  # noqa: E402
 
 # Class names cdtb cannot name (fnv1a of the lowercase name, checked against the hash)
 CLASS_NAMES = {"{ee39916f}": "VfxShapePointDoNotUse"}
@@ -68,6 +79,13 @@ TEX_FIELDS = ("texture", "erosionMapName", "paletteTexture", "particleColorTextu
 MESH_FIELDS = ("mSimpleMeshName", "emissionMeshName")
 
 
+def _is_file(p):
+    try:
+        return p.is_file()
+    except OSError:   # ENAMETOOLONG on Linux for the longest linked bin names
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", default="aatrox")
@@ -85,7 +103,15 @@ def main():
     entries = {}
     skin = load_bin(data / "characters" / champ / "skins" / "skin0.bin")
     entries.update({k: v for k, v in skin.items() if isinstance(v, dict)})
-    for f in sorted(glob.glob(str(data / f"{champ}_skins_*.bin"))):
+    linked = sorted(glob.glob(str(data / f"{champ}_skins_*.bin")))
+    for rel in skin.get("__linked", []):   # the skin's own list (Kog'Maw keeps them under data/characters/<champ>/)
+        rel = rel.lower()
+        p = wad / rel
+        if not _is_file(p):   # names too long for Windows stay under unknown/<path hash>
+            p = wad / "unknown" / xxhash.xxh64(rel.encode()).hexdigest()
+        if _is_file(p) and str(p) not in linked:
+            linked.append(str(p))
+    for f in linked:
         for k, v in load_bin(f).items():
             if isinstance(v, dict) and v.get("__type") == "VfxSystemDefinitionData":
                 entries.setdefault(k, v)
@@ -93,16 +119,29 @@ def main():
     character = load_bin(data / "characters" / champ / f"{champ}.bin")
 
     resolver = {}
+    # the skin's own resolver: SkinCharacterDataProperties.mResourceResolver, or by name
+    # ("Characters/Aatrox/Skins/Skin0/Resources"); Pyke's is only a hash
+    own = {v.get("mResourceResolver") for v in skin.values()
+           if isinstance(v, dict) and v.get("__type") == "SkinCharacterDataProperties"}
     for k, v in entries.items():
-        if v.get("__type") == "ResourceResolver" and "Skin0" in k:
+        if v.get("__type") == "ResourceResolver" and ("Skin0" in k or k in own):
             resolver.update(v.get("resourceMap", {}))
     # hashed keys: name them after the system they point at (Aatrox_Base_AA_Hit_Tar01 -> Aatrox_AA_Hit_Tar01)
     for key, target in list(resolver.items()):
-        if key.startswith("{") and not target.startswith("{"):
+        if not key.startswith("{"):
+            continue
+        if target.startswith("{"):   # hashed target too (Pyke): the system's own particleName names it
+            stem = (entries.get(target) or {}).get("particleName") or ""
+        else:
             stem = target.rsplit("/", 1)[-1]
-            for cand in (stem.replace("_Base_", "_", 1), stem):
-                if "{%08x}" % fnv1a(cand) == key:
-                    resolver[cand] = target
+        if not stem:
+            continue
+        cands = (stem.replace("_Base_", "_", 1), stem)
+        named = [c for c in cands if "{%08x}" % fnv1a(c) == key]
+        # a key that hashes from neither spelling (Pyke_E_Tar for Pyke_Base_E_Tar...) still gets the short name,
+        # unless another key already owns it
+        for cand in named or [c for c in cands[:1] if c not in resolver]:
+            resolver[cand] = target
 
     systems = {}
     for key, target in resolver.items():
@@ -122,7 +161,16 @@ def main():
         if p is None:
             absent.add(asset)
             return -1
-        img = tex_to_image(p).convert("RGBA")
+        try:
+            if p.suffix == ".dds":   # a real DDS file: PIL reads it (cubemaps and odd formats may not decode)
+                from PIL import Image
+                img = Image.open(p).convert("RGBA")
+            else:
+                img = tex_to_image(p).convert("RGBA")
+        except Exception as e:  # noqa: BLE001
+            print("skip texture", asset, type(e).__name__)
+            absent.add(asset)
+            return -1
         w, h = img.size
         s = max(w, h)
         if s > args.max_tex:
@@ -139,7 +187,12 @@ def main():
             absent.add(asset)
             return -1
         so = _so.SO()
-        (so.read_scb if p.suffix.lower() == ".scb" else so.read_sco)(str(p))
+        try:
+            (so.read_scb if p.suffix.lower() == ".scb" else so.read_sco)(str(p))
+        except Exception as e:  # noqa: BLE001  (newer mesh layouts pyritofile can't read)
+            print("skip mesh", asset, type(e).__name__, e)
+            absent.add(asset)
+            return -1
         pos = np.array([[v.x, v.y, v.z] for v in so.positions], np.float32)
         idx = np.array(so.indices, np.int64)
         uv = np.array([[u.x, u.y] for u in so.uvs], np.float32) if so.uvs else np.zeros((len(idx), 2), np.float32)
