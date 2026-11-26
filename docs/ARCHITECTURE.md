@@ -68,7 +68,13 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   Effects on the champion use the model's draw scale; effects placed in the world use gameplay scale (1 League unit =
   LU world units) so they line up with the hitboxes. League's model data is left-handed, so the renderer mirrors X
   to draw the champion as League does.
-- **Effects (Pyke)**: `native.fx(texture, x, y, dx, dy, w, h, alpha, r, g, b, mode, layer, uv...)` draws League particle
-  textures (packed as `fx_*` by export_hud.py) on the ground layer (under the model) or above it, additive or alpha.
+- **Effects (Pyke)**: the same system. Pyke's resolver and systems are only hashes in the bin, so export_vfx.py names
+  them after each system's `particleName` (`Pyke_Base_Q_Hit_tar` -> `Pyke_Q_Hit_tar`). Most of his spell effects are
+  started by League's scripts rather than data, so main.lua picks them by name (missile, rope, phantom, X, marks).
+  `native.fx(texture, ...)` quads remain for the R aiming targeter (League's `Pyke_R_indicator` texture).
+- **Resources**: `champMana()` gives the running champion's (mana, max), or 0, 0 for none (Aatrox). It feeds the HUD's
+  blue bar (`native.hud` args 8-9) and the strip under the overhead health bar (`native.unitbar` arg 10).
+- **Death**: the death clip's `SubmeshVisibilityEventData` (animations/skin0.bin) is baked into each submesh's
+  `hidden` byte (bit 1) by export_model.py; draw flag 16 hides those submeshes (Aatrox's banner) while dying.
 - **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
   correctly before the mouse has moved.

@@ -476,7 +476,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_NORMAL_ARRAY);
     glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
-    auto visible = [&](const Submesh& s) { return !(s.hidden && !r.show_hidden); };
+    auto visible = [&](const Submesh& s) { return !((s.hidden & 1) && !r.show_hidden) && !((s.hidden & 2) && r.dying); };
     auto texture = [&](int t) { return t >= 0 && (size_t)t < g_model.tex.size(); };
 
     // ---- shadow (not while see-through): black at 35%, one depth so overlapping parts darken once
@@ -683,7 +683,7 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
             for (size_t i = 0; i < g_model.v.size(); i++) { uvs[i * 2] = g_model.v[i].uv[0]; uvs[i * 2 + 1] = g_model.v[i].uv[1]; }
         }
         mf.uv = uvs.data(); mf.idx = g_model.idx.data();
-        for (auto& s : g_model.sub) mf.subs.push_back({s.start, s.count, !(s.hidden && !req.show_hidden)});
+        for (auto& s : g_model.sub) mf.subs.push_back({s.start, s.count, !((s.hidden & 1) && !req.show_hidden) && !((s.hidden & 2) && req.dying)});
     }
     static double vfx_t = -1;
     double tnow = now_s();

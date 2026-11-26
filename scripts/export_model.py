@@ -11,7 +11,8 @@ File layout (little endian):
   f32 self_illumination, camera_pitch_deg, units_to_points (already times the skin's skinScale)
   verts * { f32 pos[3], normal[3], uv[2]; u8 joint[4]; f32 weight[4] }
   indices * u16
-  submeshes * { u32 index_start, index_count; i32 base_tex, fx_tex, fx_scroll_tex; u8 hidden, casts_shadow,
+  submeshes * { u32 index_start, index_count; i32 base_tex, fx_tex, fx_scroll_tex; u8 hidden (bit 0: hidden by
+                default, bit 1: hidden while the death animation plays), casts_shadow,
                 fx_blend (0 none, 1 alpha, 2 additive); f32 scroll_u, scroll_v, pulse_rate, pulse_max }
   textures * { u32 w, h; u8 rgba[w*h*4] }          (base textures: alpha 0 or 255, a cut-out)
   anims * { char name[32]; u32 frames; f32 fps; f32 mats[frames][joints][3][4] }
@@ -24,14 +25,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from render_champion import CHAMPS, LU, POINTS_PER_WORLD, REPO, Model, tex_to_image  # noqa: E402
+from render_champion import CHAMPS, LU, POINTS_PER_WORLD, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
 from pyritofile import skn as _skn  # noqa: E402
 
 # League's skin materials (data/characters/<champ>/skins/skin0.bin: materialOverride, the skin's Material, and
 # initialSubmeshShadowsToHide), approximated for a fixed-function renderer: a glow pass (additive, the mask's
 # glowing parts tinted by the material's Color or its gradient, times a scrolling detail channel) and Aatrox's
 # banner, a see-through scrolling flame cape with no body texture and no shadow.
-SKIN_SCALE = {"aatrox": 1.09}   # skin0.bin skinMeshProperties.skinScale
+SKIN_SCALE = {"aatrox": 1.09, "kogmaw": 0.7}   # skin0.bin skinMeshProperties.skinScale
 MATERIALS = {
     "aatrox": {
         # Aatrox_VFXBase_inst: Aatrox_Base_R_body_mask through gradient_test_01, pulsing (Pulse_Rate 3, Pulse_Max 0.4)
@@ -109,6 +110,47 @@ ANIMS = {"aatrox": [  # League .anm names to bake (first one is the fallback whe
 # Other champions: every base-skin .anm, with <champ>_idle1 first (skin-specific clips skipped)
 
 
+def _fnv1a(s):
+    h = 0x811C9DC5
+    for c in s.lower().encode():
+        h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def death_hidden(champ, names):
+    """Submeshes League hides while <champ>_death plays: the death clip's SubmeshVisibilityEventData
+    mHideSubmeshList in data/characters/<champ>/animations/skin0.bin (hashed submesh names). Aatrox hides his
+    banner there; without it the banner stays rigged to joints the death clip never moves and stretches."""
+    path = WORKSPACE / "reference" / "league" / champ / "wad" / "data" / "characters" / champ / "animations" / "skin0.bin"
+    try:
+        import os
+        os.environ.setdefault("CDTB_HASHES_DIR", str(WORKSPACE / "tools" / "cdtb" / "hashes" / "lol"))
+        from cdtb.binfile import BinFile
+        data = BinFile(str(path)).to_serializable()
+    except Exception as e:   # noqa: BLE001
+        print("death submeshes: can't read", path, e)
+        return set()
+    want = f"/{champ}_death.anm"
+    hashes = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            res = x.get("mAnimationResourceData")
+            if isinstance(res, dict) and str(res.get("mAnimationFilePath", "")).lower().endswith(want):
+                for ev in (x.get("mEventDataMap") or {}).values():
+                    for h in (ev.get("mHideSubmeshList") or []) if isinstance(ev, dict) else []:
+                        hashes.add(int(str(h).strip("{}"), 16))
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(data)
+    out = {n for n in names if _fnv1a(n) in hashes}
+    print("hidden during death:", sorted(out))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", default="aatrox")
@@ -132,6 +174,7 @@ def main():
         return tex_names.index(key)
 
     mats = MATERIALS.get(args.champ, {})
+    dead_hide = death_hidden(args.champ, [sm.name for sm in skn.submeshes])
     for sm in skn.submeshes:
         tname = cfg["textures"].get(sm.name, cfg["textures"]["Body"])
         mat = mats.get(sm.name, {})
@@ -148,7 +191,7 @@ def main():
             detail = add_tex(sm.name + ":detail", detail_img)
         scroll = mat.get("scroll", (0.0, 0.0))
         pulse = mat.get("pulse", (0.0, 0.0))
-        sub_rows.append((sm.index_start, sm.index_count, base, fx, detail, 1 if sm.name in cfg["hidden"] else 0,
+        sub_rows.append((sm.index_start, sm.index_count, base, fx, detail, (1 if sm.name in cfg["hidden"] else 0) | (2 if sm.name in dead_hide else 0),
                          1 if mat.get("shadow", True) else 0, blend, scroll[0], scroll[1], pulse[0], pulse[1]))
 
     nv, nj = len(m.pos), len(m.skl.joints)

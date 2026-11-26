@@ -91,11 +91,11 @@ struct Ground { std::string kind; float x, y, dx, dy, len, width, r, g, b, a; };
 struct Marker { float x, y, age, r = 1, g = 1, b = 1; };
 struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; int rank = 0, maxrank = 0; bool set = false;
               std::string tip_title, tip_body; };
-struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; float grey = 0; };
+struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; float grey = 0, mana = 0, maxmana = 0; };
 struct Room { int col, row, shape, flags, type; };
 struct Fx { std::string tex; float x, y, dx, dy, w, h, a, r, g, b; int mode, layer; float u0, v0, u1, v1; };
 static std::vector<Fx> g_fx;
-struct UnitBar { float x, y, w, frac, lost, maxhp, shield; int kind, level; };
+struct UnitBar { float x, y, w, frac, lost, maxhp, shield, mana; int kind, level; };
 struct FloatText { std::string s; float x, y, size, r, g, b, a; };
 static std::vector<UnitBar> g_bars;
 struct BossBar { bool set = false; float frac = 0, lost = 0; std::string name; };
@@ -141,7 +141,7 @@ static int l_marker(lua_State* L) {
     return 0;
 }
 
-// hud(level, hp, maxhp, shield, xp_fraction, skill_points)   hp numbers in League HP
+// hud(level, hp, maxhp, shield, xp_fraction, skill_points, grey, mana, maxmana)   hp numbers in League HP
 static int l_hud(lua_State* L) {
     g_hud.set = true;
     g_hud.level = (int)luaL_checknumber(L, 1);
@@ -150,6 +150,7 @@ static int l_hud(lua_State* L) {
     g_hud.xp = (float)luaL_optnumber(L, 5, 0);
     g_hud.points = (int)luaL_optnumber(L, 6, 0);
     g_hud.grey = (float)luaL_optnumber(L, 7, 0);   // Pyke's stored damage (League's grey health), after the HP
+    g_hud.mana = (float)luaL_optnumber(L, 8, 0); g_hud.maxmana = (float)luaL_optnumber(L, 9, 0);   // 0: no resource
     return 0;
 }
 
@@ -210,7 +211,7 @@ static int l_fx(lua_State* L) {
 }
 
 // screen(w, h)   Isaac's screen size in points, used to place the model before the mouse has calibrated the mapping
-// unitbar(x, y, width, hp_frac, lost_frac, kind, level, maxhp_league, shield_frac)   League health bar over a unit.
+// unitbar(x, y, width, hp_frac, lost_frac, kind, level, maxhp_league, shield_frac, mana_frac)   League health bar over a unit.
 //   x, y: bar centre in points; kind 0 minion/monster (thin), 1 champion/boss (thick, level box, 100-HP ticks);
 //   lost_frac >= hp_frac: the chunk just lost, drawn lighter while it drains (League's damage indicator)
 static int l_unitbar(lua_State* L) {
@@ -220,6 +221,7 @@ static int l_unitbar(lua_State* L) {
     b.frac = (float)luaL_checknumber(L, 4); b.lost = (float)luaL_optnumber(L, 5, b.frac);
     b.kind = (int)luaL_optnumber(L, 6, 0); b.level = (int)luaL_optnumber(L, 7, 0);
     b.maxhp = (float)luaL_optnumber(L, 8, 0); b.shield = (float)luaL_optnumber(L, 9, 0);
+    b.mana = (float)luaL_optnumber(L, 10, -1);   // < 0: no resource bar under the health
     g_bars.push_back(b);
     return 0;
 }
@@ -689,7 +691,12 @@ static void draw_hud(int w, int h, HDC dc) {
     char buf[64];
     snprintf(buf, sizeof buf, g_hud.shield > 0 ? "%d / %d  (+%d)" : "%d / %d", (int)g_hud.hp, (int)g_hud.maxhp, (int)g_hud.shield);
     text(dc, num, buf, bx + bw / 2, hy + hh / 2, 1, 1, 1, 1);
-    (void)wy; (void)wh;   // Aatrox has no resource, so League leaves this bar empty
+    // resource bar under the health: League's blue mana bar, left empty for champions without a resource (Aatrox)
+    if (g_hud.maxmana > 0) {
+        bar("bar_blue", bx, wy, bw, wh, std::max(0.0f, std::min(1.0f, g_hud.mana / g_hud.maxmana)));
+        snprintf(buf, sizeof buf, "%d / %d", (int)g_hud.mana, (int)g_hud.maxmana);
+        text(dc, num, buf, bx + bw / 2, wy + wh / 2, 1, 1, 1, 1);
+    }
 
     // portrait ring with the level badge, left of the bar
     float rs = s, rx = px - 118 * rs, ry = py + ph - 167 * rs;
@@ -941,6 +948,15 @@ static void draw_unit_bars(HDC dc) {
                           0, 0, 0, 0.85f);
                 }
             }
+        }
+        // the resource (mana) strip right under the health, inside the same frame, like League's own champion bar
+        if (b.mana >= 0) {
+            float my = y + bh + pad, mh = std::max(1.5f, bh * 0.45f), m = std::min(1.0f, b.mana);
+            solid(x - pad - lvl, my - pad * 0.5f, bw + lvl + 2 * pad, mh + 1.5f * pad, 0.02f, 0.02f, 0.03f, 0.92f);
+            solid(x, my, bw, mh, 0.04f, 0.06f, 0.14f, 0.95f);
+            const Tex* blue = tex("bar_blue");
+            if (blue) { bind(blue); glColor4f(1, 1, 1, 1); rect(x, my, bw * m, mh, 0, 0, m, 1); }
+            else solid(x, my, bw * m, mh, 0.2f, 0.45f, 0.95f, 1);
         }
         if (big && b.level > 0) {
             solid(x - lvl - pad, y - pad, lvl, bh + 2 * pad, 0.08f, 0.07f, 0.06f, 1);

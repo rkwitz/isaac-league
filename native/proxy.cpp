@@ -92,9 +92,10 @@ static int l_draw(lua_State* L) {
     strncpy(g_req.anim, anim, sizeof(g_req.anim) - 1);
     g_req.time = (float)luaL_optnumber(L, 5, 0.0);
     g_req.scale = (float)luaL_optnumber(L, 6, 1.0);
-    // flags: 1 = show hidden submeshes (wings), 2 = play once (no loop), 4 = no cross-fade, 8 = see-through
+    // flags: 1 = show hidden submeshes (wings), 2 = play once (no loop), 4 = no cross-fade, 8 = see-through, 16 = dying (hide the death clip's submeshes)
     int flags = (int)luaL_optnumber(L, 7, 0.0);
     g_req.show_hidden = (flags & 1) != 0;
+    g_req.dying = (flags & 16) != 0;
     g_req.loop = (flags & 2) == 0;
     g_req.snap = (flags & 4) != 0;
     g_req.ghost = (flags & 8) != 0;   // 8 = see-through (camouflage)

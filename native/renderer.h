@@ -10,6 +10,7 @@ struct DrawRequest {
     bool show_hidden = false;   // draw submeshes the champion normally hides (Aatrox's wings during R)
     bool loop = true;           // false: hold the last frame instead of wrapping
     bool snap = false;          // true: no cross-fade from the previous animation
+    bool dying = false;         // the death animation: hide the submeshes League hides then (Aatrox's banner)
     bool ghost = false;         // true: see-through (Pyke's camouflage, as his own player sees it)
     float blend = 0.1f;         // cross-fade seconds when the animation changes
     // Calibration: the mouse in Isaac screen points (from Lua) and in window pixels (GetCursorPos). Isaac's
