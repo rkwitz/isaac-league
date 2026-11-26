@@ -3181,6 +3181,18 @@ champMana = function()
     return 0, 0
 end
 
+-- Isaac has no base to recall to, so a cleared room stands in for it (Ryan's rule): while the room is clear, mana
+-- fills back up at the fountain's pace, 2.1% of max mana every 0.25 s (about 12 s from empty). League's own regen
+-- still runs during fights.
+do
+    local FOUNTAIN = 0.021 * 4 / 30   -- fraction of max mana per update (30 per second)
+    addCallback(ModCallbacks.MC_POST_UPDATE, function()
+        if not game:GetRoom():IsClear() then return end
+        if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * FOUNTAIN) end
+        if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * FOUNTAIN) end
+    end, "fountainMana")
+end
+
 local function drawHud(player)
     local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
     native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), CHAMP == "pyke" and A.PK.grey or 0,
