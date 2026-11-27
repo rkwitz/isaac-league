@@ -49,14 +49,12 @@ void overlay_load(const char* path) {
     g_pak_tried = false;
 }
 
-static void load_pak() {
-    g_pak_tried = true;
-    glBlendFuncSeparate_ = (PFNBLENDSEP)wglGetProcAddress("glBlendFuncSeparate");
-    FILE* f = fopen(g_pak_path.c_str(), "rb");
-    if (!f) { nlog("hud pak %s: missing (run scripts/export_hud.py)", g_pak_path.c_str()); return; }
+static void load_one(const std::string& path, const char* script) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { nlog("pak %s: missing (run scripts/%s)", path.c_str(), script); return; }
     char magic[4]; unsigned ver = 0, count = 0;
     if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "ILHD", 4) || fread(&ver, 4, 1, f) != 1 || fread(&count, 4, 1, f) != 1) {
-        nlog("hud pak: bad header"); fclose(f); return;
+        nlog("pak %s: bad header", path.c_str()); fclose(f); return;
     }
     std::vector<unsigned char> px;
     for (unsigned i = 0; i < count; i++) {
@@ -76,7 +74,16 @@ static void load_pak() {
         g_tex[name] = t;
     }
     fclose(f);
-    nlog("hud pak %s: %d textures", g_pak_path.c_str(), (int)g_tex.size());
+    nlog("pak %s: %d textures in all", path.c_str(), (int)g_tex.size());
+}
+
+static void load_pak() {
+    g_pak_tried = true;
+    glBlendFuncSeparate_ = (PFNBLENDSEP)wglGetProcAddress("glBlendFuncSeparate");
+    load_one(g_pak_path, "export_hud.py");
+    // League item icons and the inventory frame (scripts/export_items.py), next to the champion's HUD pak
+    size_t cut = g_pak_path.find_last_of("/\\");
+    load_one((cut == std::string::npos ? std::string() : g_pak_path.substr(0, cut + 1)) + "league_items.pak", "export_items.py");
 }
 
 static const Tex* tex(const char* name) {
@@ -102,6 +109,14 @@ struct BossBar { bool set = false; float frac = 0, lost = 0; std::string name; }
 static BossBar g_boss;
 static std::vector<FloatText> g_texts;
 static int g_click_slot = -1;   // level-up button clicked since Lua last asked
+// League inventory: six item slots (keys 1-6), the gold counter, and a tooltip for things in the world (shop stands)
+struct ItemSlot { bool set = false; std::string icon; float cd = 0, cdmax = 1; int stacks = 0, flags = 0;
+                  std::string key, tip_title, tip_body; };
+static ItemSlot g_items[6];
+static float g_item_px[6][4];
+static int g_gold = -1;
+struct WorldTip { bool set = false; float x = 0, y = 0; std::string title, body; };
+static WorldTip g_wtip;
 static bool g_lmb_prev = false;
 
 static std::vector<Ground> g_ground;
@@ -116,6 +131,8 @@ void overlay_clear() {
     for (auto& s : g_slots) { s.set = false; s.tip_title.clear(); }
     g_rooms.clear();
     g_hud.set = false; g_cursor = false; g_boss.set = false;
+    for (auto& it : g_items) { it.set = false; it.tip_title.clear(); }
+    g_gold = -1; g_wtip.set = false;
 }
 
 bool overlay_wants_cursor() { return g_cursor; }
@@ -160,6 +177,40 @@ static int l_tooltip(lua_State* L) {
     if (i < 0 || i > 6) return 0;
     g_slots[i].tip_title = luaL_checklstring(L, 2, nullptr);
     g_slots[i].tip_body = luaL_optlstring(L, 3, "", nullptr);
+    return 0;
+}
+
+// item(index 0-5, icon, cd, cdmax, stacks, flags, key)   an inventory slot; flags 1 active ready, 2 dimmed
+static int l_item(lua_State* L) {
+    int i = (int)luaL_checknumber(L, 1);
+    if (i < 0 || i > 5) return 0;
+    ItemSlot& it = g_items[i];
+    it.set = true;
+    it.icon = luaL_optlstring(L, 2, "", nullptr);
+    it.cd = (float)luaL_optnumber(L, 3, 0); it.cdmax = (float)luaL_optnumber(L, 4, 1);
+    it.stacks = (int)luaL_optnumber(L, 5, 0); it.flags = (int)luaL_optnumber(L, 6, 0);
+    it.key = luaL_optlstring(L, 7, "", nullptr);
+    return 0;
+}
+
+// itemtip(index 0-5, title, body)   tooltip while the cursor is over that inventory slot
+static int l_itemtip(lua_State* L) {
+    int i = (int)luaL_checknumber(L, 1);
+    if (i < 0 || i > 5) return 0;
+    g_items[i].tip_title = luaL_checklstring(L, 2, nullptr);
+    g_items[i].tip_body = luaL_optlstring(L, 3, "", nullptr);
+    return 0;
+}
+
+// gold(amount)   League's gold counter under the inventory (the inventory is drawn once this is set)
+static int l_gold(lua_State* L) { g_gold = (int)luaL_checknumber(L, 1); return 0; }
+
+// worldtip(title, body, x, y)   a tooltip box above a point in Isaac screen points (a shop stand under the cursor)
+static int l_worldtip(lua_State* L) {
+    g_wtip.set = true;
+    g_wtip.title = luaL_checklstring(L, 1, nullptr);
+    g_wtip.body = luaL_optlstring(L, 2, "", nullptr);
+    g_wtip.x = (float)luaL_checknumber(L, 3); g_wtip.y = (float)luaL_checknumber(L, 4);
     return 0;
 }
 
@@ -283,6 +334,10 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_text, 0);   lua_setfield(L, -2, "text");
     lua_pushcclosure(L, l_bossbar, 0); lua_setfield(L, -2, "bossbar");
     lua_pushcclosure(L, l_viewfix, 0); lua_setfield(L, -2, "viewfix");
+    lua_pushcclosure(L, l_item, 0);   lua_setfield(L, -2, "item");
+    lua_pushcclosure(L, l_itemtip, 0); lua_setfield(L, -2, "itemtip");
+    lua_pushcclosure(L, l_gold, 0);   lua_setfield(L, -2, "gold");
+    lua_pushcclosure(L, l_worldtip, 0); lua_setfield(L, -2, "worldtip");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -798,6 +853,46 @@ static void draw_minimap(int w, int h) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Inventory: League's item panel right of the ability bar, six slots (keys 1-6) and the gold counter
+// ------------------------------------------------------------------------------------------------
+static void draw_inventory(int w, int h, HDC dc) {
+    if (!g_hud.set || g_gold < 0) return;
+    float s = hud_scale(h);
+    float pw = 577 * s, iw = 243 * s, ih = 173 * s;
+    float ix = (w - pw) / 2 + 50 * s + pw + 2 * s, iy = h - ih;
+    if (!g_rooms.empty()) ix = std::min(ix, w - 256 * s - iw - 4 * s);   // keep clear of the minimap
+    if (tex("inv_panel")) image("inv_panel", ix, iy, iw, ih);
+    else { glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.92f); rect(ix, iy, iw, ih); }
+    Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
+    Font& num = font(dc, 1, std::max(10, (int)(15 * s)));
+    // slot squares measured from the panel art: columns at 16, 68, 120, rows at 26, 78, 46 wide
+    for (int i = 0; i < 6; i++) {
+        float x = ix + (16 + 52 * (i % 3)) * s, y = iy + (26 + 52 * (i / 3)) * s, sz = 46 * s;
+        g_item_px[i][0] = x; g_item_px[i][1] = y; g_item_px[i][2] = sz; g_item_px[i][3] = sz;
+        const ItemSlot& it = g_items[i];
+        if (it.set && !it.icon.empty() && tex(it.icon.c_str())) {
+            image(it.icon.c_str(), x + 1, y + 1, sz - 2, sz - 2, (it.flags & 2) ? 0.4f : 1.0f);
+            if (it.cd > 0 && it.cdmax > 0) {
+                cooldown_sweep(x + 1, y + 1, sz - 2, sz - 2, std::min(1.0f, it.cd / it.cdmax));
+                char buf[16];
+                if (it.cd < 1) snprintf(buf, sizeof buf, "%.1f", it.cd); else snprintf(buf, sizeof buf, "%d", (int)ceilf(it.cd));
+                text(dc, num, buf, x + sz / 2, y + sz / 2, 1, 1, 1, 1);
+            }
+            if (it.stacks > 0) {
+                char buf[16]; snprintf(buf, sizeof buf, "%d", it.stacks);
+                text(dc, small, buf, x + sz - 4 * s, y + sz - 7 * s, 2, 1, 1, 1);
+            }
+        }
+        if (it.set && !it.key.empty()) text(dc, small, it.key.c_str(), x + 4 * s, y + sz - 7 * s, 0, 0.85f, 0.85f, 0.78f);
+    }
+    // gold: League's coin frame in the strip under the slots
+    float gx = ix + 22 * s, gy = iy + 132 * s, gw = 198 * s, gh = 33 * s;
+    if (tex("gold_frame")) image("gold_frame", gx, gy, gw, gh);
+    char buf[32]; snprintf(buf, sizeof buf, "%d", g_gold);
+    text(dc, num, buf, gx + 76 * s, gy + gh / 2, 0, 1.0f, 0.86f, 0.42f);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Tooltip: League style box above the hovered ability
 // ------------------------------------------------------------------------------------------------
 static std::vector<std::string> wrap(HDC dc, Font& f, const std::string& body, int maxw) {
@@ -824,6 +919,32 @@ static std::vector<std::string> wrap(HDC dc, Font& f, const std::string& body, i
     return lines;
 }
 
+// League style box whose bottom edge sits 14 points above `top`, centred on cx; body lines split on \n
+static void tooltip_box(int w, int h, HDC dc, float cx, float top, const std::string& tip_title, const std::string& tip_body) {
+    float s = h / 1080.0f * 1.15f;
+    Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
+    Font& body = font(dc, 0, std::max(9, (int)(13 * s)));
+    int bw = (int)(330 * s), pad = (int)(10 * s);
+    auto lines = wrap(dc, body, tip_body, bw - 2 * pad);
+    float lh = body.px * 1.3f;
+    float th = pad * 2 + title.px * 1.6f + lines.size() * lh;
+    float x = std::min(std::max(4.0f, cx - bw / 2), (float)w - bw - 4);
+    float y = std::max(4.0f, top - th - 14 * s);
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.01f, 0.04f, 0.05f, 0.95f);
+    rect(x, y, (float)bw, th);
+    glColor4f(0.72f, 0.6f, 0.33f, 1); glLineWidth(std::max(1.0f, 1.5f * s));
+    glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + th); glVertex2f(x, y + th); glEnd();
+    text(dc, title, tip_title.c_str(), x + pad, y + pad + title.px * 0.6f, 0, 0.96f, 0.86f, 0.55f);
+    float ly = y + pad + title.px * 1.6f + lh * 0.5f;
+    for (auto& ln : lines) {   // a line starting with '>' is gold (League's stat lines and prices)
+        bool gold = !ln.empty() && ln[0] == '>';
+        text(dc, body, gold ? ln.c_str() + 1 : ln.c_str(), x + pad, ly, 0, gold ? 0.95f : 0.85f, gold ? 0.8f : 0.88f,
+             gold ? 0.4f : 0.86f);
+        ly += lh;
+    }
+}
+
 static void draw_tooltip(int w, int h, HDC dc, HWND wnd) {
     POINT p;
     if (!wnd || !GetCursorPos(&p) || !ScreenToClient(wnd, &p)) return;
@@ -831,24 +952,20 @@ static void draw_tooltip(int w, int h, HDC dc, HWND wnd) {
         const Slot& sl = g_slots[i];
         const float* r = g_slot_px[i];
         if (sl.tip_title.empty() || p.x < r[0] || p.x > r[0] + r[2] || p.y < r[1] || p.y > r[1] + r[3]) continue;
-        float s = h / 1080.0f * 1.15f;
-        Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
-        Font& body = font(dc, 0, std::max(9, (int)(13 * s)));
-        int bw = (int)(330 * s), pad = (int)(10 * s);
-        auto lines = wrap(dc, body, sl.tip_body, bw - 2 * pad);
-        float lh = body.px * 1.3f;
-        float th = pad * 2 + title.px * 1.6f + lines.size() * lh;
-        float x = std::min(std::max(4.0f, r[0] + r[2] / 2 - bw / 2), (float)w - bw - 4);
-        float y = r[1] - th - 14 * s;
-        glDisable(GL_TEXTURE_2D);
-        glColor4f(0.01f, 0.04f, 0.05f, 0.95f);
-        rect(x, y, (float)bw, th);
-        glColor4f(0.72f, 0.6f, 0.33f, 1); glLineWidth(std::max(1.0f, 1.5f * s));
-        glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + th); glVertex2f(x, y + th); glEnd();
-        text(dc, title, sl.tip_title.c_str(), x + pad, y + pad + title.px * 0.6f, 0, 0.96f, 0.86f, 0.55f);
-        float ly = y + pad + title.px * 1.6f + lh * 0.5f;
-        for (auto& ln : lines) { text(dc, body, ln.c_str(), x + pad, ly, 0, 0.85f, 0.88f, 0.86f); ly += lh; }
+        tooltip_box(w, h, dc, r[0] + r[2] / 2, r[1], sl.tip_title, sl.tip_body);
         return;
+    }
+    for (int i = 0; i < 6; i++) {
+        const ItemSlot& it = g_items[i];
+        const float* r = g_item_px[i];
+        if (!it.set || it.tip_title.empty() || p.x < r[0] || p.x > r[0] + r[2] || p.y < r[1] || p.y > r[1] + r[3]) continue;
+        tooltip_box(w, h, dc, r[0] + r[2] / 2, r[1], it.tip_title, it.tip_body);
+        return;
+    }
+    if (g_wtip.set) {
+        float px, py;
+        map_point(g_wtip.x, g_wtip.y, px, py);
+        tooltip_box(w, h, dc, px, py, g_wtip.title, g_wtip.body);
     }
 }
 
@@ -887,7 +1004,7 @@ static void poll_click() {
     g_lmb_prev = down;
 }
 
-// hit() -> slot index under the mouse (-1 none), and 1 when it is that slot's level-up button
+// hit() -> slot index under the mouse (-1 none; 0-6 abilities, 7-12 inventory), and 1 when it is that slot's level-up button
 static int l_hit(lua_State* L) {
     POINT p;
     int idx = -1, plus = 0;
@@ -899,6 +1016,10 @@ static int l_hit(lua_State* L) {
         for (int i = 0; i < 7 && idx < 0; i++) {
             const float* r = g_slot_px[i];
             if (r[2] > 0 && p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3]) idx = i;
+        }
+        for (int i = 0; i < 6 && idx < 0; i++) {   // inventory slots: 7 + index
+            const float* r = g_item_px[i];
+            if (g_gold >= 0 && r[2] > 0 && p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3]) idx = 7 + i;
         }
     }
     lua_pushnumber(L, idx);
@@ -1012,6 +1133,7 @@ void overlay_screen(int w, int h, HDC dc) {
     draw_float_texts(dc);
     draw_minimap(w, h);
     draw_hud(w, h, dc);
+    draw_inventory(w, h, dc);
     draw_boss_bar(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));
     if (g_cursor) draw_cursor(w, h, WindowFromDC(dc));

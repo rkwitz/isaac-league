@@ -18,6 +18,7 @@ isaac-league/
     extract_league_ui.py  copies League's HUD atlases, cursors and move-click arrow into ../reference/league/ui
     export_hud.py       cuts the HUD pieces, icons and indicator textures into gfx/generated/<champ>_hud.pak
     export_vfx.py       the champion's League particle systems, their textures and meshes into gfx/generated/<champ>_vfx.pak
+    export_items.py     League item icons, the inventory frame and gold counter into gfx/generated/league_items.pak
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
@@ -76,5 +77,11 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   blue bar (`native.hud` args 8-9) and the strip under the overhead health bar (`native.unitbar` arg 10).
 - **Death**: the death clip's `SubmeshVisibilityEventData` (animations/skin0.bin) is baked into each submesh's
   `hidden` byte (bit 1) by export_model.py; draw flag 16 hides those submeshes (Aatrox's banner) while dying.
+- **League items** (main.lua, `LI`): gold (League's 500 start, minion/champion kill gold, passive income paid on room
+  clear), a 48-item pool with stats, recipes and passives from Global.wad's items bin, League stands in Isaac shops
+  (recipe discount, basic items never sell out), free legendaries in some treasure/boss rooms, actives on keys 1-6,
+  right-click a slot to sell. Stats plug into the kit through `LI.bonusAd`, `LI.itemHp`, `LI.stat("as")`,
+  `LI.haste()` (cooldowns tick faster), `LI.msMult`, `LI.mitigate`. The overlay draws the inventory
+  (`native.item/itemtip/gold`) and shop tooltips (`native.worldtip`); `native.hit()` reports inventory slots as 7-12.
 - **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
   correctly before the mouse has moved.
