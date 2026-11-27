@@ -156,8 +156,17 @@ def wem_to_wav(wem, wav, tmp):
     from wem2ogg import wem_to_ogg
     ogg = pathlib.Path(tmp) / "x.ogg"
     ogg.write_bytes(wem_to_ogg(wem))
+    raw = pathlib.Path(tmp) / "x.wav"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ogg), "-acodec", "pcm_s16le", "-ar", "44100",
-                    str(wav)], check=True)
+                    str(raw)], check=True)
+    # Rewrite as a bare fmt + data WAV. ffmpeg adds a LIST/INFO chunk naming its version; newer ffmpeg (Lavf63)
+    # writes an odd-length ISFT entry there, and Isaac then plays the sound silent (Kog'Maw's first export).
+    import wave
+    with wave.open(str(raw), "rb") as src:
+        params, frames = src.getparams(), src.readframes(src.getnframes())
+    with wave.open(str(wav), "wb") as dst:
+        dst.setparams(params)
+        dst.writeframes(frames)
 
 
 def voice_files(champ_dir, champ, league, locale):
