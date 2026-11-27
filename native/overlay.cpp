@@ -1103,7 +1103,7 @@ static void draw_shop(int w, int h, HDC dc) {
     if (!g_shop_msg.empty())
         text(dc, small, g_shop_msg.c_str(), gx, y0 + bh - foot / 2 - 2 * s, 0, 1.0f, 0.55f, 0.45f);
     else
-        text(dc, small, "Left-click: details   Right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s, 0, 0.6f, 0.62f, 0.6f);
+        text(dc, small, "Click: details   Double-click or right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s, 0, 0.6f, 0.62f, 0.6f);
 
     // details
     float dx = x0 + pad * 2 + gridw, dy = y0 + titleh, dw = detw, dh = bh - titleh - pad;
@@ -1213,7 +1213,10 @@ static int l_clicked(lua_State* L) {
 
 static void shop_event(int kind, int idx) {
     if (g_shop_events.size() < 32) { g_shop_events.push_back(kind); g_shop_events.push_back(idx); }
+    nlog("shop event %d item %d", kind, idx);
 }
+static int g_last_item_click = -1;
+static DWORD g_last_item_click_t = 0;
 
 static void poll_click() {
     if (!g_wnd) return;
@@ -1235,7 +1238,13 @@ static void poll_click() {
                 if (inside(g_close_px, p.x, p.y)) shop_event(5, 0);
                 else if (inside(g_buy_px, p.x, p.y)) shop_event(4, 0);
                 else for (size_t i = 0; i < g_shop.size(); i++)
-                    if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) shop_event(2, (int)i);
+                    if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) {
+                        // League: a click selects, a double-click buys
+                        DWORD now = GetTickCount();
+                        bool dbl = g_last_item_click == (int)i && now - g_last_item_click_t < 450;
+                        shop_event(dbl ? 3 : 2, (int)i);
+                        g_last_item_click = dbl ? -1 : (int)i; g_last_item_click_t = now;
+                    }
             }
             for (int i = 0; i < 7; i++) {
                 const float* b = g_plus_px[i];

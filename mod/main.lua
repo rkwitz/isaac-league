@@ -2955,6 +2955,7 @@ local function drawModel(player)
 end
 
 local function onPlayerRender(_, player, offset)
+    if player.Index == getPlayer().Index then S.playerRendered, S.playerRenderSeen = true, true end   -- see onRender
     if not isAatrox(player) or not look.ok or native then return end
     look.sprite:Render(Isaac.WorldToScreen(player.Position), Vector(0, 0), Vector(0, 0))
 end
@@ -3838,8 +3839,12 @@ do
     function L.shopSay(msg) L.shopMsg, L.shopMsgT = msg, Isaac.GetFrameCount() end
     function L.shopBuy(id)
         if not id or not ITEMS[id] then return end
-        if not L.canShop() then L.shopSay("You can only buy between fights: clear the room first"); return end
+        if not L.canShop() then
+            log("shop: can't buy", ITEMS[id].name, "while the room has enemies")
+            L.shopSay("You can only buy between fights: clear the room first"); return
+        end
         local res = L.buy(id)
+        if res ~= 0 then log("shop: can't buy", ITEMS[id].name, res, "| gold", math.floor(L.gold)) end
         if res == 0 then
             SFX:Play(SoundEffect.SOUND_PURCHASE or SoundEffect.SOUND_COIN_SLOT, 0.8, 0, false, 1.0)
             L.shopSay(nil)
@@ -3992,12 +3997,21 @@ local function onRender()
         if gf ~= S.renderGameFrame then S.renderGameFrame, S.stalledRenders = gf, 0
         else S.stalledRenders = (S.stalledRenders or 0) + 1 end
         if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
+        -- Isaac's loading screens (the floor-to-floor nightmare and the run's start) don't draw the room, so Isaac's
+        -- own player isn't rendered: no MC_POST_PLAYER_RENDER this frame means the champion and HUD stay hidden too.
+        local rendered = S.playerRendered
+        S.playerRendered = false
+        if S.playerRenderSeen and not rendered then return end
+        if not player.Visible then return end
         -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
         -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
         local spr = player:GetSprite()
         for _, a in ipairs({"Trapdoor", "LightTravel", "TeleportUp", "TeleportDown"}) do
             if spr:IsPlaying(a) then S.inTransition = true end
         end
+        -- the champion's anm2 may not name those animations: Isaac also takes control away while it falls or rises
+        -- (only while it lasts: the run's first room can also start with controls off for a moment)
+        if not player.ControlsEnabled and not player:IsExtraAnimationFinished() then return end
         if S.inTransition then return end   -- stays hidden until the next room starts (newRoom clears it)
         if native.screen then   -- Isaac's screen size in points: lets the model start in the right place
             local ok, w, h = pcall(function()
