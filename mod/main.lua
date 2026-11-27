@@ -174,25 +174,19 @@ local function enemyAt(pos)
     return nil
 end
 
--- Melee can't swing through walls or rocks: the line to the target must be clear (pits are fine).
-local function lineOfSight(from, t)
-    local room = game:GetRoom()
-    local d = t.Position - from
-    local len = d:Length()
-    local stop = len - (t.Size or 10) - 8
-    local targetCell = t.isGrid and t.index or room:GetGridIndex(t.Position)
-    local n = math.ceil(len / 8)
-    for k = 1, n do
-        local along = len * k / n
-        if along > stop then break end
-        local i = room:GetGridIndex(from + d * (k / n))
-        if i ~= targetCell then
-            local c = room:GetGridCollision(i)
-            if c == GridCollisionClass.COLLISION_SOLID or c == GridCollisionClass.COLLISION_WALL
-                or c == GridCollisionClass.COLLISION_OBJECT then return false end
+local autoReach   -- defined with the passive below
+-- The enemy nearest to pos within radius (nil: within his attack range of it), for League's attack-move and
+-- auto-acquire. Only real enemies: not poop, fires or charmed friends.
+local function nearestEnemy(player, pos, radius)
+    local best, bestDist = nil, math.huge
+    for _, e in ipairs(Isaac.FindInRadius(pos, (radius or 400) + 60, EntityPartition.ENEMY)) do
+        if validTarget(e) and e:IsVulnerableEnemy() and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
+            local d = e.Position:Distance(pos) - e.Size
+            local lim = radius or (autoReach(player, e) - e.Size)
+            if d <= lim and d < bestDist then best, bestDist = e, d end
         end
     end
-    return true
+    return best
 end
 
 local function showMarker(pos)
@@ -204,7 +198,6 @@ local function showMarker(pos)
     S.markerTimer = C.markerFrames
 end
 
-local autoReach   -- defined with the passive below
 
 ----------------------------------------------------------------------------------------------------
 -- Pathfinding, like League's click-to-move: A* over the room's grid around rocks, pits, poop and blocks
@@ -345,7 +338,7 @@ local function steeringGoal(player)
     local goal, isGround
     if validTarget(S.attackTarget) then
         local reach = autoReach(player, S.attackTarget)
-        if player.Position:Distance(S.attackTarget.Position) <= reach and lineOfSight(player.Position, S.attackTarget) then
+        if player.Position:Distance(S.attackTarget.Position) <= reach then
             S.path = nil; return nil, false, false
         end
         goal, isGround = S.attackTarget.Position, false
@@ -2606,7 +2599,7 @@ local landSwing
 -- contact frame lines up with the end of the wind-up.
 function landSwing(player, sw)
     local t = sw.target
-    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 or not lineOfSight(player.Position, t) then return end
+    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
     if CHAMP == "kogmaw" then KG.launch(player, sw); return end   -- ranged: the spit flies, damage on arrival
     bladeHit(player, t, ad(player) * C.autoDamageMult, false)
     if sw.passive then passiveHit(player, t) end
@@ -2638,7 +2631,6 @@ local function autoAttack(player)
     local t = S.attackTarget
     if not validTarget(t) or busy() then return end
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
-    if not lineOfSight(player.Position, t) then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear))
     if CHAMP == "kogmaw" then interval = KG.attackInterval(interval) end   -- level and Caustic Spittle attack speed
     local windup = math.max(2, math.floor(interval * ((CHAMP == "pyke" and PY.D.windup) or (CHAMP == "kogmaw" and KG.D.windup) or 0.2) + 0.5))
@@ -3009,7 +3001,39 @@ local function onPlayerUpdate(_, player)
     S.rightWasDown = rightDown
 
     if Input.IsButtonTriggered(Keyboard.KEY_S, ci) then
-        S.moveTarget, S.attackTarget = nil, nil
+        S.moveTarget, S.attackTarget, S.hold, S.attackMove, S.attackMoveArmed = nil, nil, nil, nil, nil
+    end
+    -- League's other orders. A then left-click: attack-move (the enemy nearest the cursor, or walk there and
+    -- attack whatever comes into range on the way). H: hold position (stop, still attack in range, never chase).
+    -- Idle, he attacks enemies that walk into range (League's auto-acquire).
+    if Input.IsButtonTriggered(Keyboard.KEY_A, ci) then S.attackMoveArmed = true end
+    if rightDown or S.aiming then S.attackMoveArmed = nil end
+    if rightDown then S.hold, S.attackMove = nil, nil end
+    local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
+    if S.attackMoveArmed and leftDown and not S.leftWasDown then
+        S.attackMoveArmed, S.hold = nil, nil
+        local pos = mouseWorld()
+        local e = nearestEnemy(player, pos, lu(400))
+        if e then
+            S.attackTarget, S.moveTarget, S.attackMove = e, nil, nil
+            S.clickTarget, S.clickFrame, S.clickPos = e, game:GetFrameCount(), nil
+        else
+            S.attackTarget, S.moveTarget, S.attackMove = nil, pos, true
+            showMarker(pos)
+        end
+    end
+    S.leftWasDown = leftDown
+    if Input.IsButtonTriggered(Keyboard.KEY_H, ci) then
+        S.moveTarget, S.attackTarget, S.path, S.attackMove, S.hold = nil, nil, nil, nil, true
+    end
+    if S.moveTarget == nil then S.attackMove = nil end
+    if S.hold and validTarget(S.attackTarget) and player.Position:Distance(S.attackTarget.Position) > autoReach(player, S.attackTarget) then
+        S.attackTarget = nil   -- holding: no chasing
+    end
+    if not validTarget(S.attackTarget) and (S.moveTarget == nil or S.attackMove) and not S.aiming and not S.dying
+        and not busy() and not (CHAMP == "pyke" and PY.camo()) then
+        local e = nearestEnemy(player, player.Position)
+        if e then S.attackTarget, S.moveTarget, S.attackMove = e, nil, nil end
     end
 
     if (S.muteGrunt or 0) > 0 then
@@ -3093,6 +3117,11 @@ local function drawIndicators(player)
     elseif S.aiming == "E" and A.E.cd == 0 then
         local dist = math.max(lu(K.E.minRange), math.min(lu(K.E.range), (aim - pos):Length()))
         native.ground("arrow", p.X, p.Y, dir.X, dir.Y, dist * k, 4 * k, col[1], col[2], col[3], col[4])
+    end
+    -- League: holding C (and arming an attack-move) shows the attack range
+    if Input.IsButtonPressed(Keyboard.KEY_C, player.ControllerIndex) or S.attackMoveArmed then
+        local r = autoReach(player, { Size = 0 })
+        native.ground("circle", p.X, p.Y, 0, 1, r * k, 2, 0.55, 0.85, 1.0, 0.7)
     end
     placeVfx()
     if hasVfx() then   -- League's own effects draw the rest (Q telegraph, W chain and zone, R shockwave)
@@ -3322,6 +3351,10 @@ local function onRender()
     end
     if native and on then
         if game:IsPaused() then return end
+        local gf = game:GetFrameCount()
+        if gf ~= S.renderGameFrame then S.renderGameFrame, S.stalledRenders = gf, 0
+        else S.stalledRenders = (S.stalledRenders or 0) + 1 end
+        if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
         if native.screen then   -- Isaac's screen size in points: lets the model start in the right place
             local ok, w, h = pcall(function()
                 local room = game:GetRoom()
