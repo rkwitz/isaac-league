@@ -3022,6 +3022,7 @@ local function onPlayerUpdate(_, player)
     if rightDown or S.aiming then S.attackMoveArmed = nil end
     if rightDown then S.hold, S.attackMove = nil, nil end
     local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
+    if leftDown and not S.leftWasDown and LI.overHud() then leftDown = false end   -- a click on the shop or HUD
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
         S.attackMoveArmed, S.hold = nil, nil
         local pos = mouseWorld()
@@ -3359,9 +3360,9 @@ end
 --   * Gold: League's 500 starting gold (map11 ai_StartingGold), kill gold from the minion bins (melee 20, caster 14,
 --     siege 49 for Isaac's champion enemies) and League's champion kill (300) for bosses. While a room's fight lasts
 --     you earn League's passive income (10.2 gold per 5 s, ai_AmbientGoldAmount/Interval), paid out when it's clear.
---   * Isaac shops stock League items (stands under the Isaac items): walk onto one to buy it. Components you own are
---     used up toward a recipe and its price drops by their cost, as in League. Basic items never run out.
---   * Treasure and boss rooms sometimes hold a free legendary item on a stand.
+--   * League's shop window: click the gold counter (or press P). Left-click an item for its details and recipe,
+--     right-click it or press Buy to buy. Like League's fountain rule, buying works only while the room is clear.
+--     Components you own are used up toward a recipe and its price drops by their cost, as in League.
 --   * Six slots, keys 1-6 use actives (potion, Tiamat/Ravenous Hydra, Youmuu's), right-click a slot to sell it
 --     (League's 70%; potions 40%).
 -- Mapping to Isaac: League armor reduces contact and tear damage, magic resist reduces lasers, fire and explosions.
@@ -3555,6 +3556,11 @@ do
         log("sold", it.name, "for", back)
     end
 
+    function LI.overHud()
+        if not (native and native.hit) then return false end
+        local idx = native.hit()
+        return idx ~= nil and idx >= 0
+    end
     -- right-click on an inventory slot sells it; true when the click was on the HUD's items
     function LI.hudClick()
         if not (native and native.hit) then return false end
@@ -3787,6 +3793,7 @@ do
         if not room:IsClear() then L.fightGold = L.fightGold + 10.2 / 5 / FPS
         elseif L.fightGold >= 1 then L.addGold(L.fightGold, player.Position); L.fightGold = 0 end
         LI.stands(player)
+        LI.shopInput(player)
     end
 
     -- Death's Dance Defy: a boss / champion enemy marked in the last 3 s died
@@ -3799,89 +3806,99 @@ do
     end
 
     ------------------------------------------------------------------------------------------------
-    -- Shop stands and treasure / boss pedestals
+    -- Rooms: boss gold. Shop: League's item shop window, opened by clicking the gold counter (or P)
     ------------------------------------------------------------------------------------------------
-    L.POOLS = { basic = {}, epic = {}, boots = {}, legendary = {} }
-    for id, it in pairs(ITEMS) do if L.POOLS[it.tier] then table.insert(L.POOLS[it.tier], id) end end
-    for _, p in pairs(L.POOLS) do table.sort(p) end
-    function L.roomRng()
-        local room = game:GetRoom()
-        local seed = 0
-        local ok, s = pcall(function() return room:GetSpawnSeed() end)
-        if ok and s then seed = s else seed = game:GetSeeds():GetStartSeed() + game:GetLevel():GetCurrentRoomIndex() end
-        local rng = RNG()
-        rng:SetSeed(math.max(1, seed % 4294967295), 35)
-        return rng
-    end
-    function L.pick(rng, list) return list[rng:RandomInt(#list) + 1] end
-    function L.placeRow(ids, y, kind)
-        local room = game:GetRoom()
-        local c = room:GetCenterPos()
-        local out, n = {}, #ids
-        for i, id in ipairs(ids) do
-            local pos = c + Vector((i - (n + 1) / 2) * 70, y)
-            pos = room:FindFreePickupSpawnPosition(pos, 0, true)
-            out[#out + 1] = { id = id, pos = pos, kind = kind }
-        end
-        return out
-    end
     function LI.newRoom()
         local level = game:GetLevel()
         local key = level:GetStage() .. ":" .. (level:GetStageType() or 0) .. ":" .. game:GetSeeds():GetStartSeed()
         if key ~= L.levelKey then L.levelKey, L.rooms = key, {} end
         L.fightGold = 0
-        local room = game:GetRoom()
         local idx = level:GetCurrentRoomIndex()
-        if L.rooms[idx] then return end
-        local t = room:GetType()
-        local rng = L.roomRng()
-        if t == RoomType.ROOM_SHOP then
-            -- a League shop under Isaac's: a potion, two components, two epics or boots, one legendary
-            local ids = { 2003, L.pick(rng, L.POOLS.basic), L.pick(rng, L.POOLS.basic), L.pick(rng, rng:RandomInt(3) == 0 and L.POOLS.boots or L.POOLS.epic),
-                          L.pick(rng, L.POOLS.epic), L.pick(rng, L.POOLS.legendary) }
-            L.rooms[idx] = { stands = L.placeRow(ids, 90, "shop") }
-        elseif t == RoomType.ROOM_TREASURE then
-            L.rooms[idx] = { stands = rng:RandomFloat() < 0.25 and L.placeRow({ L.pick(rng, L.POOLS.legendary) }, 80, "free") or {} }
-        elseif t == RoomType.ROOM_BOSS then
-            L.rooms[idx] = { stands = {}, boss = true, bossRoll = rng:RandomFloat() < 0.35 and L.pick(rng, L.POOLS.legendary) or nil }
-        else
-            L.rooms[idx] = { stands = {} }
-        end
+        if not L.rooms[idx] then L.rooms[idx] = { boss = game:GetRoom():GetType() == RoomType.ROOM_BOSS } end
     end
     function LI.stands(player)
         local r = L.rooms[game:GetLevel():GetCurrentRoomIndex()]
-        if not r then return end
-        if r.bossRoll and game:GetRoom():IsClear() then   -- the boss is down: its legendary appears
-            r.stands = L.placeRow({ r.bossRoll }, 80, "free")
-            r.bossRoll = nil
-        end
-        if r.boss and not r.bossPaid and game:GetRoom():IsClear() then   -- League's champion kill gold for the boss
+        if r and r.boss and not r.bossPaid and game:GetRoom():IsClear() then   -- League's champion kill gold for the boss
             r.bossPaid = true
             L.addGold(300, player.Position)
         end
-        L.msg = nil
-        for _, st in ipairs(r.stands) do
-            if not st.sold then
-                local inside = player.Position:Distance(st.pos) < player.Size + 16
-                if inside and not st.inside then   -- one purchase per step onto the stand
-                    local res = L.buy(st.id, st.kind == "free")
-                    st.msg = nil
-                    if res == 0 then
-                        local tier = ITEMS[st.id].tier
-                        if st.kind == "free" or (tier ~= "basic" and tier ~= "consumable") then st.sold = true end
-                        SFX:Play(st.kind == "free" and SoundEffect.SOUND_POWERUP1 or (SoundEffect.SOUND_PURCHASE or SoundEffect.SOUND_COIN_SLOT), 0.8, 0, false, 1.0)
-                        L.texts[#L.texts + 1] = { pos = st.pos, s = ITEMS[st.id].name, t0 = Isaac.GetFrameCount(), white = true }
-                    elseif res == "full" then st.msg = "Inventory full: right-click an item to sell it"
-                    elseif res == "gold" then st.msg = "Not enough gold" end
-                end
-                st.inside = inside
-                if inside and st.msg then L.msg = st.msg end
+    end
+    -- the shop's sections, League's order; cheapest first inside each
+    L.SECTIONS = { { "Consumables", "consumable" }, { "Basic", "basic" }, { "Epic", "epic" }, { "Boots", "boots" },
+                   { "Legendary", "legendary" } }
+    for _, sec in ipairs(L.SECTIONS) do
+        local ids = {}
+        for id, it in pairs(ITEMS) do if it.tier == sec[2] then ids[#ids + 1] = id end end
+        table.sort(ids, function(x, y) return ITEMS[x].cost < ITEMS[y].cost or (ITEMS[x].cost == ITEMS[y].cost and x < y) end)
+        sec.ids = ids
+    end
+    L.shopIdx = {}
+    -- League buys only at the fountain; the nearest thing in Isaac is a room with no fight going on
+    function L.canShop() return game:GetRoom():IsClear() end
+    function L.shopSay(msg) L.shopMsg, L.shopMsgT = msg, Isaac.GetFrameCount() end
+    function L.shopBuy(id)
+        if not id or not ITEMS[id] then return end
+        if not L.canShop() then L.shopSay("You can only buy between fights: clear the room first"); return end
+        local res = L.buy(id)
+        if res == 0 then
+            SFX:Play(SoundEffect.SOUND_PURCHASE or SoundEffect.SOUND_COIN_SLOT, 0.8, 0, false, 1.0)
+            L.shopSay(nil)
+        elseif res == "full" then L.shopSay("Inventory full: right-click one of your items to sell it")
+        elseif res == "gold" then L.shopSay("Not enough gold") end
+    end
+    function L.toggleShop()
+        L.shopOpen = not L.shopOpen
+        L.shopSay(nil)
+        SFX:Play(SoundEffect.SOUND_PAPER_IN or SoundEffect.SOUND_MENU_FLIP_LIGHT or SoundEffect.SOUND_PENNYPICKUP, 0.5, 0, false, 1.0)
+    end
+    function LI.shopInput(player)
+        if Input.IsButtonTriggered(Keyboard.KEY_P, player.ControllerIndex) then L.toggleShop() end
+        if not (native and native.shopevents) then return end
+        local ev = { native.shopevents() }
+        for i = 1, #ev - 1, 2 do
+            local kind, idx = ev[i], ev[i + 1]
+            if kind == 1 then L.toggleShop()
+            elseif kind == 5 then L.shopOpen = false
+            elseif L.shopOpen and kind == 2 then L.sel = L.shopIdx[idx]
+            elseif L.shopOpen and kind == 3 then L.sel = L.shopIdx[idx]; L.shopBuy(L.sel)
+            elseif L.shopOpen and kind == 4 then L.shopBuy(L.sel) end
+        end
+    end
+    function L.drawShop()
+        if not (L.shopOpen and native.shop) then return end
+        local msg = L.shopMsg
+        if msg and Isaac.GetFrameCount() - (L.shopMsgT or 0) > 150 then msg, L.shopMsg = nil, nil end
+        if not msg and not L.canShop() then msg = "Fight going on: you can buy once the room is clear" end
+        native.shop(msg or "")
+        L.shopIdx = {}
+        for _, sec in ipairs(L.SECTIONS) do
+            native.shopsection(sec[1])
+            for _, id in ipairs(sec.ids) do
+                local it, cost = ITEMS[id], L.plan(id)
+                local flags = (cost <= L.gold and 1 or 0) + (L.sel == id and 2 or 0) + (L.has(id) and 4 or 0)
+                local line = ">Cost: " .. cost .. (cost ~= it.cost and (" (" .. it.cost .. ", your components count)") or "")
+                local i = native.shopitem("item_" .. id, cost, flags, it.name, L.tipBody(id, line))
+                L.shopIdx[i] = id
             end
+        end
+        if L.sel then
+            local it, cost = ITEMS[L.sel], L.plan(L.sel)
+            -- the recipe's components, "*" on the ones you own (each owned copy counts once)
+            local have, from = {}, {}
+            for _, s in ipairs(L.inv) do have[s.id] = (have[s.id] or 0) + 1 end
+            for _, c in ipairs(it.from or {}) do
+                local own = (have[c] or 0) > 0
+                if own then have[c] = have[c] - 1 end
+                from[#from + 1] = "item_" .. c .. (own and "*" or "")
+            end
+            local can = cost <= L.gold and L.canShop()
+            native.shopsel("item_" .. L.sel, it.name, L.tipBody(L.sel, cost ~= it.cost and (">Full price " .. it.cost) or nil),
+                cost, can and 1 or 0, table.concat(from, ","))
         end
     end
 
     ------------------------------------------------------------------------------------------------
-    -- Drawing: stands with their price, the inventory, gold numbers, tooltips
+    -- Drawing: the inventory, the shop, gold numbers, tooltips
     ------------------------------------------------------------------------------------------------
     function L.statLines(it)
         local out = {}
@@ -3903,38 +3920,6 @@ do
     end
     function LI.draw(player)
         if not native or not native.item then return end
-        -- stands
-        local r = L.rooms[game:GetLevel():GetCurrentRoomIndex()]
-        local mouse = mouseWorld()
-        local hover
-        if r then
-            for _, st in ipairs(r.stands) do
-                if not st.sold then
-                    local p, k = Isaac.WorldToScreen(st.pos), screenScale(st.pos)
-                    local bob = math.sin(Isaac.GetFrameCount() / 20 + st.pos.X) * 2
-                    native.ground("circle", p.X, p.Y, 0, 1, 14 * k, 2, 0.75, 0.62, 0.35, 0.8)
-                    local cost = st.kind == "free" and 0 or L.plan(st.id)
-                    local afford = cost <= L.gold
-                    native.fx("item_" .. st.id, p.X, p.Y - (22 + bob) * k, 0, -1, 22 * k, 22 * k, 1,
-                        afford and 1 or 0.55, afford and 1 or 0.55, afford and 1 or 0.55, 0, 1)
-                    if st.kind ~= "free" then
-                        native.text(p.X, p.Y + 6 * k, tostring(cost), 7, afford and 1 or 0.9, afford and 0.85 or 0.35, afford and 0.35 or 0.3, 1)
-                    end
-                    if mouse:Distance(st.pos - Vector(0, 22)) < 18 then hover = st end
-                end
-            end
-        end
-        if hover then
-            local it = ITEMS[hover.id]
-            local line
-            if hover.kind == "free" then line = ">Free: walk onto it to take it"
-            else
-                local cost = L.plan(hover.id)
-                line = ">Cost: " .. cost .. (cost ~= it.cost and (" (" .. it.cost .. " total, your components count)") or "")
-            end
-            local p = Isaac.WorldToScreen(hover.pos - Vector(0, 34))
-            native.worldtip(it.name, L.tipBody(hover.id, line), p.X, p.Y)
-        end
         -- inventory
         native.gold(math.floor(L.gold))
         for i = 1, 6 do
@@ -3948,6 +3933,7 @@ do
                 native.item(i - 1, "", 0, 1, 0, 0, "")
             end
         end
+        L.drawShop()
         -- gold popping up from kills and clears, League's yellow "+20"
         local now = Isaac.GetFrameCount()
         for i = #L.texts, 1, -1 do
@@ -3960,10 +3946,6 @@ do
                 if t.white then native.text(p.X, p.Y - 30 - age * 12, t.s, 8, 1, 1, 1, a)
                 else native.text(p.X, p.Y - 20 - age * 14, t.s, 8, 1, 0.84, 0.25, a) end
             end
-        end
-        if L.msg then
-            local p = Isaac.WorldToScreen(player.Position)
-            native.text(p.X, p.Y + 14, L.msg, 7, 1, 0.5, 0.4, 1)
         end
         if L.ring and L.ring.left > 0 then
             L.ring.left = L.ring.left - 1
@@ -4010,6 +3992,13 @@ local function onRender()
         if gf ~= S.renderGameFrame then S.renderGameFrame, S.stalledRenders = gf, 0
         else S.stalledRenders = (S.stalledRenders or 0) + 1 end
         if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
+        -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
+        -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
+        local spr = player:GetSprite()
+        for _, a in ipairs({"Trapdoor", "LightTravel", "TeleportUp", "TeleportDown"}) do
+            if spr:IsPlaying(a) then S.inTransition = true end
+        end
+        if S.inTransition then return end   -- stays hidden until the next room starts (newRoom clears it)
         if native.screen then   -- Isaac's screen size in points: lets the model start in the right place
             local ok, w, h = pcall(function()
                 local room = game:GetRoom()
@@ -4096,7 +4085,8 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     if runStarted and isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
     if A.KG then KG.newRoom(getPlayer()) end
-    LI.newRoom()   -- League shop stands and item pedestals
+    S.inTransition = false
+    LI.newRoom()   -- League gold on boss clears
     S.action, S.swing = nil, nil
     FXL = {}
     clearVfx()

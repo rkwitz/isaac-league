@@ -117,7 +117,16 @@ static float g_item_px[6][4];
 static int g_gold = -1;
 struct WorldTip { bool set = false; float x = 0, y = 0; std::string title, body; };
 static WorldTip g_wtip;
-static bool g_lmb_prev = false;
+static bool g_lmb_prev = false, g_rmb_prev = false;
+// League shop window, opened from the gold counter. Lua sends its contents every frame it is open.
+struct ShopEntry { bool header = false; std::string icon, title, body; int price = 0, flags = 0; float px[4] = {0, 0, 0, 0}; };
+struct ShopSel { bool set = false; std::string icon, title, body, from; int price = 0, flags = 0; };
+static bool g_shop_set = false, g_shop_vis = false;   // asked for this frame / drawn last frame
+static std::vector<ShopEntry> g_shop;
+static ShopSel g_shop_sel;
+static std::string g_shop_msg;
+static float g_shop_px[4], g_gold_px[4], g_buy_px[4], g_close_px[4];
+static std::vector<int> g_shop_events;   // pairs: kind, index
 
 static std::vector<Ground> g_ground;
 static std::vector<Marker> g_markers;
@@ -133,6 +142,7 @@ void overlay_clear() {
     g_hud.set = false; g_cursor = false; g_boss.set = false;
     for (auto& it : g_items) { it.set = false; it.tip_title.clear(); }
     g_gold = -1; g_wtip.set = false;
+    g_shop_set = false; g_shop.clear(); g_shop_sel.set = false; g_shop_msg.clear();
 }
 
 bool overlay_wants_cursor() { return g_cursor; }
@@ -204,6 +214,43 @@ static int l_itemtip(lua_State* L) {
 
 // gold(amount)   League's gold counter under the inventory (the inventory is drawn once this is set)
 static int l_gold(lua_State* L) { g_gold = (int)luaL_checknumber(L, 1); return 0; }
+
+// shop(message)   the shop window is open this frame; message is a line under the grid ("" for none)
+static int l_shop(lua_State* L) { g_shop_set = true; g_shop_msg = luaL_optlstring(L, 1, "", nullptr); return 0; }
+// shopsection(name)   a header in the item grid; the items after it go under it
+static int l_shopsection(lua_State* L) {
+    ShopEntry e; e.header = true; e.title = luaL_checklstring(L, 1, nullptr);
+    g_shop.push_back(e);
+    return 0;
+}
+// shopitem(icon, price, flags, title, body) -> index used by shopevents. flags: 1 affordable, 2 selected, 4 owned
+static int l_shopitem(lua_State* L) {
+    ShopEntry e;
+    e.icon = luaL_checklstring(L, 1, nullptr);
+    e.price = (int)luaL_optnumber(L, 2, 0); e.flags = (int)luaL_optnumber(L, 3, 0);
+    e.title = luaL_optlstring(L, 4, "", nullptr); e.body = luaL_optlstring(L, 5, "", nullptr);
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
+// shopsel(icon, title, body, price, flags, from)   the details panel. flags 1: the Buy button works.
+// from: the recipe's component icons, comma separated, "*" after one you already own
+static int l_shopsel(lua_State* L) {
+    g_shop_sel.set = true;
+    g_shop_sel.icon = luaL_checklstring(L, 1, nullptr);
+    g_shop_sel.title = luaL_optlstring(L, 2, "", nullptr); g_shop_sel.body = luaL_optlstring(L, 3, "", nullptr);
+    g_shop_sel.price = (int)luaL_optnumber(L, 4, 0); g_shop_sel.flags = (int)luaL_optnumber(L, 5, 0);
+    g_shop_sel.from = luaL_optlstring(L, 6, "", nullptr);
+    return 0;
+}
+// shopevents() -> kind, index, kind, index, ... clicked since the last call.
+// 1 gold counter (open / close), 2 select item, 3 buy item (right-click), 4 Buy button, 5 close button
+static int l_shopevents(lua_State* L) {
+    int n = (int)g_shop_events.size();
+    for (int v : g_shop_events) lua_pushnumber(L, v);
+    g_shop_events.clear();
+    return n;
+}
 
 // worldtip(title, body, x, y)   a tooltip box above a point in Isaac screen points (a shop stand under the cursor)
 static int l_worldtip(lua_State* L) {
@@ -338,6 +385,11 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_itemtip, 0); lua_setfield(L, -2, "itemtip");
     lua_pushcclosure(L, l_gold, 0);   lua_setfield(L, -2, "gold");
     lua_pushcclosure(L, l_worldtip, 0); lua_setfield(L, -2, "worldtip");
+    lua_pushcclosure(L, l_shop, 0);   lua_setfield(L, -2, "shop");
+    lua_pushcclosure(L, l_shopsection, 0); lua_setfield(L, -2, "shopsection");
+    lua_pushcclosure(L, l_shopitem, 0); lua_setfield(L, -2, "shopitem");
+    lua_pushcclosure(L, l_shopsel, 0); lua_setfield(L, -2, "shopsel");
+    lua_pushcclosure(L, l_shopevents, 0); lua_setfield(L, -2, "shopevents");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -631,14 +683,24 @@ static void bar(const char* fill, float x, float y, float w, float h, float frac
     rect(x, y, w * frac, h, 0, 0, frac, 1);
 }
 
-static float hud_scale(int h) { return h / 1080.0f * 1.15f; }   // League's HUD at ~115% scale for a 1080p window
-float hud_top(int w, int h) { (void)w; return h - 177 * hud_scale(h); }
+// League's HUD at ~115% scale for a 1080p window, shrunk further when the window is too narrow for the whole bottom row:
+// portrait ring (118) + ability panel (577) + gap (2) + item panel (243) + minimap (256), plus a little margin
+static const float HUD_ROW = 118 + 577 + 2 + 243 + 4 + 256 + 8;
+static float hud_scale(int w, int h) { return std::min(h / 1080.0f * 1.15f, w / HUD_ROW); }
+// left edge of the ability panel: centred like League, moved left when the item panel would run into the minimap
+static float hud_px(int w, int h) {
+    float s = hud_scale(w, h);
+    float px = (w - 577 * s) / 2 + 50 * s;
+    px = std::min(px, w - (256 + 4 + 243 + 2 + 577) * s);
+    return std::max(px, 118 * s);
+}
+float hud_top(int w, int h) { return h - 177 * hud_scale(w, h); }
 
 static void draw_hud(int w, int h, HDC dc) {
     if (!g_hud.set || !tex("panel")) return;
-    float s = hud_scale(h);
+    float s = hud_scale(w, h);
     float pw = 577 * s, ph = 177 * s;
-    float px = (w - pw) / 2 + 50 * s, py = h - ph;
+    float px = hud_px(w, h), py = h - ph;
     Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
     Font& num = font(dc, 1, std::max(10, (int)(15 * s)));
     Font& big = font(dc, 2, std::max(12, (int)(26 * s)));
@@ -797,7 +859,7 @@ static void room_color(const Room& r) {
 
 static void draw_minimap(int w, int h) {
     if (g_rooms.empty()) return;
-    float s = hud_scale(h);
+    float s = hud_scale(w, h);
     float size = 250 * s, x0 = w - size - 6 * s, y0 = h - size - 6 * s;
     // frame: League's dark square with a gold edge
     glDisable(GL_TEXTURE_2D);
@@ -856,11 +918,11 @@ static void draw_minimap(int w, int h) {
 // Inventory: League's item panel right of the ability bar, six slots (keys 1-6) and the gold counter
 // ------------------------------------------------------------------------------------------------
 static void draw_inventory(int w, int h, HDC dc) {
+    g_gold_px[2] = 0;
     if (!g_hud.set || g_gold < 0) return;
-    float s = hud_scale(h);
+    float s = hud_scale(w, h);
     float pw = 577 * s, iw = 243 * s, ih = 173 * s;
-    float ix = (w - pw) / 2 + 50 * s + pw + 2 * s, iy = h - ih;
-    if (!g_rooms.empty()) ix = std::min(ix, w - 256 * s - iw - 4 * s);   // keep clear of the minimap
+    float ix = hud_px(w, h) + pw + 2 * s, iy = h - ih;   // hud_px keeps this clear of the minimap
     if (tex("inv_panel")) image("inv_panel", ix, iy, iw, ih);
     else { glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.92f); rect(ix, iy, iw, ih); }
     Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
@@ -887,7 +949,11 @@ static void draw_inventory(int w, int h, HDC dc) {
     }
     // gold: League's coin frame in the strip under the slots
     float gx = ix + 22 * s, gy = iy + 132 * s, gw = 198 * s, gh = 33 * s;
+    g_gold_px[0] = gx; g_gold_px[1] = gy; g_gold_px[2] = gw; g_gold_px[3] = gh;
+    POINT mp;
+    bool over = g_wnd && GetCursorPos(&mp) && ScreenToClient(g_wnd, &mp) && mp.x >= gx && mp.x <= gx + gw && mp.y >= gy && mp.y <= gy + gh;
     if (tex("gold_frame")) image("gold_frame", gx, gy, gw, gh);
+    if (over || g_shop_set) { glDisable(GL_TEXTURE_2D); glColor4f(1, 0.85f, 0.45f, over ? 0.18f : 0.1f); rect(gx, gy, gw, gh); }
     char buf[32]; snprintf(buf, sizeof buf, "%d", g_gold);
     text(dc, num, buf, gx + 76 * s, gy + gh / 2, 0, 1.0f, 0.86f, 0.42f);
 }
@@ -921,7 +987,7 @@ static std::vector<std::string> wrap(HDC dc, Font& f, const std::string& body, i
 
 // League style box whose bottom edge sits 14 points above `top`, centred on cx; body lines split on \n
 static void tooltip_box(int w, int h, HDC dc, float cx, float top, const std::string& tip_title, const std::string& tip_body) {
-    float s = h / 1080.0f * 1.15f;
+    float s = hud_scale(w, h);
     Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
     Font& body = font(dc, 0, std::max(9, (int)(13 * s)));
     int bw = (int)(330 * s), pad = (int)(10 * s);
@@ -945,9 +1011,166 @@ static void tooltip_box(int w, int h, HDC dc, float cx, float top, const std::st
     }
 }
 
+// ------------------------------------------------------------------------------------------------
+// Shop: League's item shop window. Item grid by section on the left, the selected item's details and Buy on the right.
+// ------------------------------------------------------------------------------------------------
+static bool inside(const float* r, long x, long y) { return r[2] > 0 && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+
+static void frame_box(float x, float y, float bw, float bh, float s, float a = 0.96f) {
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.01f, 0.04f, 0.05f, a);
+    rect(x, y, bw, bh);
+    glColor4f(0.72f, 0.6f, 0.33f, 1); glLineWidth(std::max(1.0f, 1.5f * s));
+    glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + bh); glVertex2f(x, y + bh); glEnd();
+}
+
+static void outline(float x, float y, float bw, float bh, float r, float g, float b, float a, float lw) {
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(r, g, b, a); glLineWidth(lw);
+    glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + bh); glVertex2f(x, y + bh); glEnd();
+}
+
+static void draw_shop(int w, int h, HDC dc) {
+    g_shop_px[2] = g_buy_px[2] = g_close_px[2] = 0;
+    for (auto& e : g_shop) e.px[2] = 0;
+    if (!g_shop_set) return;
+    g_shop_vis = true;
+    float s = hud_scale(w, h);
+    const int COLS = 10;
+    float pad = 14 * s, cell = 54 * s, icon = 44 * s, row = 68 * s, head = 26 * s, titleh = 34 * s, foot = 30 * s;
+    float gridw = COLS * cell, detw = 300 * s;
+    // height: title + per section a header and its rows + footer
+    float gh = 0; int n = 0;
+    for (size_t i = 0; i <= g_shop.size(); i++) {
+        if (i == g_shop.size() || g_shop[i].header) {
+            if (n) gh += ((n + COLS - 1) / COLS) * row;
+            n = 0;
+            if (i < g_shop.size()) gh += head;
+        } else n++;
+    }
+    float bw = pad * 3 + gridw + detw, bh = titleh + gh + foot + pad;
+    float top = hud_top(w, h);
+    float scale_fit = std::min(1.0f, (top - 8) / bh);   // very short windows: squeeze the rows
+    if (scale_fit < 1) { row *= scale_fit; head *= scale_fit; bh = titleh + gh * scale_fit + foot + pad; }
+    float x0 = std::max(4.0f, (w - bw) / 2), y0 = std::max(4.0f, (top - bh) / 2);
+    g_shop_px[0] = x0; g_shop_px[1] = y0; g_shop_px[2] = bw; g_shop_px[3] = bh;
+    frame_box(x0, y0, bw, bh, s);
+    Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
+    Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
+    POINT mp; long mx = -1, my = -1;
+    if (g_wnd && GetCursorPos(&mp) && ScreenToClient(g_wnd, &mp)) { mx = mp.x; my = mp.y; }
+
+    text(dc, title, "Shop", x0 + pad, y0 + titleh / 2 + 2 * s, 0, 0.96f, 0.86f, 0.55f);
+    char gbuf[32]; snprintf(gbuf, sizeof gbuf, "%d gold", std::max(0, g_gold));
+    text(dc, title, gbuf, x0 + pad + gridw, y0 + titleh / 2 + 2 * s, 2, 1.0f, 0.86f, 0.42f);
+    // close button
+    float cs = 22 * s, cx = x0 + bw - cs - 8 * s, cy = y0 + 6 * s;
+    g_close_px[0] = cx; g_close_px[1] = cy; g_close_px[2] = cs; g_close_px[3] = cs;
+    bool cover = inside(g_close_px, mx, my);
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.85f, 0.75f, 0.5f, cover ? 1.0f : 0.7f); glLineWidth(std::max(1.0f, 2 * s));
+    glBegin(GL_LINES);
+    glVertex2f(cx + 5 * s, cy + 5 * s); glVertex2f(cx + cs - 5 * s, cy + cs - 5 * s);
+    glVertex2f(cx + cs - 5 * s, cy + 5 * s); glVertex2f(cx + 5 * s, cy + cs - 5 * s);
+    glEnd();
+
+    // grid
+    float gx = x0 + pad, y = y0 + titleh;
+    int col = 0;
+    for (auto& e : g_shop) {
+        if (e.header) {
+            if (col) { y += row; col = 0; }
+            text(dc, small, e.title.c_str(), gx, y + head * 0.55f, 0, 0.78f, 0.72f, 0.55f);
+            glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.35f);
+            rect(gx, y + head - 3 * s, gridw - 8 * s, std::max(1.0f, s));
+            y += head;
+            continue;
+        }
+        float ix = gx + col * cell, iy = y + 2 * s;
+        float isz = std::min(icon, row - 22 * s);
+        e.px[0] = ix; e.px[1] = iy; e.px[2] = isz; e.px[3] = isz;
+        bool afford = e.flags & 1, sel = e.flags & 2, owned = e.flags & 4, hover = inside(e.px, mx, my);
+        if (tex(e.icon.c_str())) image(e.icon.c_str(), ix, iy, isz, isz);
+        else { glDisable(GL_TEXTURE_2D); glColor4f(0.2f, 0.2f, 0.2f, 1); rect(ix, iy, isz, isz); }
+        if (!afford) { glDisable(GL_TEXTURE_2D); glColor4f(0, 0, 0, 0.55f); rect(ix, iy, isz, isz); }
+        if (sel) outline(ix - 2 * s, iy - 2 * s, isz + 4 * s, isz + 4 * s, 1.0f, 0.85f, 0.4f, 1, std::max(1.0f, 2.5f * s));
+        else if (hover) outline(ix - 1, iy - 1, isz + 2, isz + 2, 0.95f, 0.95f, 0.9f, 0.9f, std::max(1.0f, 1.5f * s));
+        else if (owned) outline(ix - 1, iy - 1, isz + 2, isz + 2, 0.35f, 0.75f, 0.95f, 0.9f, std::max(1.0f, 1.5f * s));
+        char buf[16]; snprintf(buf, sizeof buf, "%d", e.price);
+        text(dc, small, buf, ix + isz / 2, iy + isz + 9 * s, 1, afford ? 1.0f : 0.6f, afford ? 0.86f : 0.55f, afford ? 0.42f : 0.5f);
+        if (++col == COLS) { col = 0; y += row; }
+    }
+    if (!g_shop_msg.empty())
+        text(dc, small, g_shop_msg.c_str(), gx, y0 + bh - foot / 2 - 2 * s, 0, 1.0f, 0.55f, 0.45f);
+    else
+        text(dc, small, "Left-click: details   Right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s, 0, 0.6f, 0.62f, 0.6f);
+
+    // details
+    float dx = x0 + pad * 2 + gridw, dy = y0 + titleh, dw = detw, dh = bh - titleh - pad;
+    glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.9f); rect(dx, dy, dw, dh);
+    if (!g_shop_sel.set) {
+        text(dc, small, "Pick an item", dx + dw / 2, dy + dh / 2, 1, 0.6f, 0.62f, 0.6f);
+        return;
+    }
+    float p = 10 * s, big = 56 * s;
+    image(g_shop_sel.icon.c_str(), dx + p, dy + p, big, big);
+    text(dc, title, g_shop_sel.title.c_str(), dx + p * 2 + big, dy + p + big * 0.3f, 0, 0.96f, 0.86f, 0.55f);
+    char pbuf[32]; snprintf(pbuf, sizeof pbuf, "%d", g_shop_sel.price);
+    bool can = g_shop_sel.flags & 1;
+    text(dc, title, pbuf, dx + p * 2 + big, dy + p + big * 0.75f, 0, can ? 1.0f : 0.85f, can ? 0.86f : 0.4f, can ? 0.42f : 0.35f);
+    float ly = dy + p * 2 + big;
+    // recipe
+    if (!g_shop_sel.from.empty()) {
+        text(dc, small, "Builds from", dx + p, ly + 6 * s, 0, 0.7f, 0.68f, 0.6f);
+        ly += 14 * s;
+        float fx = dx + p, fs = 32 * s;
+        size_t a = 0;
+        while (a < g_shop_sel.from.size()) {
+            size_t b = g_shop_sel.from.find(',', a);
+            std::string id = g_shop_sel.from.substr(a, b == std::string::npos ? std::string::npos : b - a);
+            bool own = !id.empty() && id.back() == '*';
+            if (own) id.pop_back();
+            image(id.c_str(), fx, ly, fs, fs, own ? 1.0f : 0.8f);
+            if (own) outline(fx - 1, ly - 1, fs + 2, fs + 2, 0.35f, 0.75f, 0.95f, 1, std::max(1.0f, 1.5f * s));
+            fx += fs + 6 * s;
+            if (b == std::string::npos) break;
+            a = b + 1;
+        }
+        ly += fs + 8 * s;
+    }
+    // stats and passives
+    float bby = dy + dh - 44 * s;
+    auto lines = wrap(dc, small, g_shop_sel.body, (int)(dw - 2 * p));
+    float lh = small.px * 1.3f;
+    for (auto& ln : lines) {
+        if (ly + lh > bby - 4 * s) break;
+        bool gold = !ln.empty() && ln[0] == '>';
+        text(dc, small, gold ? ln.c_str() + 1 : ln.c_str(), dx + p, ly + lh * 0.5f, 0, gold ? 0.95f : 0.85f, gold ? 0.8f : 0.88f,
+             gold ? 0.4f : 0.86f);
+        ly += lh;
+    }
+    // Buy
+    float bbw = dw - 2 * p, bbh = 34 * s, bbx = dx + p;
+    g_buy_px[0] = bbx; g_buy_px[1] = bby; g_buy_px[2] = bbw; g_buy_px[3] = bbh;
+    bool bover = inside(g_buy_px, mx, my);
+    glDisable(GL_TEXTURE_2D);
+    if (can) glColor4f(bover ? 0.32f : 0.22f, bover ? 0.27f : 0.19f, bover ? 0.14f : 0.1f, 1);
+    else glColor4f(0.12f, 0.12f, 0.12f, 1);
+    rect(bbx, bby, bbw, bbh);
+    outline(bbx, bby, bbw, bbh, 0.72f, 0.6f, 0.33f, can ? 1.0f : 0.4f, std::max(1.0f, 1.5f * s));
+    char bl[48]; snprintf(bl, sizeof bl, "Buy  %d", g_shop_sel.price);
+    text(dc, title, bl, bbx + bbw / 2, bby + bbh / 2, 1, can ? 1.0f : 0.5f, can ? 0.9f : 0.5f, can ? 0.6f : 0.5f);
+}
+
 static void draw_tooltip(int w, int h, HDC dc, HWND wnd) {
     POINT p;
     if (!wnd || !GetCursorPos(&p) || !ScreenToClient(wnd, &p)) return;
+    for (auto& e : g_shop) {
+        if (e.header || e.title.empty() || !inside(e.px, p.x, p.y)) continue;
+        tooltip_box(w, h, dc, e.px[0] + e.px[2] / 2, e.px[1], e.title, e.body);
+        return;
+    }
+    if (g_shop_vis && inside(g_shop_px, p.x, p.y)) return;   // no world tooltips through the shop
     for (int i = 0; i < 7; i++) {
         const Slot& sl = g_slots[i];
         const float* r = g_slot_px[i];
@@ -988,12 +1211,32 @@ static int l_clicked(lua_State* L) {
     return 1;
 }
 
+static void shop_event(int kind, int idx) {
+    if (g_shop_events.size() < 32) { g_shop_events.push_back(kind); g_shop_events.push_back(idx); }
+}
+
 static void poll_click() {
     if (!g_wnd) return;
-    bool down = (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+    bool swap = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    bool down = (GetAsyncKeyState(swap ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+    bool rdown = (GetAsyncKeyState(swap ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
+    if (rdown && !g_rmb_prev && g_shop_vis) {   // right-click an item in the shop: buy it
+        POINT p;
+        if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p))
+            for (size_t i = 0; i < g_shop.size(); i++)
+                if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) shop_event(3, (int)i);
+    }
+    g_rmb_prev = rdown;
     if (down && !g_lmb_prev) {
         POINT p;
         if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
+            if (inside(g_gold_px, p.x, p.y)) shop_event(1, 0);
+            if (g_shop_vis) {
+                if (inside(g_close_px, p.x, p.y)) shop_event(5, 0);
+                else if (inside(g_buy_px, p.x, p.y)) shop_event(4, 0);
+                else for (size_t i = 0; i < g_shop.size(); i++)
+                    if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) shop_event(2, (int)i);
+            }
             for (int i = 0; i < 7; i++) {
                 const float* b = g_plus_px[i];
                 if (b[2] > 0 && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]) g_click_slot = i;
@@ -1004,11 +1247,14 @@ static void poll_click() {
     g_lmb_prev = down;
 }
 
-// hit() -> slot index under the mouse (-1 none; 0-6 abilities, 7-12 inventory), and 1 when it is that slot's level-up button
+// hit() -> slot index under the mouse (-1 none; 0-6 abilities, 7-12 inventory, 20 gold counter, 21 shop window), and 1
+// when it is that slot's level-up button
 static int l_hit(lua_State* L) {
     POINT p;
     int idx = -1, plus = 0;
     if (g_wnd && GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
+        if (g_shop_vis && inside(g_shop_px, p.x, p.y)) idx = 21;   // the shop window
+        if (idx < 0 && inside(g_gold_px, p.x, p.y)) idx = 20;      // the gold counter
         for (int i = 0; i < 7 && idx < 0; i++) {
             const float* b = g_plus_px[i];
             if (b[2] > 0 && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]) { idx = i; plus = 1; }
@@ -1090,7 +1336,7 @@ static void draw_unit_bars(HDC dc) {
 
 static void draw_boss_bar(int w, int h, HDC dc) {
     if (!g_boss.set) return;
-    float s = hud_scale(h);
+    float s = hud_scale(w, h);
     float bw = 420 * s, bh = 16 * s, pad = std::max(1.0f, 2 * s);
     float x = (w - bw) / 2, y = 30 * s;
     float f = std::max(0.0f, std::min(1.0f, g_boss.frac)), lost = std::max(f, std::min(1.0f, g_boss.lost));
@@ -1127,6 +1373,7 @@ void overlay_screen(int w, int h, HDC dc) {
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     g_wnd = WindowFromDC(dc);
     poll_click();
+    g_shop_vis = false;   // draw_shop sets it again while the shop is open
     draw_fx(1, false);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     draw_unit_bars(dc);
@@ -1135,6 +1382,7 @@ void overlay_screen(int w, int h, HDC dc) {
     draw_hud(w, h, dc);
     draw_inventory(w, h, dc);
     draw_boss_bar(w, h, dc);
+    draw_shop(w, h, dc);
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));
     if (g_cursor) draw_cursor(w, h, WindowFromDC(dc));
     glDisable(GL_BLEND);
