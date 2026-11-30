@@ -4152,24 +4152,27 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
 end, "postUpdate")
 
 addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
+    -- Never return the reply: Afterbirth+ converts a string returned from MC_EXECUTE_CMD with lua_tolstring on the
+    -- wrong stack slot and crashes (isaac-ng.exe RVA 0x1dc73d). print() shows it in the console instead.
+    local function say(msg) print(msg); log(msg) end
     log("console command:", cmd, params)
     if cmd == "aatrox" or cmd == "pyke" or cmd == "kogmaw" then
         forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
-        return cmd .. " controls " .. (forceChamp and "on" or "off")
+        say(cmd .. " controls " .. (forceChamp and "on" or "off"))
     elseif cmd == "sndtest" then   -- sndtest <League sound name>: play it and report its id
         local name = params ~= "" and params or "sfx_Aatrox_AatroxQ1_OnCast_all"
         local id = play(name)
-        return name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and SFX:IsPlaying(id))
+        say(name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and SFX:IsPlaying(id)))
     elseif cmd == "campitch" then   -- tune the model camera's elevation live: campitch 56 (no number: back to default)
         if native and native.camera then native.camera(tonumber(params)) end
-        return "model camera pitch " .. (tonumber(params) and params or "default")
+        say("model camera pitch " .. (tonumber(params) and params or "default"))
     elseif cmd == "aatroxxp" then
         gainXp(getPlayer(), tonumber(params) or 280)
-        return "Aatrox level " .. A.level
+        say("Aatrox level " .. A.level)
     elseif cmd == "autoaatrox" then
         autoAatrox = not autoAatrox
         saveSettings()
-        return "Auto-start as Aatrox " .. (autoAatrox and "on" or "off")
+        say("Auto-start as Aatrox " .. (autoAatrox and "on" or "off"))
     end
 end, "command")

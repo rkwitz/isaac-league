@@ -152,21 +152,50 @@ def event_names(champ_dir, champ):
     return sorted(names)
 
 
+# Isaac (32-bit, no large-address flag: 2 GB) keeps every sample of sounds.xml in memory. At 44.1 kHz with stereo
+# Pyke the League sounds came to ~500 MB, and the ones loaded after Aatrox's played silent. 22.05 kHz mono is a
+# third of that and still clear for League's effects and voices.
+RATE, CHANNELS = 22050, 1
+
+
+def to_isaac_wav(src, wav, tmp):
+    """Any audio file -> 16-bit PCM WAV at RATE/CHANNELS with a bare fmt + data header."""
+    raw = pathlib.Path(tmp) / "x.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-acodec", "pcm_s16le", "-ar", str(RATE),
+                    "-ac", str(CHANNELS), str(raw)], check=True)
+    # ffmpeg adds a LIST/INFO chunk naming its version; newer ffmpeg (Lavf63) writes an odd-length ISFT entry there.
+    # Isaac's own WAV reader only needs fmt + data, so write exactly that.
+    import wave
+    with wave.open(str(raw), "rb") as r:
+        params, frames = r.getparams(), r.readframes(r.getnframes())
+    with wave.open(str(wav), "wb") as w:
+        w.setparams(params)
+        w.writeframes(frames)
+
+
 def wem_to_wav(wem, wav, tmp):
     from wem2ogg import wem_to_ogg
     ogg = pathlib.Path(tmp) / "x.ogg"
     ogg.write_bytes(wem_to_ogg(wem))
-    raw = pathlib.Path(tmp) / "x.wav"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ogg), "-acodec", "pcm_s16le", "-ar", "44100",
-                    str(raw)], check=True)
-    # Rewrite as a bare fmt + data WAV. ffmpeg adds a LIST/INFO chunk naming its version; newer ffmpeg (Lavf63)
-    # writes an odd-length ISFT entry there, and Isaac then plays the sound silent (Kog'Maw's first export).
+    to_isaac_wav(ogg, wav, tmp)
+
+
+def resample_existing():
+    """Re-encode every already generated WAV to RATE/CHANNELS in place (no League files needed)."""
     import wave
-    with wave.open(str(raw), "rb") as src:
-        params, frames = src.getparams(), src.readframes(src.getnframes())
-    with wave.open(str(wav), "wb") as dst:
-        dst.setparams(params)
-        dst.writeframes(frames)
+    root = REPO / "mod" / "resources" / "sfx" / "generated"
+    done = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for wav in sorted(root.glob("*/*.wav")):
+            with wave.open(str(wav), "rb") as r:
+                if r.getframerate() == RATE and r.getnchannels() == CHANNELS:
+                    continue
+            src = pathlib.Path(tmp) / "in.wav"
+            shutil.copyfile(wav, src)
+            to_isaac_wav(src, wav, tmp)
+            done += 1
+    total = sum(f.stat().st_size for f in root.glob("*/*.wav"))
+    print(f"re-encoded {done} files; all generated sounds now {total / 1e6:.0f} MB")
 
 
 def voice_files(champ_dir, champ, league, locale):
@@ -309,7 +338,10 @@ def main():
     ap.add_argument("--list", action="store_true", help="only print events and how many variations each has")
     ap.add_argument("--shared", action="store_true", help="League's shared HUD/gameplay sounds instead of a champion")
     ap.add_argument("--xml-only", action="store_true", help="only rebuild mod/content/sounds.xml from the generated parts")
+    ap.add_argument("--resample", action="store_true", help="only re-encode the already generated WAVs to RATE/CHANNELS")
     args = ap.parse_args()
+    if args.resample:
+        return resample_existing()
     if args.xml_only:
         return write_sounds_xml()
     if args.shared:
