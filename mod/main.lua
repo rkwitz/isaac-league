@@ -1207,6 +1207,7 @@ local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / BASE[CH
 addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, source, countdown)
     local player = ent:ToPlayer()
     if not player or not isAatrox(player) or H.dead then return nil end
+    S.hurtFrame = Isaac.GetFrameCount()   -- onRender keeps drawing through the blink that follows a hit
     if CHAMP == "kogmaw" and KG.zombie() then return false end   -- already dead: Icathian Surprise
     local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
     local fromShield = math.min(H.shield, dmg)
@@ -4017,12 +4018,12 @@ local function onRender()
         if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
         -- Isaac's loading screens (the floor-to-floor nightmare and the run's start) don't draw the room, so Isaac's
         -- own player isn't rendered: no MC_POST_PLAYER_RENDER this frame means the champion and HUD stay hidden too.
-        -- Only a long gap counts: Isaac also skips the player's render on alternate frames while it blinks after a hit,
-        -- and hiding on those frames made the champion and the whole HUD flicker whenever he took damage.
+        -- Except while he blinks after a hit: Isaac skips the player's render on alternate frames then, and hiding on
+        -- those frames made the champion and the whole HUD flicker. S.hurtFrame is set by the damage callback.
         local rendered = S.playerRendered
         S.playerRendered = false
-        S.playerRenderMiss = rendered and 0 or (S.playerRenderMiss or 0) + 1
-        if S.playerRenderSeen and S.playerRenderMiss > 8 then return end
+        local blinking = Isaac.GetFrameCount() - (S.hurtFrame or -1e9) < 150   -- 2.5 s, longer than Isaac's i-frames
+        if S.playerRenderSeen and not rendered and not blinking then return end
         if not player.Visible then return end
         -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
         -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
