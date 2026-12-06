@@ -319,16 +319,22 @@ local function followPath(player, goal)
     local stale = S.path == nil or S.pathGoal == nil or S.pathGoal:Distance(goal) > 12 or S.pathFlying ~= flying
         or (S.stuck or 0) > 12
     if stale and frame - (S.pathFrame or -99) >= 3 then
+        -- stuck on a corner: replanning alone gives the same shortcut, so follow the plain cell-by-cell path for a
+        -- second instead of pulling it tight
+        if (S.stuck or 0) > 12 then S.pathRawUntil = frame + 30 end
         refreshHazards(room)
         S.path, S.pathGoal, S.pathFrame, S.pathFlying, S.stuck = findPath(room, player.Position, goal, flying), goal, frame, flying, 0
     end
     local path = S.path
     if not path or #path == 0 then return goal, true end   -- unreachable: head straight at it
-    -- pull the path tight: aim at the farthest waypoint in a clear straight line
-    for k = #path, 2, -1 do
-        if clearLine(room, player.Position, path[k], flying, player.Size * 0.8) then
-            for _ = 1, k - 1 do table.remove(path, 1) end
-            break
+    -- pull the path tight: aim at the farthest waypoint in a clear straight line, with room for his whole body
+    -- (a thinner check let shortcuts graze rock corners and pin him there)
+    if frame >= (S.pathRawUntil or -1) then
+        for k = #path, 2, -1 do
+            if clearLine(room, player.Position, path[k], flying, player.Size + 4) then
+                for _ = 1, k - 1 do table.remove(path, 1) end
+                break
+            end
         end
     end
     if #path > 1 and player.Position:Distance(path[1]) < 10 then table.remove(path, 1) end
