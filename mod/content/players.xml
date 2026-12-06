@@ -1,8 +1,9 @@
 <!-- Aatrox, Pyke and Kog'Maw as selectable characters. Their portraits and name images come from your own League files
      (scripts/export_select.py writes them to resources/gfx/generated/select/, git-ignored). The in-game body is the
-     native 3D model; the skin here is only Isaac's fallback sprite. -->
-<players root="gfx/characters/costumes/" portraitroot="gfx/generated/select/" bigportraitroot="gfx/generated/select/" nameimageroot="gfx/generated/select/">
-	<player name="Aatrox" skin="character_001_isaac_red.png" portrait="aatrox_portrait.png" bigportrait="aatrox_bigportrait.png" nameimage="aatrox_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
-	<player name="Pyke" skin="character_001_isaac_red.png" portrait="pyke_portrait.png" bigportrait="pyke_bigportrait.png" nameimage="pyke_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
-	<player name="KogMaw" skin="character_001_isaac_red.png" portrait="kogmaw_portrait.png" bigportrait="kogmaw_bigportrait.png" nameimage="kogmaw_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+     native 3D model; the skin is our own blank image (gfx/placeholder/league_blank.png) so Isaac's own body can't show,
+     not even for the frames before the mod hides it when a champion spawns. -->
+<players root="gfx/placeholder/" portraitroot="gfx/generated/select/" bigportraitroot="gfx/generated/select/" nameimageroot="gfx/generated/select/">
+	<player name="Aatrox" skin="league_blank.png" portrait="aatrox_portrait.png" bigportrait="aatrox_bigportrait.png" nameimage="aatrox_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Pyke" skin="league_blank.png" portrait="pyke_portrait.png" bigportrait="pyke_bigportrait.png" nameimage="pyke_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="KogMaw" skin="league_blank.png" portrait="kogmaw_portrait.png" bigportrait="kogmaw_bigportrait.png" nameimage="kogmaw_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

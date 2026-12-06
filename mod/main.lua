@@ -305,6 +305,8 @@ local function findPath(room, from, to, flying)
     local path = {}
     for _, i in ipairs(cells) do path[#path + 1] = room:GetGridPosition(i) end
     if exact then path[#path] = to end
+    -- an open door (S.throughDoor): walk the last step into it even if its cell reads as blocked
+    if not exact and S.doorGoal and S.doorGoal:Distance(to) < 1 then path[#path + 1] = to end
     if #path == 0 then path[1] = to end
     return path
 end
@@ -2961,6 +2963,22 @@ local function onPlayerRender(_, player, offset)
 end
 addCallback(ModCallbacks.MC_POST_PLAYER_RENDER, onPlayerRender, "playerRender")
 
+-- A move order just in front of an open door goes through it, as walking into it does in Isaac: the click is moved
+-- onto the door itself (its cell is walkable), so he keeps going until he touches it. Stored on S, not as a new local
+-- (main.lua's top level is near Lua's 200-local limit).
+function S.throughDoor(pos)
+    local room = game:GetRoom()
+    for slot = 0, DoorSlot.NUM_DOOR_SLOTS - 1 do
+        local door = room:GetDoor(slot)
+        if door and door:IsOpen() and pos:Distance(door.Position) <= 60 then
+            S.doorGoal = door.Position
+            return door.Position
+        end
+    end
+    S.doorGoal = nil
+    return pos
+end
+
 local function onPlayerUpdate(_, player)
     if player.Index ~= getPlayer().Index or not isAatrox(player) then return end
     local ci = player.ControllerIndex
@@ -3007,7 +3025,7 @@ local function onPlayerUpdate(_, player)
             S.moveTarget = nil
         else
             S.clickTarget = nil
-            S.attackTarget, S.moveTarget = nil, pos
+            S.attackTarget, S.moveTarget = nil, S.throughDoor(pos)
             if not S.rightWasDown then showMarker(pos) end
         end
     end
@@ -3032,7 +3050,7 @@ local function onPlayerUpdate(_, player)
             S.attackTarget, S.moveTarget, S.attackMove = e, nil, nil
             S.clickTarget, S.clickFrame, S.clickPos = e, game:GetFrameCount(), nil
         else
-            S.attackTarget, S.moveTarget, S.attackMove = nil, pos, true
+            S.attackTarget, S.moveTarget, S.attackMove = nil, S.throughDoor(pos), true
             showMarker(pos)
         end
     end
@@ -3999,9 +4017,12 @@ local function onRender()
         if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
         -- Isaac's loading screens (the floor-to-floor nightmare and the run's start) don't draw the room, so Isaac's
         -- own player isn't rendered: no MC_POST_PLAYER_RENDER this frame means the champion and HUD stay hidden too.
+        -- Only a long gap counts: Isaac also skips the player's render on alternate frames while it blinks after a hit,
+        -- and hiding on those frames made the champion and the whole HUD flicker whenever he took damage.
         local rendered = S.playerRendered
         S.playerRendered = false
-        if S.playerRenderSeen and not rendered then return end
+        S.playerRenderMiss = rendered and 0 or (S.playerRenderMiss or 0) + 1
+        if S.playerRenderSeen and S.playerRenderMiss > 8 then return end
         if not player.Visible then return end
         -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
         -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
