@@ -1381,7 +1381,6 @@ void overlay_screen(int w, int h, HDC dc) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     g_wnd = WindowFromDC(dc);
-    poll_click();
     g_shop_vis = false;   // draw_shop sets it again while the shop is open
     draw_fx(1, false);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1392,6 +1391,9 @@ void overlay_screen(int w, int h, HDC dc) {
     draw_inventory(w, h, dc);
     draw_boss_bar(w, h, dc);
     draw_shop(w, h, dc);
+    // clicks after drawing: the shop's item boxes are laid out by draw_shop each frame (Lua sends a fresh list), so
+    // before it ran they were all empty and a click on an item never selected it (no details or build path)
+    poll_click();
     if (g_hud.set) draw_tooltip(w, h, dc, WindowFromDC(dc));
     if (g_cursor) draw_cursor(w, h, WindowFromDC(dc));
     glDisable(GL_BLEND);

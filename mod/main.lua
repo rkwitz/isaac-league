@@ -4023,7 +4023,14 @@ local function onRender()
         local gf = game:GetFrameCount()
         if gf ~= S.renderGameFrame then S.renderGameFrame, S.stalledRenders = gf, 0
         else S.stalledRenders = (S.stalledRenders or 0) + 1 end
-        if S.stalledRenders > 6 then return end   -- ~0.1 s with no game update: loading screen or boss intro
+        -- Isaac updates at 30 per second and renders at 60, so one render without a new game frame is normal; three
+        -- in a row means the game stopped (loading screen or boss intro). Waiting longer drew him over the screen.
+        if S.stalledRenders > 2 then return end
+        -- a new floor fades in from the loading screen while the room already updates: stay hidden for that
+        if S.levelFade then
+            if game:GetRoom():GetFrameCount() < 20 then return end
+            S.levelFade = nil
+        end
         -- Isaac's loading screens (the floor-to-floor nightmare and the run's start) don't draw the room, so Isaac's
         -- own player isn't rendered: no MC_POST_PLAYER_RENDER this frame means the champion and HUD stay hidden too.
         -- Except while he blinks after a hit: Isaac skips the player's render on alternate frames then, and hiding on
@@ -4137,6 +4144,7 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     if A.PK then PY.newRoom(getPlayer()) end   -- after the clear: it remakes camouflage's look
     A.P.readyFx, A.P.activateFx, A.R.speedFx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
 end, "newRoom")
+addCallback(ModCallbacks.MC_POST_NEW_LEVEL, function() S.levelFade = true end, "newLevel")   -- see onRender
 addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     local raw = resolveAatrox()
     local player = getPlayer()
