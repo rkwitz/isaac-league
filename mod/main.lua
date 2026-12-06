@@ -758,7 +758,9 @@ function vfx(key, o)
 end
 local function vfxStop(id)
     if id and hasVfx() then IsaacLeagueNative.vfxstop(id) end
-    if id then VFX[id] = nil end
+    -- its particles live on after the stop (trails, puddles): keep the system on its spot a while longer, or the
+    -- leftovers stay at a fixed screen position and slide with the view when the room scrolls (Kog'Maw's E)
+    if id and VFX[id] then VFX[id].left = frames(4) end
 end
 local function vfxKill(id)   -- gone at once, particles and all
     if id and hasVfx() then IsaacLeagueNative.vfxkill(id) end
@@ -2281,7 +2283,7 @@ end
 local function addPuddle(pos, dir)
     local E = A.KG.E
     local p = { pos = pos, left = frames(KGD.E.trail) }
-    p.vfx = vfx("KogMaw_E_zone_green", { pos = pos, dir = dir, track = KGD.E.trail + 0.5 })
+    p.vfx = vfx("KogMaw_E_zone_green", { pos = pos, dir = dir, track = KGD.E.trail + 4 })
     if not p.vfx then fx("e_waterwave", pos, { w = KGD.E.width * 1.4, life = KGD.E.trail, layer = 0, a = 0.7, col = { 0.6, 1, 0.5 } }) end
     E.trail[#E.trail + 1] = p
 end
