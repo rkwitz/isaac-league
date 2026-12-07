@@ -108,7 +108,12 @@ def main():
         rel = rel.lower()
         p = wad / rel
         if not _is_file(p):   # names too long for Windows stay under unknown/<path hash>
-            p = wad / "unknown" / xxhash.xxh64(rel.encode()).hexdigest()
+            h = xxhash.xxh64(rel.encode()).hexdigest()
+            p = wad / "unknown" / h
+            if not _is_file(p):   # or cdtb shortened them to <start of the name>.<path hash>.bin (Xerath)
+                short = glob.glob(str(wad / pathlib.PurePosixPath(rel).parent / f"*.{h}.bin"))
+                if short:
+                    p = pathlib.Path(short[0])
         if _is_file(p) and str(p) not in linked:
             linked.append(str(p))
     for f in linked:

@@ -32,7 +32,7 @@ from pyritofile import skn as _skn  # noqa: E402
 # initialSubmeshShadowsToHide), approximated for a fixed-function renderer: a glow pass (additive, the mask's
 # glowing parts tinted by the material's Color or its gradient, times a scrolling detail channel) and Aatrox's
 # banner, a see-through scrolling flame cape with no body texture and no shadow.
-SKIN_SCALE = {"aatrox": 1.09, "kogmaw": 0.7}   # skin0.bin skinMeshProperties.skinScale
+SKIN_SCALE = {"aatrox": 1.09, "kogmaw": 0.7, "xerath": 1.7}   # skin0.bin skinMeshProperties.skinScale
 MATERIALS = {
     "aatrox": {
         # Aatrox_VFXBase_inst: Aatrox_Base_R_body_mask through gradient_test_01, pulsing (Pulse_Rate 3, Pulse_Max 0.4)

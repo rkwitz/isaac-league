@@ -83,6 +83,33 @@ health the target has left, double below 40%. Each shot within 8 s costs 40 more
 
 Effects are his own League particle systems (`scripts/export_vfx.py --champ kogmaw`).
 
+## 2c. Xerath's kit in Isaac
+
+Implemented in `mod/main.lua` ("Xerath" section). Numbers from `xerath.json` (patch 16.23), tooltips from League's
+`lol.stringtable`. As with Kog'Maw, his AP ratios use his bonus AD and he uses League mana (400 + 22 per level).
+
+**Auto-attack.** Ranged (525 units): an arcane bolt that flies at 2000 units/s; attack speed grows with his level.
+
+**Passive: Mana Surge.** Every 16 s his next attack that lands restores mana (30 at level 1, rising by League's
+level breakpoints), double against bosses and champion enemies. Every enemy that dies takes 3.5 s off the cooldown.
+
+**Q: Arcanopulse.** Hold Q to charge: range grows from 750 to 1500 over 1.5 s while he slows himself 20%, plus 10%
+every 0.5 s up to 50%. Release fires a 145-wide beam after 0.5 s that hits everything in the line. Holding past
+3 s cancels it and refunds half the mana.
+
+**W: Eye of Destruction.** A blast lands 0.5 s after the cast (250 radius). The 100-unit centre deals 1.667x damage
+and slows 55-85% decaying to the normal 25% over 2.5 s.
+
+**E: Shocking Orb.** Hits the first enemy and stuns it for 0.5 s + 0.17 s per 100 units between him and it, clamped
+to 0.75-2.25 s (our reading of the bin's StunScaling values).
+
+**R: Rite of the Arcane.** Press R to root himself for up to 10 s; each further R press fires a shell at the cursor
+(3/4/5/6 shots, 0.6 s apart, 0.6 s to land, 200 radius). Each boss or champion enemy hit adds damage to the later
+shells. A right-click move order ends it early; if he fires none, half the cooldown comes back.
+
+Effects are his own League particle systems (`scripts/export_vfx.py --champ xerath`), including the skin's idle
+arcane bonds between his floating stones, spawned joint to joint with the native `vfxlink`.
+
 ## 3. How Isaac items map onto the kit
 
 General rule: **everything an item does to tears, it does to the blade instead**, and every stat has a League

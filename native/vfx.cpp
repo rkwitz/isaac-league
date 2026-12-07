@@ -1970,6 +1970,22 @@ static int l_vfx(lua_State* L) {
     lua_pushnumber(L, vfx_spawn(key, x, y, yaw, scale, flags, height, bone, tx, ty, th));
     return 1;
 }
+// Lua: IsaacLeagueNative.vfxlink(key, scale, bone, targetBone) -> id: an effect riding the model from one joint to
+// another (a skin's idleParticlesEffects: Xerath's arcane bonds between his stones), like an animation event's pair
+static int l_vfxlink(lua_State* L) {
+    const char* key = luaL_checklstring(L, 1, nullptr);
+    float scale = (float)luaL_optnumber(L, 2, 1);
+    const char* bone = luaL_optlstring(L, 3, "", nullptr);
+    const char* target = luaL_optlstring(L, 4, "", nullptr);
+    int id = vfx_spawn(key, g_mf.x_pt, g_mf.y_pt, g_mf.yaw, scale, VFX_FOLLOW_MODEL, 0, bone, NAN, 0, 0);
+    if (System* s = find_sys(id)) {
+        s->targetBone = find_joint(target);
+        place_system(*s);
+        memcpy(s->prevOrigin, s->origin, sizeof s->origin);
+    }
+    lua_pushnumber(L, id);
+    return 1;
+}
 static int l_vfxmove(lua_State* L) {
     int id = (int)luaL_checknumber(L, 1);
     bool tgt = lua_gettop(L) >= 6;
@@ -1985,6 +2001,7 @@ static int l_vfxcount(lua_State* L) { lua_pushnumber(L, (lua_Number)g_live.size(
 void vfx_register(lua_State* L) {
     lua_pushcclosure(L, l_vfx, 0); lua_setfield(L, -2, "vfx");
     lua_pushcclosure(L, l_vfxmove, 0); lua_setfield(L, -2, "vfxmove");
+    lua_pushcclosure(L, l_vfxlink, 0); lua_setfield(L, -2, "vfxlink");
     lua_pushcclosure(L, l_vfxstop, 0); lua_setfield(L, -2, "vfxstop");
     lua_pushcclosure(L, l_vfxkill, 0); lua_setfield(L, -2, "vfxkill");
     lua_pushcclosure(L, l_vfxclear, 0); lua_setfield(L, -2, "vfxclear");

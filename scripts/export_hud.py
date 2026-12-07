@@ -74,6 +74,18 @@ CHAMP_HUD = {
                "r_floor_puddle", "r_flash", "r_hit_aoering", "p_aoe_explosion", "z_hiteffect", "splash_2x2",
                "splash_2x2_yellow", "w_glow"],
     },
+    "xerath": {
+        "portrait": "xerath_circle.tex",
+        "icons": {"passive": "xerath_passive1.dds", "q": "xerath_q1.dds", "w": "xerath_w1.dds", "e": "xerath_e1.dds",
+                  "r": "xerath_r1.dds"},
+        "indicators": {"w_targetring": "skins/base/particles/xerath_base_w_targetring.tex",
+                       "z_aoe_ring": "skins/base/particles/xerath_base_z_aoe_ring.tex"},
+        # fallback quads for when the League particle systems (xerath_vfx.pak) aren't there
+        "fx": ["q_beam", "q_beamenergy", "w_blastdome", "w_scorch", "w_skybeam", "z_mortar", "z_mote", "z_nova",
+               "z_rings", "z_bolts", "z_praxiswave"],
+        # the beam runs left-right in League; turned so its length runs along v like the others
+        "rotate": ["q_beam", "q_beamenergy"],
+    },
 }
 
 FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",

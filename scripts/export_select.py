@@ -36,8 +36,9 @@ from export_hud import load  # noqa: E402
 from render_champion import REPO  # noqa: E402
 
 WORKSPACE = REPO.parent
-SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex"}
-NAME = {"aatrox": "AATROX", "pyke": "PYKE", "kogmaw": "KOG'MAW"}
+SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex",
+          "xerath": "xerath_square.tex"}
+NAME = {"aatrox": "AATROX", "pyke": "PYKE", "kogmaw": "KOG'MAW", "xerath": "XERATH"}
 TITLE = {"kogmaw": "KogMaw"}   # the players.xml name, when it isn't NAME capitalized
 # Tally marks on the select page (Isaac's own 1-4 marks in charactermenu.png). Read from each champion's League base
 # stats (patch 16.1) against the League roster, the way Isaac rates its characters:
@@ -47,9 +48,12 @@ TITLE = {"kogmaw": "KogMaw"}   # the players.xml name, when it isn't NAME capita
 #           power 3 (62 AD, burst and executes)
 #   Kog'Maw life 2 (635 HP, +99 per level, the frailest, though he keeps fighting after death)
 #           speed 2 (330)   power 4 (61 AD, the fastest attacks and %max health damage)
+#   Xerath  life 1 (575 HP, +106 per level, the frailest of them, no self-healing)   speed 2 (340)
+#           power 4 (the longest-range burst: Arcanopulse, Eye of Destruction and five-shot Rite of the Arcane)
 STATS = {"aatrox": {"Life Stat": 4, "Speed Stat": 3, "Power Stat": 3},
          "pyke": {"Life Stat": 3, "Speed Stat": 2, "Power Stat": 3},
-         "kogmaw": {"Life Stat": 2, "Speed Stat": 2, "Power Stat": 4}}
+         "kogmaw": {"Life Stat": 2, "Speed Stat": 2, "Power Stat": 4},
+         "xerath": {"Life Stat": 1, "Speed Stat": 2, "Power Stat": 4}}
 TALLY = {1: (80, 480), 2: (112, 480), 3: (80, 512), 4: (112, 512)}   # XCrop, YCrop of 1-4 marks (32x32)
 GOLD = (240, 230, 210, 255)        # League's title text: warm off-white with a gold edge
 EDGE = (120, 90, 40, 255)
@@ -111,7 +115,8 @@ def wheel_face(art):
 
 
 PASSIVE = {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones"),
-           "kogmaw": ("kogmaw_icathiansurprise.dds", "Icathian Surprise")}
+           "kogmaw": ("kogmaw_icathiansurprise.dds", "Icathian Surprise"),
+           "xerath": ("xerath_passive1.dds", "Mana Surge")}
 INK = (52, 40, 40, 255)   # Isaac's menu is drawn in dark pencil on paper
 ROW0 = 760                # our cells sit below Isaac's 480x752 menu sheet
 
@@ -217,7 +222,7 @@ def menu_files(champs, arts):
     print("wrote the select menu files to", ", ".join(str(g) for g in outs))
 
 
-IDLE = {"aatrox": "aatrox_idle1", "pyke": "pyke_idle1", "kogmaw": "kogmaw_idle1"}
+IDLE = {"aatrox": "aatrox_idle1", "pyke": "pyke_idle1", "kogmaw": "kogmaw_idle1", "xerath": "xerath_idle1"}
 
 
 def model_image(champ):

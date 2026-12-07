@@ -67,6 +67,15 @@ CHAMPS = {
         "hidden": set(),
         "self_illumination": 0.7,
     },
+    # Xerath base skin: one submesh (skin0.bin: texture xerath_base_tx_cm, skinScale 1.7, selfIllumination 0.7)
+    "xerath": {
+        "base": "assets/characters/xerath/skins/base",
+        "skn": "xerath.skn",
+        "skl": "xerath.skl",
+        "textures": {"Body": "xerath_base_tx_cm.tex"},
+        "hidden": set(),
+        "self_illumination": 0.7,
+    },
 }
 
 

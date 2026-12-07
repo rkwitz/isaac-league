@@ -1,8 +1,8 @@
 # Isaac League
 
 Play League of Legends champions in The Binding of Isaac: Afterbirth+, with League controls (right-click to move,
-QWER aimed at the cursor) and every Isaac item adapted to the champion's kit. Champions: **Aatrox**, **Pyke** and
-**Kog'Maw**.
+QWER aimed at the cursor) and every Isaac item adapted to the champion's kit. Champions: **Aatrox**, **Pyke**,
+**Kog'Maw** and **Xerath**.
 
 This repo holds scripts and Lua only. It contains no League or Isaac assets: you build the sprites yourself from
 your own League install with the scripts in `scripts/`.

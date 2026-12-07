@@ -1,6 +1,6 @@
 -- Isaac League: entry point. Afterbirth+ Lua API only (see tools/LuaDocs in the Isaac install).
 --
--- League champions (Aatrox, Pyke, Kog'Maw) with League controls and their kits (Q W E R + passive).
+-- League champions (Aatrox, Pyke, Kog'Maw, Xerath) with League controls and their kits (Q W E R + passive).
 --   Right-click ground   move there (hold to keep following the cursor)
 --   Right-click enemy    walk into range and auto-attack it
 --   Q / W / E (hold, release) abilities aimed at the cursor; R casts on press
@@ -9,7 +9,7 @@
 --   hold Backspace       restart (was R)
 --   Space, Ctrl          active item, drop (unchanged)
 --   WASD, arrows         ignored (League keys)
--- Debug console: `aatrox` / `pyke` / `kogmaw` toggle that champion's controls on whatever character you're playing.
+-- Debug console: `aatrox` / `pyke` / `kogmaw` / `xerath` toggle that champion's controls on whatever character you're playing.
 
 local mod = RegisterMod("Isaac League", 1)
 local game = Game()
@@ -73,7 +73,7 @@ local C = {
 -- State
 ----------------------------------------------------------------------------------------------------
 -- Custom characters get ids after the vanilla ones; anything else means content/players.xml didn't load.
-local AATROX, PYKE, KOGMAW = -1, -1, -1
+local AATROX, PYKE, KOGMAW, XERATH = -1, -1, -1, -1
 local function resolveAatrox()
     local id = Isaac.GetPlayerTypeByName("Aatrox")
     AATROX = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
@@ -81,6 +81,8 @@ local function resolveAatrox()
     PYKE = (p ~= nil and p >= PlayerType.NUM_PLAYER_TYPES) and p or -1
     local k = Isaac.GetPlayerTypeByName("KogMaw")
     KOGMAW = (k ~= nil and k >= PlayerType.NUM_PLAYER_TYPES) and k or -1
+    local x = Isaac.GetPlayerTypeByName("Xerath")
+    XERATH = (x ~= nil and x >= PlayerType.NUM_PLAYER_TYPES) and x or -1
     return id
 end
 log("main.lua loaded; GetPlayerTypeByName('Aatrox') at load =", resolveAatrox())
@@ -117,10 +119,11 @@ local function isAatrox(player)
     if forceChamp then CHAMP = forceChamp; return true end
     if PYKE >= 0 and t == PYKE then CHAMP = "pyke"; return true end
     if KOGMAW >= 0 and t == KOGMAW then CHAMP = "kogmaw"; return true end
+    if XERATH >= 0 and t == XERATH then CHAMP = "xerath"; return true end
     if AATROX >= 0 and t == AATROX then CHAMP = "aatrox"; return true end
     return false
 end
-local CNAME = { aatrox = "Aatrox", pyke = "Pyke", kogmaw = "KogMaw" }
+local CNAME = { aatrox = "Aatrox", pyke = "Pyke", kogmaw = "KogMaw", xerath = "Xerath" }
 local function cname() return CNAME[CHAMP] or "Aatrox" end   -- as in League's sound event names
 
 ----------------------------------------------------------------------------------------------------
@@ -442,6 +445,7 @@ local BASE = {
     aatrox = { hp = 650, hpLvl = 114, regen = 3, regenLvl = 0.5, adLvl = 5, ad = 0, ms = 345 },
     pyke = { hp = 670, hpLvl = 110, regen = 7, regenLvl = 0.5, adLvl = 2, ad = 2, ms = 330 },
     kogmaw = { hp = 635, hpLvl = 99, regen = 3.75, regenLvl = 0.55, adLvl = 3.1, ad = 1, ms = 330 },
+    xerath = { hp = 575, hpLvl = 106, regen = 5.5, regenLvl = 0.55, adLvl = 3, ad = -5, ms = 340 },
 }
 local BLOOD_WELL_HP = 650 / 6           -- League HP per half heart: the champion's base HP over Isaac's 6 (set in resetKit)
 local FPS = 30
@@ -503,6 +507,7 @@ local A = {}
 local FXL = {}
 local PY = {}   -- Pyke's kit (the Pyke section below)
 local KG = {}   -- Kog'Maw's kit (the Kog'Maw section below)
+local XR = {}   -- Xerath's kit (the Xerath section below)
 local function resetKit()
     A.Q = { cd = 0, stage = 1, window = 0, windup = 0, dir = nil }
     A.W = { cd = 0, missile = nil, tethered = nil }
@@ -519,6 +524,7 @@ local function resetKit()
     BLOOD_WELL_HP = BASE[CHAMP].hp / 6
     if PY.reset then PY.reset() end
     if KG.reset then KG.reset() end
+    if XR.reset then XR.reset() end
     FXL = {}
 end
 resetKit()
@@ -730,7 +736,7 @@ end
 -- Returns an id for vfxStop, or nil when the native layer can't draw them.
 local VFX = {}                -- live world-placed effects Lua keeps in place: id -> { pos, follow, dir, target, left }
 local VFX_MODEL = { scale = C.modelScale }   -- the model's draw scale (set each render)
-local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and (CHAMP == "aatrox" or CHAMP == "pyke" or CHAMP == "kogmaw") end
+local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and (CHAMP == "aatrox" or CHAMP == "pyke" or CHAMP == "kogmaw" or CHAMP == "xerath") end
 local function vfxYaw(d) return d and math.atan(d.X, d.Y) or 0 end   -- 0 faces the camera, pi/2 faces right
 local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a target's middle, in League units
 function vfx(key, o)
@@ -1135,6 +1141,10 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
         if flag == CacheFlag.CACHE_SPEED and A.KG then player.MoveSpeed = player.MoveSpeed * (1 + KG.speedBonus()) end
         return
     end
+    if CHAMP == "xerath" then   -- Arcanopulse: charging slows him 20%, +10% every 0.5 s, up to 50%
+        if flag == CacheFlag.CACHE_SPEED and A.XR then player.MoveSpeed = player.MoveSpeed * (1 - XR.selfSlow()) end
+        return
+    end
     if CHAMP == "pyke" then
         if flag == CacheFlag.CACHE_SPEED and A.PK then   -- W's decaying burst; charging Q slows him 20%
             local m = 1 + PY.wSpeed()
@@ -1153,8 +1163,9 @@ if ModCallbacks.MC_POST_NPC_DEATH then
     addCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
         local player = getPlayer()
         if not isAatrox(player) then return end
-        if npc:IsBoss() then vo("vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
+        if npc:IsBoss() then vo(CHAMP == "xerath" and "vo_Xerath_Kill3DAscended" or "vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
         LI.onDeath(npc)   -- Death's Dance
+        if CHAMP == "xerath" and npc:IsEnemy() then XR.onKill() end   -- Mana Surge: kills cut its cooldown
         if CHAMP == "aatrox" and A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
@@ -1197,6 +1208,7 @@ end
 function autoReach(player, t)
     if CHAMP == "pyke" then return lu(PY.D.autoRange) + t.Size + player.Size end
     if CHAMP == "kogmaw" then return lu(KG.range()) + t.Size + player.Size end
+    if CHAMP == "xerath" then return lu(XR.range()) + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
@@ -1332,8 +1344,8 @@ local function tooltips(player)
         t[6] = { "Card / Pill", "Press F to use your card or pill." }
         return t
     end
-    if CHAMP == "kogmaw" then
-        KG.tooltips(player, t, fmt, rankLine)
+    if CHAMP == "kogmaw" or CHAMP == "xerath" then
+        if CHAMP == "kogmaw" then KG.tooltips(player, t, fmt, rankLine) else XR.tooltips(player, t, fmt, rankLine) end
         t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
         t[6] = { "Card / Pill", "Press F to use your card or pill." }
         return t
@@ -2595,11 +2607,701 @@ end
 end   -- Kog'Maw
 
 ----------------------------------------------------------------------------------------------------
+-- Xerath. Numbers from reference/league/xerath/data_json/xerath.json (patch 16.23), tooltip text from League's
+-- lol.stringtable (16.23). Same mapping as Kog'Maw: League "champions" are Isaac's bosses and champion enemies, AD is
+-- Isaac's Damage (3.5 = 60 AD), League HP per half heart = his base HP / 6, and with no ability power in Isaac his AP
+-- ratios use his bonus AD. He is ranged (525) with missile attacks and League mana (400 + 22 per level, 1.37 + 0.16
+-- per level per second). The Arena values in the bin ({497ae878} mode overrides) are not used.
+----------------------------------------------------------------------------------------------------
+do   -- Xerath's helpers stay local to this block: main.lua's top level is close to Lua's 200-local limit
+local XRD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 0); mana costs are [rank]
+    baseAd = 55, autoRange = 525, missileSpeed = 2000, asPerLevel = 0.0136, windup = 0.2,   -- 0.3 base - 0.1 offset
+    mana = 400, manaLvl = 22, manaRegen = 1.37, manaRegenLvl = 0.16,
+    -- XerathAscended2 (Mana Surge): every 16 s (tooltip) the next attack restores 30 + by-level breakpoints mana,
+    -- twice that against champions; kills take 3.5 s off the cooldown
+    P = { cd = 16, killRefund = 3.5, level1 = 30, champMult = 2,
+          perLevel = { { 16, 15 }, { 11, 12 }, { 7, 9 }, { 4, 6 }, { 2, 3 } } },   -- { from level, mana per level }
+    -- XerathArcanopulseChargeUp + XerathArcanopulse2: charge (castRange 750 growing to castRadius 1500 over 1.5 s, up
+    -- to the 3 s channel), slowing himself 20% (StartingSelfSlow) +10% (RampingSlow) every 0.5 s up to 50%; on
+    -- release a 0.5 s cast (Arcanopulse2 mCastTime), then a 145-wide beam hits everything in the line. Not releasing
+    -- refunds half the mana (ManaRefundFail).
+    Q = { base = { 30, 70, 110, 150, 190, 230, 270 }, ap = 0.9, cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = { 80, 90, 100, 110, 120 },
+          minRange = 750, maxRange = 1500, growTime = 1.5, hold = 3, width = 145, slowFrom = 0.2, slowStep = 0.1,
+          slowEvery = 0.5, slowMax = 0.5, refund = 0.5, castTime = 0.5 },
+    -- XerathArcaneBarrage2: 0.25 s cast, the blast lands 0.5 s after (DamageDelay); 250 radius (castRadiusSecondary),
+    -- the 100 centre (castRadius) deals 1.667x and slows 55-85% decaying to the 25% over 2.5 s
+    W = { base = { 15, 50, 85, 120, 155, 190, 225 }, ap = 0.65, sweet = 1.667, slow = 0.25,
+          sweetSlow = { 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85 }, slowTime = 2.5, delay = 0.5, castTime = 0.25, range = 1000,
+          radius = 250, center = 100, cd = { 15, 14, 13, 12, 11, 10, 9 }, cost = { 80, 90, 100, 110, 120 } },
+    -- XerathMageSpear (+ XerathMageSpearMissile): 1400 speed, 60 wide, 1125 range; stuns the first enemy hit for
+    -- 0.5 + 0.17 s per 100 units between him and it, 0.75 to 2.25 s
+    E = { base = { 40, 70, 100, 130, 160, 190, 220 }, ap = 0.45, stunMin = 0.75, stunMax = 2.25, stunBase = 0.5,
+          stunPer100 = 0.17, range = 1125, width = 60, aimWidth = 70, speed = 1400, castTime = 0.25,
+          cd = { 13.5, 13, 12.5, 12, 11.5, 11, 11 }, cost = { 60, 65, 70, 75, 80 } },
+    -- XerathLocusOfPower2 (+ XerathLocusPulse): a 10 s channel with 4/5/6 recasts, 0.6 s apart (CDPerShot); each
+    -- shell takes 0.6 s to fall (mTravelTime) on a 200 radius (AoESize). Each champion hit adds RampBaseDamage + 5% to
+    -- the later shells. No recast at all: half the cooldown back (FailCastRefund).
+    R = { base = { 120, 170, 220, 270 }, ap = 0.45, ramp = { 15, 20, 25, 30 }, rampAp = 0.05, shots = { 3, 4, 5, 6 },
+          duration = 10, radius = 200, perShot = 0.6, delay = 0.6, cd = { 130, 130, 115, 100 }, cost = 100,
+          failRefund = 0.5, range = 5000, firstShot = 0.5 },
+}
+XR.D = XRD
+ANIM_LEN.xerath_attack1, ANIM_LEN.xerath_attack2, ANIM_LEN.xerath_attack3, ANIM_LEN.xerath_crit = 1.0, 1.0, 1.0, 1.0
+ANIM_LEN.xerath_spell1, ANIM_LEN.xerath_spell3, ANIM_LEN.xerath_spell4 = 1.43, 1.0, 1.0
+ANIM_LEN.xerath_channel_windup, ANIM_LEN.xerath_channel = 1.0, 1.0
+ANIM_LEN.spell5start, ANIM_LEN.spell5loop, ANIM_LEN.spell5end = 0.77, 2.37, 0.87
+IMPACT.xerath_attack3, IMPACT.xerath_attack2, IMPACT.xerath_crit = 10, 10, 10.5   -- castFrame: the bolt leaves
+local MAGIC = { 0.47, 0.62, 1.0 }   -- League's magic damage numbers
+-- the skin's idleParticlesEffects (skin0.bin): arcane bonds between his floating stones, joint to joint
+local IDLE = { { "Xerath_idle", "head", "chest" }, { "Xerath_idle", "chest", "spine" }, { "Xerath_idle", "chest", "r_uparm" },
+    { "Xerath_idle", "chest", "l_uparm" }, { "Xerath_idle", "r_uparm", "r_forearm" }, { "Xerath_idle", "l_uparm", "l_forearm" },
+    { "Xerath_idle", "r_forearm", "r_hand" }, { "Xerath_idle", "l_forearm", "l_hand" }, { "Xerath_idle", "spine", "r_thigh" },
+    { "Xerath_idle", "spine", "l_thigh" }, { "Xerath_idle_thin", "r_thigh", "r_knee" }, { "Xerath_idle_thin", "l_thigh", "l_knee" },
+    { "Xerath_idle_thin", "r_knee", "R_Foot" }, { "Xerath_idle_thin", "l_knee", "L_Foot" } }
+local CHANNEL_BONE = "BUFFBONE_GLB_CHANNEL_LOC"   -- the joint in front of his chest that his channels gather at
+
+function XR.reset()
+    A.XR = { Q = { cd = 0 }, W = { cd = 0, zones = {}, slows = {} }, E = { cd = 0 }, R = { cd = 0, active = 0, shells = {} },
+             P = { cd = 0 }, missiles = {}, cast = nil, mana = nil, maxMana = nil, idle = nil }
+end
+
+function XR.maxMana() return XRD.mana + XRD.manaLvl * (charLevel() - 1) end
+function XR.bonusAd(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - (XRD.baseAd + BASE.xerath.adLvl * (charLevel() - 1))) end
+function XR.charging() return A.XR ~= nil and A.XR.Q.charge ~= nil end
+function XR.channeling() return A.XR ~= nil and A.XR.R.active > 0 end
+function XR.locked() local X = A.XR; return X ~= nil and (X.cast ~= nil or X.Q.fire ~= nil or X.R.active > 0) end
+function XR.busy() return XR.locked() or XR.charging() end
+function XR.range() return XRD.autoRange end
+local function cost(t, rank) return t[math.min(#t, math.max(1, rank))] end
+
+-- Mana Surge's mana: 30 at level 1, then +3 a level (2-3), +6 (4-6), +9 (7-10), +12 (11-15), +15 (16-18)
+function XR.manaRestore(champ)
+    local v = XRD.P.level1
+    for l = 2, charLevel() do
+        for _, s in ipairs(XRD.P.perLevel) do if l >= s[1] then v = v + s[2]; break end end
+    end
+    return champ and v * XRD.P.champMult or v
+end
+
+-- Arcanopulse range and self slow after `charge` frames of charging
+function XR.qRange(charge)
+    local g = math.min(1, charge / FPS / XRD.Q.growTime)
+    return XRD.Q.minRange + (XRD.Q.maxRange - XRD.Q.minRange) * g
+end
+function XR.selfSlow()
+    local Q = A.XR and A.XR.Q
+    if not Q or not Q.charge then return 0 end
+    return math.min(XRD.Q.slowMax, XRD.Q.slowFrom + XRD.Q.slowStep * math.floor(Q.charge / FPS / XRD.Q.slowEvery))
+end
+
+function XR.attackInterval(interval)
+    return math.max(4, math.floor(interval / (1 + XRD.asPerLevel * (charLevel() - 1)) + 0.5))
+end
+
+-- League's attack clips: "Attack1" is xerath_attack3.anm (XerathBasicAttack, from the right arm), "Attack2" is
+-- xerath_attack2.anm (XerathBasicAttack2, the left). A Mana Surge attack plays XerathManaAttack's sounds.
+function XR.attackAnim(n)
+    local snd = n == 0 and "sfx_Xerath_XerathBasicAttack" or "sfx_Xerath_XerathBasicAttack2"
+    if A.XR.P.cd <= 0 then snd = "sfx_Xerath_XerathManaAttack" end
+    return (n == 0 and "xerath_attack3" or "xerath_attack2"), snd
+end
+
+local function spend(amount)
+    local X = A.XR
+    if (X.mana or 0) < amount then
+        logOnce("xrmana" .. amount, "Xerath: not enough mana for a", amount, "mana ability")
+        return false
+    end
+    X.mana = X.mana - amount
+    return true
+end
+
+local function xrHit(player, e, isaacDmg, col)
+    local n = #DMGTXT
+    bladeHit(player, e, isaacDmg, true)
+    if col and #DMGTXT > n then DMGTXT[#DMGTXT].col = col end
+end
+
+local function moveVfx(id, pos)
+    if id and VFX[id] then VFX[id].pos, VFX[id].left = pos, frames(1) end
+end
+
+local function startCast(kind, aim, anim, castTime)
+    A.XR.cast = { kind = kind, aim = aim, left = math.max(1, frames(castTime)) }
+    S.swing, S.path = nil, nil
+    playAction(anim, 1, dirTo(getPlayer().Position, aim), true)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath attacks and Mana Surge: an arcane bolt that flies to the target at 2000 units/s. While Mana Surge is
+-- up, the attack that lands restores mana (double on bosses and champion enemies) and starts its 16 s cooldown.
+----------------------------------------------------------------------------------------------------
+function XR.launch(player, sw)
+    local surge = sw.snd == "sfx_Xerath_XerathManaAttack"
+    play(sw.snd .. "_OnMissileLaunch", 0.8)
+    local m = { target = sw.target, pos = player.Position, speed = perFrame(XRD.missileSpeed), surge = surge }
+    m.vfx = vfx("Xerath_BA_mis", { pos = m.pos, dir = sw.dir, height = 100, track = 1 })
+    if not m.vfx then fx("z_mote", m.pos, { w = 70, life = 0.08, add = true }) end
+    A.XR.missiles[#A.XR.missiles + 1] = m
+    if math.random() < 0.08 then vo(sw.anim == "xerath_attack2" and "vo_Xerath_XerathBasicAttack2_cast3D" or "vo_Xerath_XerathBasicAttack_cast3D") end
+end
+
+local function autoLands(player, m)
+    local t = m.target
+    local base = ad(player) * C.autoDamageMult
+    local dealt = LI.autoDamage(player, t, base)   -- crits
+    local crit = dealt > base * 1.01
+    xrHit(player, t, dealt, nil)
+    LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)
+    local P = A.XR.P
+    if P.cd <= 0 then   -- Mana Surge
+        local champ = not t.isGrid and not isFire(t) and isChampion(t)
+        local X = A.XR
+        X.mana = math.min(XR.maxMana(), (X.mana or 0) + XR.manaRestore(champ))
+        P.cd = frames(XRD.P.cd)
+        play("sfx_Xerath_XerathManaAttack_OnHit", 0.9)
+        vfx("Xerath_P_ManaRestore", { model = true, bone = CHANNEL_BONE })
+    else
+        play(crit and "sfx_Xerath_XerathCritAttack_OnHit" or "sfx_Xerath_XerathBasicAttack_OnHit", 0.9)
+    end
+    vfx(crit and "Xerath_BA_tar_crit" or "Xerath_BA_tar", { follow = (not t.isGrid) and t or nil, pos = t.Position, height = midHeight(t) })
+    if not hasVfx() then fx("z_nova", t.Position, { w = 90, add = true, life = 0.2 }) end
+end
+
+local function updateMissiles(player)
+    local list = A.XR.missiles
+    for i = #list, 1, -1 do
+        local m = list[i]
+        local t = m.target
+        if not validTarget(t) then
+            vfxStop(m.vfx); table.remove(list, i)
+        else
+            local d = t.Position - m.pos
+            local len = d:Length()
+            if len <= m.speed + (t.Size or 10) then
+                vfxStop(m.vfx); table.remove(list, i)
+                autoLands(player, m)
+            else
+                m.pos = m.pos + d * (m.speed / len)
+                moveVfx(m.vfx, m.pos)
+                if not m.vfx then fx("z_mote", m.pos, { w = 70, life = 0.07, add = true }) end
+            end
+        end
+    end
+end
+
+local function surgeReady()   -- Mana Surge is back: League's buff sound (the HUD slot lights up as its buff icon)
+    play("sfx_Xerath_XerathManaAttack_buffactivate", 0.8)
+end
+
+local function updatePassive(player)
+    local P = A.XR.P
+    if P.cd > 0 then
+        P.cd = P.cd - 1
+        if P.cd == 0 then surgeReady() end
+    end
+end
+
+function XR.onKill()   -- Mana Surge: every kill takes 3.5 s off its cooldown
+    local P = A.XR and A.XR.P
+    if P and P.cd > 0 then
+        P.cd = math.max(0, P.cd - frames(XRD.P.killRefund))
+        if P.cd == 0 then surgeReady() end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath Q: Arcanopulse. Hold Q to charge (range grows, he slows himself), release to fire the beam.
+----------------------------------------------------------------------------------------------------
+function XR.qStart(player)
+    local Q = A.XR.Q
+    if A.rank.Q == 0 or Q.cd > 0 or XR.busy() or not spend(cost(XRD.Q.cost, A.rank.Q)) then return end
+    Q.charge, Q.paid = 0, cost(XRD.Q.cost, A.rank.Q)
+    S.swing = nil
+    if S.action and S.action.interruptible then S.action = nil end   -- straight into the charge pose
+    play("sfx_Xerath_XerathArcanopulseChargeUp_OnCast")
+    play("sfx_Xerath_XerathArcanopulseChargeUp_OnBuffActivate", 0.8)
+    Q.hum = play("sfx_Xerath_XerathQSoundBuff_OnBuffCast", 0.7)
+    Q.fx = { vfx("Xerath_Q_cas_charge", { model = true, bone = CHANNEL_BONE }),
+             vfx("Xerath_Q_EnrageWep_buf_02", { model = true, bone = "bb_rhand" }),
+             vfx("Xerath_Q_EnrageWep_buf_02", { model = true, bone = "bb_lhand" }) }
+    speedCache(player)
+    log("Xerath Q charge, rank", A.rank.Q)
+end
+
+local function qStopCharge(player)
+    local Q = A.XR.Q
+    Q.charge = nil
+    for _, id in pairs(Q.fx or {}) do vfxStop(id) end
+    Q.fx = nil
+    if Q.hum then SFX:Stop(Q.hum); Q.hum = nil end
+    if player then speedCache(player) end
+end
+
+function XR.qRelease(player, aim, failed)
+    local Q = A.XR.Q
+    local charge = Q.charge or 0
+    qStopCharge(player)
+    Q.cd = frames(at(XRD.Q.cd, A.rank.Q))
+    if failed then   -- held past the channel: half the mana back
+        local X = A.XR
+        X.mana = math.min(XR.maxMana(), (X.mana or 0) + (Q.paid or 0) * XRD.Q.refund)
+        log("Xerath Q not released: refund", (Q.paid or 0) * XRD.Q.refund)
+        return
+    end
+    local d = dirTo(player.Position, aim)
+    local range = XR.qRange(charge)
+    local from = player.Position
+    Q.fire = { from = from, dir = d, len = lu(range), left = frames(XRD.Q.castTime), full = range >= XRD.Q.maxRange - 1 }
+    Q.fire.ret = vfx("Xerath_Q_aoe_reticle_green", { pos = from, dir = d, targetPos = from + d * lu(range), height = 10,
+        targetHeight = 10, track = XRD.Q.castTime + 0.2 })
+    vfx("Xerath_Q_cas", { model = true, bone = CHANNEL_BONE })
+    S.swing, S.path = nil, nil
+    playAction("xerath_spell1", 1, d, false)
+    vo("vo_Xerath_XerathArcanopulse2_cast3D", 0.5)
+    log("Xerath Q release, range", math.floor(range), "charge", string.format("%.2f", charge / FPS))
+end
+
+local function qFires(player)
+    local Q = A.XR.Q
+    local f = Q.fire
+    Q.fire = nil
+    vfxStop(f.ret)
+    play(f.full and "sfx_Xerath_XerathArcanoPulse2_missilelaunchextended" or "sfx_Xerath_XerathArcanoPulse2_missilelaunch")
+    local to = f.from + f.dir * f.len
+    vfx("Xerath_Q_beam", { pos = f.from, dir = f.dir, height = 100, targetPos = to, targetHeight = 60, track = 1 })
+    if not hasVfx() then
+        local mid = f.from + f.dir * (f.len / 2)
+        fx("q_beam", mid, { dir = f.dir, w = XRD.Q.width, h = f.len / LU, life = 0.35, add = true })
+    end
+    local rank, perp = A.rank.Q, Vector(-f.dir.Y, f.dir.X)
+    local dmg = (at(XRD.Q.base, rank) + XRD.Q.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
+    local hit = 0
+    for _, e in ipairs(enemiesNear(f.from, f.len + 60)) do
+        local rel = e.Position - f.from
+        local along, side = rel:Dot(f.dir), math.abs(rel:Dot(perp))
+        if along >= -e.Size and along <= f.len + e.Size and side <= lu(XRD.Q.width) / 2 + e.Size then
+            xrHit(player, e, dmg, MAGIC)
+            if not e.isGrid then vfx("Xerath_Q_tar", { follow = e, height = midHeight(e) }) end
+            hit = hit + 1
+        end
+    end
+    if hit > 0 then play("sfx_Xerath_XerathArcanopulse2_hit") end
+    log("Xerath Q hit", hit)
+end
+
+local function updateQ_(player)
+    local Q = A.XR.Q
+    if Q.cd > 0 and not Q.charge then Q.cd = math.max(0, Q.cd - LI.haste()) end
+    if Q.charge then
+        local before = XR.selfSlow()
+        Q.charge = Q.charge + 1
+        if XR.selfSlow() ~= before then speedCache(player) end
+        if Q.charge > frames(XRD.Q.hold) then XR.qRelease(player, player.Position, true) end
+    end
+    if Q.fire then
+        Q.fire.left = Q.fire.left - 1
+        if Q.fire.left <= 0 then qFires(player) end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath W: Eye of Destruction. After a moment the blast lands; the centre hits harder and slows more.
+----------------------------------------------------------------------------------------------------
+function XR.wTarget(player, aim)
+    local d = aim - player.Position
+    local r = lu(XRD.W.range)
+    if d:Length() > r then d = d:Normalized() * r end
+    return player.Position + d
+end
+
+function XR.castW(player, aim)
+    local W = A.XR.W
+    if A.rank.W == 0 or W.cd > 0 or XR.busy() or not spend(cost(XRD.W.cost, A.rank.W)) then return end
+    W.cd = frames(at(XRD.W.cd, A.rank.W))
+    local pos = XR.wTarget(player, aim)
+    startCast("W", pos, "xerath_spell4", XRD.W.castTime)
+    play("sfx_Xerath_XerathArcaneBarrage2_OnCast")
+    play("sfx_Xerath_XerathArcaneBarrage2_buffactivate", 0.8)
+    vo("vo_Xerath_XerathArcaneBarrage2_cast3D", 0.5)
+    vfx("Xerath_W_cas", { model = true, bone = CHANNEL_BONE })
+    local z = { pos = pos, left = frames(XRD.W.delay) }
+    z.vfx = vfx("Xerath_W_aoe_green", { pos = pos, track = XRD.W.delay + 0.3 })
+    W.zones[#W.zones + 1] = z
+    log("Xerath W rank", A.rank.W)
+end
+
+local function wLands(player, z)
+    vfxStop(z.vfx)
+    vfx("Xerath_W_aoe_explosion", { pos = z.pos })
+    if not hasVfx() then
+        fx("w_blastdome", z.pos, { w = XRD.W.radius * 2.2, life = 0.5, add = true, grow = 0.2 })
+        fx("w_scorch", z.pos, { w = XRD.W.radius * 2, life = 1.2, layer = 0, a = 0.8 })
+    end
+    play("sfx_Xerath_XerathArcaneBarrage2_explosion")
+    local rank = A.rank.W
+    local dmg = (at(XRD.W.base, rank) + XRD.W.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
+    local direct = false
+    for _, e in ipairs(enemiesNear(z.pos, lu(XRD.W.radius) + 40)) do
+        local dist = e.Position:Distance(z.pos)
+        if dist <= lu(XRD.W.radius) + (e.Size or 10) then
+            local center = dist <= lu(XRD.W.center) + (e.Size or 10)
+            xrHit(player, e, center and dmg * XRD.W.sweet or dmg, MAGIC)
+            if not e.isGrid then
+                vfx("Xerath_W_tar", { follow = e, height = midHeight(e) })
+                if center then vfx("Xerath_w_tar_directhit", { follow = e, height = midHeight(e) }); direct = true end
+                local W = A.XR.W
+                W.slows[#W.slows + 1] = { e = e, from = center and at(XRD.W.sweetSlow, rank) or XRD.W.slow,
+                                          left = frames(XRD.W.slowTime), total = frames(XRD.W.slowTime) }
+            end
+        end
+    end
+    if direct then play("sfx_Xerath_XerathArcaneBarrage2_hitdirect") end
+end
+
+local function updateW_(player)
+    local W = A.XR.W
+    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste()) end
+    for i = #W.zones, 1, -1 do
+        local z = W.zones[i]
+        z.left = z.left - 1
+        if z.left <= 0 then table.remove(W.zones, i); wLands(player, z) end
+    end
+    -- the slows: the centre's strong slow decays to the normal 25% over its 2.5 s
+    for i = #W.slows, 1, -1 do
+        local s = W.slows[i]
+        s.left = s.left - 1
+        if s.left <= 0 or not s.e:Exists() then
+            table.remove(W.slows, i)
+        elseif s.left % 3 == 0 or s.left == s.total - 1 then
+            local cur = XRD.W.slow + (s.from - XRD.W.slow) * (s.left / s.total)
+            s.e:AddSlowing(EntityRef(player), 4, 1 - cur, Color(0.55, 0.7, 1.0, 1, 0, 0, 0))
+        end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath E: Shocking Orb. Hits the first enemy; the farther it was from him, the longer the stun.
+----------------------------------------------------------------------------------------------------
+function XR.castE(player, aim)
+    local E = A.XR.E
+    if A.rank.E == 0 or E.cd > 0 or XR.busy() or not spend(cost(XRD.E.cost, A.rank.E)) then return end
+    E.cd = frames(at(XRD.E.cd, A.rank.E))
+    startCast("E", aim, "xerath_spell3", XRD.E.castTime)
+    play("sfx_Xerath_XerathMageSpear_OnCast")
+    vo("vo_Xerath_XerathMageSpear_cast3D", 0.5)
+    log("Xerath E rank", A.rank.E)
+end
+
+local function fireE(player, aim)
+    local d = dirTo(player.Position, aim)
+    play("sfx_Xerath_XerathMageSpearMissile_OnMissileLaunch")
+    local m = { pos = player.Position, dir = d, left = lu(XRD.E.range), speed = perFrame(XRD.E.speed) }
+    m.vfx = vfx("Xerath_E_mis", { pos = m.pos, dir = d, height = 100, track = 1 })
+    A.XR.E.mis = m
+end
+
+function XR.stun(dist)   -- League units between him and the target when the orb hits
+    return math.max(XRD.E.stunMin, math.min(XRD.E.stunMax, XRD.E.stunBase + XRD.E.stunPer100 * dist / 100))
+end
+
+local function updateE_(player)
+    local E = A.XR.E
+    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste()) end
+    local m = E.mis
+    if not m then return end
+    local step = math.min(m.speed, m.left)
+    local e = firstInLine(m.pos, m.dir, step, lu(XRD.E.width))
+    m.pos = m.pos + m.dir * step
+    m.left = m.left - step
+    moveVfx(m.vfx, m.pos)
+    if not m.vfx then fx("z_mote", m.pos, { w = 90, life = 0.07, add = true }) end
+    if e then
+        local rank = A.rank.E
+        xrHit(player, e, (at(XRD.E.base, rank) + XRD.E.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE, MAGIC)
+        local stun = XR.stun(player.Position:Distance(e.Position) / LU)
+        e:AddFreeze(EntityRef(player), frames(stun))
+        play("sfx_Xerath_XerathMageSpearMissile_hitchamp")
+        vfx("Xerath_E_Explosion", { pos = e.Position, height = midHeight(e) })
+        vfx("Xerath_E_tar", { follow = e, height = midHeight(e), track = stun })
+        log("Xerath E stun", string.format("%.2f", stun))
+        vfxStop(m.vfx); E.mis = nil
+    elseif m.left <= 0 or not game:GetRoom():IsPositionInRoom(m.pos, 0) then
+        vfxStop(m.vfx); E.mis = nil
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath R: Rite of the Arcane. He roots himself for up to 10 s; each R press drops an arcane shell at the cursor.
+-- A move order ends it early, as in League.
+----------------------------------------------------------------------------------------------------
+function XR.rTarget(player, aim)
+    local d = aim - player.Position
+    local r = lu(XRD.R.range)
+    if d:Length() > r then d = d:Normalized() * r end
+    return player.Position + d
+end
+
+function XR.rStart(player)
+    local R = A.XR.R
+    if A.rank.R == 0 or R.cd > 0 or XR.busy() or not spend(XRD.R.cost) then return end
+    local rr = rankR()
+    R.active, R.shots, R.fired, R.ramp, R.next, R.loopT = frames(XRD.R.duration), at(XRD.R.shots, rr), 0, 0, frames(XRD.R.firstShot), 0
+    R.face = dirTo(player.Position, mouseWorld())
+    S.swing, S.attackTarget, S.moveTarget, S.path, S.aiming = nil, nil, nil, nil, nil
+    play("sfx_Xerath_XerathLocusOfPower2_OnCast")
+    play("sfx_Xerath_XerathLocusOfPower2_OnBuffActivate", 0.8)
+    vo("vo_Xerath_XerathLocusOfPower2_cast3D", nil, true)
+    R.buf = vfx("Xerath_R_buf", { model = true })
+    R.ring = vfx("Xerath_R_buf_range1_green", { follow = player, pos = player.Position, track = XRD.R.duration + 1 })
+    playAction("spell5start", 1, R.face, false)
+    log("Xerath R rank", A.rank.R, "shots", R.shots)
+end
+
+function XR.rEnd(player, why)
+    local R = A.XR.R
+    if R.active <= 0 then return end
+    R.active = 0
+    local cd = at(XRD.R.cd, rankR())
+    if R.fired == 0 then cd = cd * (1 - XRD.R.failRefund) end   -- never recast: half the cooldown back
+    R.cd = frames(cd)
+    vfxStop(R.buf); vfxStop(R.ring); R.buf, R.ring = nil, nil
+    play("sfx_Xerath_XerathLocusOfPower2_OnBuffDeactivate")
+    playAction("spell5end", 1, R.face, true)
+    log("Xerath R ended (" .. why .. "), shots fired", R.fired)
+end
+
+local function rShot(player, aim)
+    local R = A.XR.R
+    if R.next > 0 or R.fired >= R.shots then return end
+    local pos = XR.rTarget(player, aim)
+    R.fired, R.next = R.fired + 1, frames(XRD.R.perShot)
+    local sh = { pos = pos, from = player.Position, left = frames(XRD.R.delay), total = frames(XRD.R.delay) }
+    sh.ret = vfx("Xerath_R_aoe_reticle_green", { pos = pos, track = XRD.R.delay + 0.2 })
+    sh.mis = vfx("Xerath_R_mis", { pos = player.Position, height = 160, track = 1 })
+    R.shells[#R.shells + 1] = sh
+    play("sfx_Xerath_XerathLocusPulse_OnMissileLaunch")
+    R.face = dirTo(player.Position, pos)
+    if R.fired >= R.shots then XR.rEnd(player, "out of shots") end
+end
+
+local function rLands(player, sh)
+    local R = A.XR.R
+    vfxStop(sh.ret); vfxStop(sh.mis)
+    local rr = rankR()
+    local bonus = XR.bonusAd(player)
+    local dmg = (at(XRD.R.base, rr) + XRD.R.ap * bonus + R.ramp) * DMG_PER_LEAGUE
+    local champs, hit = 0, 0
+    for _, e in ipairs(enemiesNear(sh.pos, lu(XRD.R.radius) + 40)) do
+        if e.Position:Distance(sh.pos) <= lu(XRD.R.radius) + (e.Size or 10) then
+            xrHit(player, e, dmg, MAGIC)
+            hit = hit + 1
+            if not e.isGrid and isChampion(e) then champs = champs + 1 end
+        end
+    end
+    -- each champion hit adds the ramp damage to the shells still to come
+    R.ramp = R.ramp + champs * (at(XRD.R.ramp, rr) + XRD.R.rampAp * bonus)
+    vfx("Xerath_R_aoe_miss", { pos = sh.pos })
+    if not hasVfx() then fx("z_mortar", sh.pos, { w = XRD.R.radius * 2.4, life = 0.6, add = true, grow = 0.3 }) end
+    play("sfx_Xerath_XerathLocusOfPower2_hit")
+    game:ShakeScreen(5)
+    if hit > 0 then log("Xerath R shell hit", hit, "ramp now", R.ramp) end
+end
+
+local function updateR_(player)
+    local R = A.XR.R
+    if R.cd > 0 and R.active <= 0 then R.cd = math.max(0, R.cd - LI.haste()) end
+    if R.active > 0 then
+        R.active = R.active - 1
+        if R.next > 0 then R.next = R.next - 1 end
+        if not R.buf and hasVfx() then R.buf = vfx("Xerath_R_buf", { model = true }) end   -- remade after a new room
+        if R.active == 0 then R.active = 1; XR.rEnd(player, "time") end
+    end
+    for i = #R.shells, 1, -1 do
+        local sh = R.shells[i]
+        sh.left = sh.left - 1
+        moveVfx(sh.mis, sh.from + (sh.pos - sh.from) * (1 - sh.left / sh.total))   -- the bolt flies onto the spot
+        if sh.left <= 0 then table.remove(R.shells, i); rLands(player, sh) end
+    end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Xerath per frame, input, look, HUD
+----------------------------------------------------------------------------------------------------
+local function idleBonds(on)
+    local X = A.XR
+    if on and not X.idle and hasVfx() and IsaacLeagueNative.vfxlink then
+        X.idle = {}
+        for _, b in ipairs(IDLE) do X.idle[#X.idle + 1] = IsaacLeagueNative.vfxlink(b[1], VFX_MODEL.scale, b[2], b[3]) end
+    elseif not on and X.idle then
+        for _, id in ipairs(X.idle) do vfxStop(id) end
+        X.idle = nil
+    end
+end
+
+function XR.tick(player)
+    local X = A.XR
+    local mx = XR.maxMana()
+    if not X.mana then X.mana, X.maxMana = mx, mx end
+    if mx > X.maxMana then X.mana = X.mana + (mx - X.maxMana) end   -- level ups add the new mana, as in League
+    X.maxMana = mx
+    X.mana = math.min(mx, X.mana + (XRD.manaRegen + XRD.manaRegenLvl * (charLevel() - 1)) / FPS)
+    local c = X.cast
+    if c then
+        c.left = c.left - 1
+        if c.left <= 0 then
+            X.cast = nil
+            if c.kind == "E" then fireE(player, c.aim) end
+        end
+    end
+    updateMissiles(player)
+    updatePassive(player)
+    updateQ_(player)
+    updateW_(player)
+    updateE_(player)
+    updateR_(player)
+    idleBonds(not H.dead)
+end
+
+-- Q: hold to charge, release to fire. W and E: hold to aim, release to cast. R: press to start the rite, then
+-- each press fires a shell at the cursor; a right-click move order ends it.
+function XR.keys(player, ci, aim)
+    local X = A.XR
+    local qDown = Input.IsButtonPressed(KEYS.Q, ci)
+    if qDown and not S.keyDown.Q then XR.qStart(player) end
+    if not qDown and S.keyDown.Q and X.Q.charge then XR.qRelease(player, aim, false) end
+    S.keyDown.Q = qDown
+    for _, k in ipairs({ "W", "E" }) do
+        local down = Input.IsButtonPressed(KEYS[k], ci)
+        if down and not S.keyDown[k] then S.aiming = k end
+        if not down and S.keyDown[k] and S.aiming == k then
+            S.aiming = nil
+            if k == "W" then XR.castW(player, aim) else XR.castE(player, aim) end
+        end
+        S.keyDown[k] = down
+    end
+    local rDown = Input.IsButtonPressed(KEYS.R, ci)
+    if rDown and not S.keyDown.R then
+        if X.R.active > 0 then rShot(player, aim) else XR.rStart(player) end
+    end
+    S.keyDown.R = rDown
+    local right = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT)
+    if right and not X.rightWas and X.R.active > 0 and not LI.overHud() then XR.rEnd(player, "move order") end
+    X.rightWas = right
+    if S.aiming and right then S.aiming = nil end
+end
+
+function XR.newRoom(player)   -- nothing in flight carries over to the next room
+    local X = A.XR
+    if X.Q.charge then XR.qRelease(player, player and player.Position or Vector(0, 0), true) end
+    if X.R.active > 0 and player then XR.rEnd(player, "new room") end
+    X.missiles, X.Q.fire, X.E.mis, X.W.zones, X.W.slows, X.R.shells, X.cast = {}, nil, nil, {}, {}, {}, nil
+    X.idle, X.R.buf, X.R.ring = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
+end
+
+-- The charge and the rite hold their own poses: Channel_WNDUP into the Channel loop while Q charges, Spell5Loop
+-- while the rite runs (after Spell5Start). Returns anim, time, flags (2: play once, 0: loop), facing; or nil.
+function XR.pose(player, dt)
+    local X = A.XR
+    if not X then return nil end
+    if X.R.active > 0 then
+        X.R.loopT = (X.R.loopT or 0) + dt
+        return "spell5loop", X.R.loopT, 0, X.R.face
+    end
+    if X.Q.charge then
+        local t = X.Q.charge / FPS
+        local w = ANIM_LEN.xerath_channel_windup
+        local face = dirTo(player.Position, mouseWorld())
+        if t < w then return "xerath_channel_windup", t, 2, face end
+        return "xerath_channel", t - w, 0, face
+    end
+    return nil
+end
+
+function XR.locomotion(moving, speed)
+    -- he floats: no footfalls to measure, so the run cycle plays at 1x at his base 340 move speed
+    if moving then return "xerath_run", BASE.xerath.ms end
+    return "xerath_idle1", BASE.xerath.ms
+end
+
+function XR.slots(player, slot, cdSec, flags)
+    local X = A.XR
+    slot(0, "icon_passive", cdSec(X.P.cd), XRD.P.cd, X.P.cd <= 0 and 1 or 0, "", 0, 0)
+    slot(1, "icon_q", cdSec(X.Q.cd), at(XRD.Q.cd, A.rank.Q), flags("Q", X.Q.charge and 1 or 0), "", A.rank.Q, 5)
+    slot(2, "icon_w", cdSec(X.W.cd), at(XRD.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
+    slot(3, "icon_e", cdSec(X.E.cd), at(XRD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    local on = X.R.active > 0
+    slot(4, "icon_r", on and 0 or cdSec(X.R.cd), at(XRD.R.cd, rankR()), flags("R", on and 1 or 0),
+        on and tostring(X.R.shots - X.R.fired) or "", A.rank.R, 3)
+end
+
+function XR.tooltips(player, t, fmt, rankLine)
+    local bonus = XR.bonusAd(player)
+    t[0] = { "Mana Surge", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(XR.manaRestore(true)), fmt(XR.manaRestore(false))) }
+    local rq = A.rank.Q
+    t[1] = { "Arcanopulse", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(XRD.Q.base, rq) + XRD.Q.ap * bonus), fmt(XRD.Q.minRange), fmt(XRD.Q.maxRange), rankLine("Q", 5),
+        fmt(at(XRD.Q.cd, rq)), fmt(cost(XRD.Q.cost, rq))) }
+    local rw = A.rank.W
+    local wd = at(XRD.W.base, rw) + XRD.W.ap * bonus
+    t[2] = { "Eye of Destruction", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(wd), fmt(wd * XRD.W.sweet), fmt(100 * at(XRD.W.sweetSlow, rw)), rankLine("W", 5), fmt(at(XRD.W.cd, rw)),
+        fmt(cost(XRD.W.cost, rw))) }
+    local re = A.rank.E
+    t[3] = { "Shocking Orb", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(XRD.E.base, re) + XRD.E.ap * bonus), rankLine("E", 5), fmt(at(XRD.E.cd, re)), fmt(cost(XRD.E.cost, re))) }
+    local rr = rankR()
+    t[4] = { "Rite of the Arcane", string.format(
+        "League's tooltip text (taken out of the history)",
+        fmt(at(XRD.R.shots, rr)), fmt(at(XRD.R.base, rr) + XRD.R.ap * bonus), fmt(at(XRD.R.ramp, rr) + XRD.R.rampAp * bonus),
+        rankLine("R", 3), fmt(at(XRD.R.cd, rr))) }
+end
+
+function XR.indicators(player, pos, aim, dir, p, k, col, castCol)
+    local X = A.XR
+    if X.Q.charge then
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XR.qRange(X.Q.charge)) * k, lu(XRD.Q.width) * k, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "W" and X.W.cd == 0 then
+        native.ground("circle", p.X, p.Y, 0, 1, lu(XRD.W.range) * k, 2, col[1], col[2], col[3], col[4])
+        local c = Isaac.WorldToScreen(XR.wTarget(player, aim))
+        native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.W.radius) * k, 3, col[1], col[2], col[3], col[4])
+        native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.W.center) * k, 2, col[1], col[2], col[3], col[4])
+    elseif S.aiming == "E" and X.E.cd == 0 then
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XRD.E.range) * k, lu(XRD.E.aimWidth) * k, col[1], col[2], col[3], col[4])
+    end
+    if X.R.active > 0 then   -- where the next shell will land
+        local c = Isaac.WorldToScreen(XR.rTarget(player, aim))
+        native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.R.radius) * k, 3, col[1], col[2], col[3], col[4])
+    end
+    if hasVfx() then return end   -- League's own reticles show the beam, the blast zones and the shells
+    if X.Q.fire then
+        local f = X.Q.fire
+        local s = Isaac.WorldToScreen(f.from)
+        native.ground("line", s.X, s.Y, f.dir.X, f.dir.Y, f.len * k, lu(XRD.Q.width) * k, castCol[1], castCol[2], castCol[3], castCol[4])
+    end
+    for _, z in ipairs(X.W.zones) do
+        local c = Isaac.WorldToScreen(z.pos)
+        native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.W.radius) * k, 3, castCol[1], castCol[2], castCol[3], castCol[4])
+    end
+    for _, sh in ipairs(X.R.shells) do
+        local c = Isaac.WorldToScreen(sh.pos)
+        native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.R.radius) * k, 3, castCol[1], castCol[2], castCol[3], castCol[4])
+    end
+end
+end   -- Xerath
+
+----------------------------------------------------------------------------------------------------
 -- Per-frame logic
 ----------------------------------------------------------------------------------------------------
 local function busy()
     if CHAMP == "pyke" then return PY.busy() end
     if CHAMP == "kogmaw" then return KG.busy() end
+    if CHAMP == "xerath" then return XR.busy() end
     return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
 end
 -- each attack clip's spell and its hit effect: BasicAttack / BasicAttack3 / RAttack2 -> AA_Hit_Tar01,
@@ -2619,6 +3321,7 @@ function landSwing(player, sw)
     local t = sw.target
     if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
     if CHAMP == "kogmaw" then KG.launch(player, sw); return end   -- ranged: the spit flies, damage on arrival
+    if CHAMP == "xerath" then XR.launch(player, sw); return end   -- ranged: the arcane bolt flies
     local dealt = LI.autoDamage(player, t, ad(player) * C.autoDamageMult)   -- crits
     bladeHit(player, t, dealt, false)
     LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)   -- League items' on-hit effects
@@ -2653,7 +3356,8 @@ local function autoAttack(player)
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear / (1 + LI.stat("as"))))
     if CHAMP == "kogmaw" then interval = KG.attackInterval(interval) end   -- level and Caustic Spittle attack speed
-    local windup = math.max(2, math.floor(interval * ((CHAMP == "pyke" and PY.D.windup) or (CHAMP == "kogmaw" and KG.D.windup) or 0.2) + 0.5))
+    if CHAMP == "xerath" then interval = XR.attackInterval(interval) end    -- level attack speed
+    local windup = math.max(2, math.floor(interval * ((CHAMP == "pyke" and PY.D.windup) or (CHAMP == "kogmaw" and KG.D.windup) or (CHAMP == "xerath" and XR.D.windup) or 0.2) + 0.5))
     local anim, sndName
     local n = A.P.attacks % 2
     if CHAMP == "pyke" then
@@ -2662,6 +3366,8 @@ local function autoAttack(player)
         PY.breakCamo(player)   -- attacking reveals him
     elseif CHAMP == "kogmaw" then
         anim, sndName = KG.attackAnim(n)
+    elseif CHAMP == "xerath" then
+        anim, sndName = XR.attackAnim(n)
     elseif A.R.active > 0 then
         anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
         sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
@@ -2731,6 +3437,7 @@ local function updateKit(player)
     S.rankDown = {}
     if CHAMP == "pyke" then PY.keys(player, ci, aim); return false end
     if CHAMP == "kogmaw" then KG.keys(player, ci, aim); return false end
+    if CHAMP == "xerath" then XR.keys(player, ci, aim); return false end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -2748,6 +3455,14 @@ local function updateKit(player)
 end
 
 local function tickKit(player)
+    if CHAMP == "xerath" then
+        XR.tick(player)
+        tickFx()
+        tickVfx()
+        if A.combat > 0 then A.combat = A.combat - 1 end
+        S.moveLocked = XR.locked()
+        return
+    end
     if CHAMP == "kogmaw" then
         KG.tick(player)
         tickFx()
@@ -2816,6 +3531,7 @@ end
 local function locomotion(moving, speed)
     if CHAMP == "pyke" then return PY.locomotion(moving, speed) end
     if CHAMP == "kogmaw" then return KG.locomotion(moving, speed) end
+    if CHAMP == "xerath" then return XR.locomotion(moving, speed) end
     if A.R.active > 0 then return moving and "aatrox_ult_run" or "aatrox_ult_idle", 300 end
     if passiveReady() then return moving and "aatrox_passive_run" or "aatrox_passive_idle", 259.7 end
     if A.combat > 0 then return moving and "aatrox_unsheath_run01" or "aatrox_unsheath_idle1", 419.8 end
@@ -2853,7 +3569,12 @@ local function updateModel(player, moving)
     local act = S.action
     if act and act.interruptible and moving and not dashing() then S.action, act = nil, nil end
     local charge = CHAMP == "pyke" and A.PK.Q.charge
-    if charge and not act then   -- Pyke winding up Bone Skewer: his charge pose, facing the cursor
+    local xAnim, xTime, xFlags, xFace
+    if CHAMP == "xerath" and not act then xAnim, xTime, xFlags, xFace = XR.pose(player, 1 / FPS) end
+    if xAnim then   -- Xerath charging Arcanopulse or channelling the rite: his channel poses
+        model.anim, model.time, model.flags = xAnim, xTime, xFlags
+        if xFace and xFace:Length() > 0.01 then model.goalYaw = yawOf(xFace.X, xFace.Y) end
+    elseif charge and not act then   -- Pyke winding up Bone Skewer: his charge pose, facing the cursor
         model.anim = moving and "pyke_spell1_long_move" or "pyke_spell1_long_nomove"
         model.time, model.flags = math.min(3.0, charge / FPS), 2
         local d = mouseWorld() - player.Position
@@ -3152,6 +3873,8 @@ local function drawIndicators(player)
         PY.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
     elseif CHAMP == "kogmaw" then
         KG.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
+    elseif CHAMP == "xerath" then
+        XR.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
     elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
     elseif S.aiming == "W" and A.W.cd == 0 then
@@ -3249,6 +3972,7 @@ end
 champMana = function()
     if CHAMP == "pyke" and A.PK then return A.PK.mana or 0, PY.maxMana() end
     if CHAMP == "kogmaw" and A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end
+    if CHAMP == "xerath" and A.XR then return A.XR.mana or XR.maxMana(), XR.maxMana() end
     return 0, 0
 end
 
@@ -3261,6 +3985,7 @@ do
         if not game:GetRoom():IsClear() then return end
         if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * FOUNTAIN) end
         if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * FOUNTAIN) end
+        if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * FOUNTAIN) end
     end, "fountainMana")
 end
 
@@ -3275,7 +4000,8 @@ local function drawHud(player)
         return f
     end
     if CHAMP == "pyke" then PY.slots(player, native.slot, cdSec, flags)
-    elseif CHAMP == "kogmaw" then KG.slots(player, native.slot, cdSec, flags) else
+    elseif CHAMP == "kogmaw" then KG.slots(player, native.slot, cdSec, flags)
+    elseif CHAMP == "xerath" then XR.slots(player, native.slot, cdSec, flags) else
     native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
     native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
@@ -3483,7 +4209,7 @@ do
     LI.ITEMS = ITEMS
     -- the base armor / magic resist each champion has (data_json/<champ>.json; Kog'Maw's bin leaves magic resist at
     -- the default, taken as Aatrox's 32 + 2.05)
-    L.RES = { aatrox = { 38, 4.8, 32, 2.05 }, pyke = { 43, 4.7, 32, 2.05 }, kogmaw = { 24, 4.45, 32, 2.05 } }
+    L.RES = { aatrox = { 38, 4.8, 32, 2.05 }, pyke = { 43, 4.7, 32, 2.05 }, kogmaw = { 24, 4.45, 32, 2.05 }, xerath = { 22, 4.7, 30, 1.3 } }
     L.STAT_NAMES = { { "ad", "Attack Damage" }, { "hp", "Health" }, { "as", "% Attack Speed", 100 }, { "crit", "% Critical Strike Chance", 100 },
         { "critDmg", "% Critical Strike Damage", 100 }, { "ah", "Ability Haste" }, { "leth", "Lethality" }, { "armor", "Armor" },
         { "mr", "Magic Resist" }, { "ls", "% Life Steal", 100 }, { "ms", "Move Speed" }, { "msPct", "% Move Speed", 100 },
@@ -3501,7 +4227,7 @@ do
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
     function LI.haste() return 1 + LI.stat("ah") / 100 end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
     function L.baseAd() return 60 + BASE[CHAMP].ad + BASE[CHAMP].adLvl * (A.level - 1) end
-    function L.melee() return CHAMP ~= "kogmaw" end
+    function L.melee() return CHAMP ~= "kogmaw" and CHAMP ~= "xerath" end
     -- bonus AD in League units for the damage cache: items, Sterak's 50% base AD
     function LI.bonusAd() return LI.stat("ad") + (L.has(3053) and 0.5 * L.baseAd() or 0) end
     function L.bonusAdNow(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - L.baseAd()) end
@@ -3743,6 +4469,7 @@ do
     function L.abilityCds()
         if CHAMP == "pyke" and A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end
         if CHAMP == "kogmaw" and A.KG then return A.KG.Q and A.KG.Q.cd or 0, A.KG.W and A.KG.W.cd or 0, A.KG.E and A.KG.E.cd or 0, A.KG.R and A.KG.R.cd or 0 end
+        if CHAMP == "xerath" and A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end
         return A.Q.cd, A.W.cd, A.E.cd, A.R.cd
     end
 
@@ -4136,6 +4863,7 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     if runStarted and isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
     if A.KG then KG.newRoom(getPlayer()) end
+    if A.XR then XR.newRoom(getPlayer()) end
     S.inTransition = false
     LI.newRoom()   -- League gold on boss clears
     S.action, S.swing = nil, nil
@@ -4178,7 +4906,7 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
         S.greet = S.greet - 1
         if S.greet <= 0 then
             S.greet = nil
-            local greet = { pyke = "vo_Pyke_Move2DFirst", kogmaw = "vo_KogMaw_Laugh3DGeneral" }
+            local greet = { pyke = "vo_Pyke_Move2DFirst", kogmaw = "vo_KogMaw_Laugh3DGeneral", xerath = "vo_Xerath_Move2DStandard" }
             if isAatrox(getPlayer()) then vo(greet[CHAMP] or "vo_Aatrox_FirstEncounter3DGeneral") end
         end
     end
@@ -4194,7 +4922,7 @@ addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
     -- wrong stack slot and crashes (isaac-ng.exe RVA 0x1dc73d). print() shows it in the console instead.
     local function say(msg) print(msg); log(msg) end
     log("console command:", cmd, params)
-    if cmd == "aatrox" or cmd == "pyke" or cmd == "kogmaw" then
+    if cmd == "aatrox" or cmd == "pyke" or cmd == "kogmaw" or cmd == "xerath" then
         forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
         say(cmd .. " controls " .. (forceChamp and "on" or "off"))
