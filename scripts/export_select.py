@@ -217,6 +217,29 @@ def menu_files(champs, arts):
     print("wrote the select menu files to", ", ".join(str(g) for g in outs))
 
 
+IDLE = {"aatrox": "aatrox_idle1", "pyke": "pyke_idle1", "kogmaw": "kogmaw_idle1"}
+
+
+def model_image(champ):
+    """The champion's League model in its idle pose, turned a little toward the camera, cropped to its outline
+    (render_champion.py, so the screens show the champion itself rather than a framed square picture)."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([sys.executable, str(REPO / "scripts" / "render_champion.py"), "anim", "--champ", champ,
+                        "--anim", IDLE[champ], "--out", tmp, "--yaw", "25", "--pitch", "15", "--every", "1000",
+                        "--hires", "768"], check=True, capture_output=True)
+        im = Image.open(next(pathlib.Path(tmp).glob("*_hires.png"))).convert("RGBA")
+        im.load()
+    return im.crop(im.getbbox())
+
+
+def fit(im, w, h):
+    """Scale the model to fit w x h (keeping its shape)."""
+    k = min(w / im.width, h / im.height)
+    return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=list(SQUARE))
@@ -229,13 +252,17 @@ def main():
         art = load(hud / SQUARE[champ])
         arts[champ] = art
         portrait = Image.new("RGBA", SHEET, (0, 0, 0, 0))
-        portrait.alpha_composite(framed(art, 70), (112 - 70 - 4, 78 - 70 - 2))   # bottom right, like Isaac's
+        # versus screen: the model standing where Isaac's own figure stands (feet near the bottom of the 112x80 cell)
+        model = model_image(champ)
+        vs = fit(model, 96, 72)
+        portrait.alpha_composite(vs, (60 - vs.width // 2, 77 - vs.height))
         face = wheel_face(art)
         for x, y, w, h in WHEEL:
             portrait.alpha_composite(face, (x, y))
         portrait.save(out / f"{champ}_portrait.png")
         big = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
-        big.alpha_composite(framed(art, 104), (4, 4))
+        bg = fit(model, 104, 104)   # the floor-to-floor screen: the model too, no frame
+        big.alpha_composite(bg, ((112 - bg.width) // 2, 108 - bg.height))
         big.save(out / f"{champ}_bigportrait.png")
         name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
         big_name = name_image(NAME[champ])

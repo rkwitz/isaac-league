@@ -1406,7 +1406,10 @@ vec4 fetch(sampler2D tex, vec2 placed, vec4 shift, vec2 size, int mode) {
   vec2 held;
   if (mode >= 2) held = clamp(placed, 0.0, 1.0);
   else if (mode == 1) { vec2 f = mod(placed, 2.0); held = 1.0 - abs(f - 1.0); }
-  else held = fract(placed);
+  // repeat: a whole texture wraps in the sampler (GL_REPEAT). fract() here jumped from 1 back to 0 at a quad's edge,
+  // the derivative spike picked the smallest mip and left a 1-pixel frame of the texture's average colour around
+  // every quad (the square around Kog'Maw during W). Only a flipbook cell, a part of the texture, needs fract.
+  else held = (size.x >= 1.0 && size.y >= 1.0) ? placed : fract(placed);
   vec4 t = texture2D(tex, shift.zw + held * size);
   bool outside = any(lessThan(placed, vec2(0.0))) || any(greaterThan(placed, vec2(1.0)));
   return (mode == 3 && outside) ? vec4(0.0) : t;
