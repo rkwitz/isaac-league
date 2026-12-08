@@ -27,9 +27,14 @@ BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4
 
 def num(x):
     if isinstance(x, float):
-        r = round(x, 4)
+        r = float(f"{x:.6g}")   # significant digits, not decimals: Udyr's 0.00035 AD ratios
+        r = round(r, 4) if abs(r) >= 0.01 else r
         return str(int(r)) if r == int(r) else repr(r)
     return str(x)
+
+
+def luakey(k):   # hashed names like {1cfcbfbe} aren't Lua identifiers
+    return k if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) else f'["{k}"]'
 
 
 def lua_list(v):
@@ -243,7 +248,7 @@ def spell_block(key, slot_obj, clips, resolver, unknown, champ):
             out.append(f"            {lua_key(cname)} = function(T, v, c) return {e} end,")
         out.append("        },")
     if pct:
-        out.append("        pct = { " + ", ".join(f"{p} = true" for p in pct) + " },")
+        out.append("        pct = { " + ", ".join(f"{luakey(p)} = true" for p in pct) + " },")
     dmg, dtype = damage_guess(raw_tip, calcs)
     if dmg:
         out.append(f'        dmg = {{ calc = "{dmg}", type = "{dtype}" }},   -- TODO check')
@@ -477,7 +482,7 @@ def generate(champ):
             lines.append("        },")
         pct = [n for n, c in (sp.get("mSpellCalculations") or {}).items() if isinstance(c, dict) and c.get("mDisplayAsPercent")]
         if pct:
-            lines.append("        pct = { " + ", ".join(f"{n} = true" for n in pct) + " },")
+            lines.append("        pct = { " + ", ".join(f"{luakey(n)} = true" for n in pct) + " },")
         keys = (sp.get("mClientData") or {}).get("mTooltipData", {}).get("mLocKeys", {})
         tip = ci.text(keys.get("keyTooltip", ""))
         pas_name = pas_name or ci.text(keys.get("keyName", ""))

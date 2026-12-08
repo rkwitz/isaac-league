@@ -554,11 +554,18 @@ local mouseWorld   -- the mouse in world coordinates, corrected for the HUD's sh
 local champMana   -- defined before drawHud: (mana, max) of the running champion, 0, 0 without a resource
 local saveRun   -- defined in the Lifecycle section
 
-local function canRankUp(k)
+-- a kit's own rules (def.ranks): Udyr's four stances each go to 6, R included, on the basic abilities' levels.
+-- canRankUp(k, true) gives just the max rank (one function, not two: main.lua is at Lua's 200-local limit).
+local function canRankUp(k, maxOnly)
+    local kd = KITS[CHAMP]
+    local rr = kd and kd.def and kd.def.ranks
+    local ult = k == "R" and not (rr and rr.basicR)
+    local max = ult and ((rr and rr.maxR) or 3) or ((rr and rr.max) or 5)
+    if maxOnly then return max end
     if skillPoints() <= 0 then return false end
     local r = A.rank[k]
-    if k == "R" then return r < 3 and A.level >= 6 + 5 * r end
-    return r < 5 and A.level >= 2 * r + 1
+    if ult then return r < max and A.level >= 6 + 5 * r end
+    return r < max and A.level >= 2 * r + 1
 end
 
 local function isChampion(e)
@@ -4313,7 +4320,7 @@ local function slots(player, slot, cdSec, flags)
             or (sp and sp.charges and rank > 0 and tostring(st.charges or 0)) or ""
         local cdLeft = st.cd
         if sp and sp.charges and (st.charges or 0) <= 0 and st.recharge then cdLeft = math.max(cdLeft, st.recharge) end
-        local maxRank = k == "R" and 3 or 5
+        local maxRank = canRankUp(k, true)
         local icon = (hooks.icon and hooks.icon(T, k)) or ("icon_" .. k:lower())
         slot(SLOT[k], icon, (active and st.recast) and 0 or cdSec(cdLeft), sp and val(sp.cd, math.max(1, rank)) or 1,
             flags(k, active and 1 or 0), text, rank, maxRank)
