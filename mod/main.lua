@@ -3458,6 +3458,7 @@ T.log, T.logOnce, T.fx, T.vfxStop, T.vfxKill, T.vo = log, logOnce, fx, vfxStop, 
 T.enemiesNear, T.validTarget, T.isChampion, T.midHeight, T.isFire = enemiesNear, validTarget, isChampion, midHeight, isFire
 T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knockUp, heal, playAction, speedCache
 T.H, T.S, T.A = H, S, A
+T.playAction = playAction   -- (anim, rate, dir, interruptible): a one-off clip outside a cast (Jax's Counter Strike)
 function T.vfx(key, o) return vfx(key, o) end
 -- League's events that a champion's bank doesn't have (e.g. no _OnHit for an empowered attack) stay silent
 local function playKnown(name, vol)
