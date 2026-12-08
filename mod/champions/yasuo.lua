@@ -56,13 +56,13 @@ function YA.whirlwind(T, ctx)
     ctx.hits = {}
     T.launch(ctx, { dir = ctx.dir, range = D.Q.dv.TornadoRange, speed = YA.Q_WIND_SPEED, width = YA.Q_WIND_W, pierce = true,
         vfx = "Yasuo_Q_wind_mis", height = 0,
-        onArrive = function(T, c, e)
+        spec = { onHit = function(T, c, e)
             if e.isGrid or not T.validTarget(e) then return end
             T.damage(player, e, dmg, "physical", true)
             T.knockUp(e, YA.Q_KNOCKUP)
             T.vfx("Yasuo_Q_wind_hit_tar", { follow = e, height = T.midHeight(e) })
             T.play("sfx_Yasuo_YasuoQ3W_hit", 0.8)
-        end })
+        end } })
 end
 
 -- the stab: a 450 line, everything in it
