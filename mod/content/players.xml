@@ -84,4 +84,5 @@
 	<player name="Lissandra" skin="league_blank.png" portrait="lissandra_portrait.png" bigportrait="lissandra_bigportrait.png" nameimage="lissandra_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Braum" skin="league_blank.png" portrait="braum_portrait.png" bigportrait="braum_bigportrait.png" nameimage="braum_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Viktor" skin="league_blank.png" portrait="viktor_portrait.png" bigportrait="viktor_bigportrait.png" nameimage="viktor_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Twitch" skin="league_blank.png" portrait="twitch_portrait.png" bigportrait="twitch_bigportrait.png" nameimage="twitch_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
