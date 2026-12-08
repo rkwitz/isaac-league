@@ -140,7 +140,8 @@ def death_hidden(champ, names):
             if isinstance(res, dict) and str(res.get("mAnimationFilePath", "")).lower().endswith(want):
                 for ev in (x.get("mEventDataMap") or {}).values():
                     for h in (ev.get("mHideSubmeshList") or []) if isinstance(ev, dict) else []:
-                        hashes.add(int(str(h).strip("{}"), 16))
+                        h = str(h).strip("{}")   # an unhashed name if cdtb knows it (Brand: riotRig:lambert4)
+                        hashes.add(int(h, 16) if all(c in "0123456789abcdefABCDEF" for c in h) else _fnv1a(h))
             for v in x.values():
                 walk(v)
         elif isinstance(x, list):
