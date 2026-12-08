@@ -313,6 +313,7 @@ def idle_anim(champ):
     found = found or (sorted(p.stem for p in anims.glob("*idle01*.anm")) if anims.is_dir() else [])
     found = found or (sorted(p.stem for p in anims.glob("*idle_01*.anm")) if anims.is_dir() else [])   # Irelia (hashed clip names)
     found = found or (sorted(p.stem for p in anims.glob("*idle_passive.anm")) if anims.is_dir() else [])   # Lee Sin (hashed clip names)
+    found = found or (sorted(p.stem for p in anims.glob("*idle[0-9].anm")) if anims.is_dir() else [])   # Seraphine: no idle1, idle2 is the base
     return found[0] if found else f"{champ}_idle1"
 
 
