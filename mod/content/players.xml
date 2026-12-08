@@ -110,4 +110,5 @@
 	<player name="Nilah" skin="league_blank.png" portrait="nilah_portrait.png" bigportrait="nilah_bigportrait.png" nameimage="nilah_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Karma" skin="league_blank.png" portrait="karma_portrait.png" bigportrait="karma_bigportrait.png" nameimage="karma_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Rumble" skin="league_blank.png" portrait="rumble_portrait.png" bigportrait="rumble_bigportrait.png" nameimage="rumble_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Smolder" skin="league_blank.png" portrait="smolder_portrait.png" bigportrait="smolder_bigportrait.png" nameimage="smolder_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
