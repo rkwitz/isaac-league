@@ -32,4 +32,5 @@
 	<player name="Fiddlesticks" skin="league_blank.png" portrait="fiddlesticks_portrait.png" bigportrait="fiddlesticks_bigportrait.png" nameimage="fiddlesticks_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Sivir" skin="league_blank.png" portrait="sivir_portrait.png" bigportrait="sivir_bigportrait.png" nameimage="sivir_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Soraka" skin="league_blank.png" portrait="soraka_portrait.png" bigportrait="soraka_bigportrait.png" nameimage="soraka_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Janna" skin="league_blank.png" portrait="janna_portrait.png" bigportrait="janna_bigportrait.png" nameimage="janna_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

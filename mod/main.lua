@@ -3724,7 +3724,9 @@ T.buffSum = buffSum
 -- Shields: League HP on top of health for a while (the shared health bar shows it)
 function T.shield(amount, sec)
     H.shield = H.shield + amount
-    A.K.shields[#A.K.shields + 1] = { amount = amount, left = frames(sec) }
+    local sh = { amount = amount, left = frames(sec) }
+    A.K.shields[#A.K.shields + 1] = sh
+    return sh   -- amount drops as it soaks hits (Janna's E: its AD lasts while the shield holds)
 end
 
 -- Enemy picking ----------------------------------------------------------------------------------------
