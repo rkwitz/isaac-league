@@ -3471,6 +3471,10 @@ T.log, T.logOnce, T.fx, T.vfxStop, T.vfxKill, T.vo = log, logOnce, fx, vfxStop, 
 T.enemiesNear, T.validTarget, T.isChampion, T.midHeight, T.isFire = enemiesNear, validTarget, isChampion, midHeight, isFire
 T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knockUp, heal, playAction, speedCache
 T.H, T.S, T.A = H, S, A
+function T.airborne(e)   -- the knock-up an enemy is in (Yasuo's Last Breath), or nil
+    local h0 = GetPtrHash(e)
+    for _, h in ipairs(A.hops) do if h.left > 0 and h.e:Exists() and GetPtrHash(h.e) == h0 then return h end end
+end
 function T.addGold(n, pos) if LI and LI.addGold then LI.addGold(n, pos) end end
 T.playAction = playAction   -- (anim, rate, dir, interruptible): a one-off clip outside a cast (Jax's Counter Strike)
 function T.vfx(key, o) return vfx(key, o) end
@@ -3542,6 +3546,7 @@ function T.crit()
     return math.min(1, LI.stat("crit") + (hooks.critBonus and hooks.critBonus(T) or 0))
 end
 function T.critDamage() return 0.75 + LI.stat("critDmg") end
+function T.itemCrit() return LI.stat("crit") end   -- crit chance from items alone (before the kit's critBonus)
 function T.bonusAs() return LI.stat("as") + buffSumLate("as") end
 function T.ms() return D().base.ms * (1 + T.bonusMs()) end
 function T.bonusMs() return buffSumLate("ms") end
