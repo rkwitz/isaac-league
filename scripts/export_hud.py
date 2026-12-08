@@ -96,6 +96,14 @@ CHAMP_HUD = Derived(hud_cfg, {
                   **{f"e_{g}": f"{g}_l.dds" for g in ("calibrum", "severum", "gravitum", "infernum", "crescendum")}},
         "indicators": {}, "fx": [],
     },
+    # Nidalee: Cougar Form shows the cougar's abilities (hooks.icon picks icon_c<key>)
+    "nidalee": {
+        "portrait": "nidalee_circle.tex",
+        "icons": {"passive": "nidalee_passive.dds", "q": "nidalee_q1.dds", "w": "nidalee_w1.dds", "e": "nidalee_e1.dds",
+                  "r": "nidalee_r1.dds", "cq": "nidalee_q2.dds", "cw": "nidalee_w2.dds", "ce": "nidalee_e2.dds",
+                  "cr": "nidalee_r2.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",

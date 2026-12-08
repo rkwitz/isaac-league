@@ -38,6 +38,7 @@ PETS = {
     "annie_tibbers": ("annie", "annietibbers"),
     "kindred_wolf": ("kindred", "kindredwolf"),
     "shaco_box": ("shaco", "shacobox"),
+    "nidalee_cougar": ("nidalee", "nidaleecougar"),
     "malzahar_voidling": ("malzahar", "malzaharvoidling"),
     "heimerdinger_turret": ("heimerdinger", "heimertyellow"),        # H-28G
     "heimerdinger_turretblue": ("heimerdinger", "heimertblue"),      # the R-empowered H-28Q
