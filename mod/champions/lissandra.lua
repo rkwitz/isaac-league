@@ -202,7 +202,6 @@ local kit = T.define("lissandra", {
         snd = { cast = "sfx_Lissandra_LissandraQ_OnCast", mis = "sfx_Lissandra_LissandraQMissile_OnMissileLaunch", hit = "sfx_Lissandra_LissandraQMissile_hit" },
         vo = "vo_Lissandra_LissandraQ_cast3D",
         fire = function(T, ctx)
-            T.sound(ctx.sp, "mis")
             local m = T.launch(ctx, { range = LI.Q_MIS, speed = LI.Q_SPEED, width = LI.Q_W,
                 onArrive = function(T, c, e) T.hit(c, e); LI.shatter(T, c, e.Position) end })
             m.onEnd = function(T, c, pos)
@@ -262,7 +261,6 @@ local kit = T.define("lissandra", {
         vo = "vo_Lissandra_LissandraE_cast3D",
         fire = function(T, ctx)
             local p = T.state().p
-            T.sound(ctx.sp, "mis")
             T.vfx("Lissandra_E_Hand_Cas", { model = true })
             local e = { t = 0, pos = ctx.player.Position }
             e.m = T.launch(ctx, { range = LI.E_RANGE, speed = LI.E_SPEED, width = LI.E_W, pierce = true })

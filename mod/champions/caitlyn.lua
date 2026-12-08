@@ -141,7 +141,6 @@ local kit = T.define("caitlyn", {
                     end
                 end,
             }
-            T.sound(sp, "mis")
             m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = sp.width, pierce = true,
                 vfx = "Caitlyn_Q_mis", height = 70, spec = spec })
         end,

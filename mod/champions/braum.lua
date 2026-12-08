@@ -175,7 +175,6 @@ local kit = T.define("braum", {
         snd = { cast = "sfx_Braum_BraumQ_OnCast", mis = "sfx_Braum_BraumQMissile_OnMissileLaunch", hit = "sfx_Braum_BraumQMissile_hit" },
         vo = "vo_Braum_BraumQ_cast3D",
         fire = function(T, ctx)
-            T.sound(ctx.sp, "mis")
             T.launch(ctx, { range = BR.Q_RANGE, speed = BR.Q_SPEED, width = BR.Q_W })
         end,
         onHit = function(T, ctx, e)
@@ -256,7 +255,6 @@ local kit = T.define("braum", {
         fire = function(T, ctx)
             local sp, r, player, p = ctx.sp, ctx.rank, ctx.player, T.state().p
             local from = player.Position
-            T.sound(sp, "mis")
             T.play("sfx_Braum_BraumRWrapper_buffactivate", 0.8)
             T.vfx("Braum_R_PBAOE_Cas", { pos = from })
             Game():ShakeScreen(10)
