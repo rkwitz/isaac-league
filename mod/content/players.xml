@@ -166,4 +166,5 @@
 	<player name="Kled" skin="league_blank.png" portrait="kled_portrait.png" bigportrait="kled_bigportrait.png" nameimage="kled_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Lulu" skin="league_blank.png" portrait="lulu_portrait.png" bigportrait="lulu_bigportrait.png" nameimage="lulu_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Leblanc" skin="league_blank.png" portrait="leblanc_portrait.png" bigportrait="leblanc_bigportrait.png" nameimage="leblanc_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Illaoi" skin="league_blank.png" portrait="illaoi_portrait.png" bigportrait="illaoi_bigportrait.png" nameimage="illaoi_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

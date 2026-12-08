@@ -59,6 +59,7 @@ PETS = {
     "kled_rider": ("kled", "kledrider"),                              # Kled on foot
     "lulu_pix": ("lulu", "lulufaerie"),                               # Pix
     "lulu_critter": ("lulu", "lulupolymorphcritter"),                 # Whimsy's polymorph
+    "illaoi_tentacle": ("illaoi", "illaoiminion"),                    # the tentacles
 }
 
 
