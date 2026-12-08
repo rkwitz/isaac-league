@@ -88,7 +88,7 @@ local function newEntity(o)
     o.Position = o.Position or Vector(0, 0); o.Velocity = o.Velocity or Vector(0, 0)
     o.Size = o.Size or 13; o.HitPoints = o.HitPoints or 10; o.MaxHitPoints = o.MaxHitPoints or o.HitPoints
     o.Type = o.Type or 10; o.Variant = o.Variant or 0; o.SubType = o.SubType or 0; o.FrameCount = 0
-    o.SpriteOffset = Vector(0, 0); o.PositionOffset = Vector(0, 0); o.Visible = true; o.flags = 0
+    o.SpriteOffset = Vector(0, 0); o.PositionOffset = Vector(0, 0); o.Visible = true; o.flags = 0; o.EntityCollisionClass = 4
     o.CollisionClass = 0; o.GridCollisionClass = 0; o.Mass = 10; o.Friction = 1; o.SpriteScale = Vector(1, 1)
     o.SizeMulti = Vector(1, 1); o.DepthOffset = 0; o.RenderZOffset = 0; o.Color = Color(1, 1, 1, 1)
     o.dead = false; o.data = {}
