@@ -3421,6 +3421,8 @@ champion("xerath", {
 --                        onLethal(player) -> true holds off death (then T.finishDeath), ignoreHit(player, ...),
 --                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
+--                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
+--                        autoMissile(sw) -> the auto's missile effect
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
 --   kind                 "line" (skillshot), "target" (an enemy near the cursor), "circle" (ground area at the
@@ -3643,6 +3645,14 @@ end
 local function ref() return EntityRef(getPlayer()) end
 function T.stun(e, sec) if not e.isGrid and e:Exists() then e:AddFreeze(ref(), frames(sec)) end end
 T.root = T.stun   -- Isaac's monsters can't be held in place and still act: a freeze is the nearest
+-- frac of the target's missing health (Kayle's E); cap in League damage against everything but champions
+function T.missingHpDamage(player, e, frac, kind, cap)
+    if e.isGrid or not e:Exists() then return 0 end
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale
+    local amt = frac * math.max(0, e.MaxHitPoints - e.HitPoints)
+    if cap and not isChampion(e) then amt = math.min(amt, cap * hpUnit) end
+    return T.damage(player, e, amt / hpUnit, kind)
+end
 function T.slow(e, amount, sec, col)
     if e.isGrid or not e:Exists() then return end
     local c = col or { 0.55, 0.6, 0.8 }
@@ -4120,6 +4130,7 @@ local function launchAuto(player, sw)
     local ms = at_.missile
     local hooks = D().hooks or {}
     playKnown(sw.snd .. "_OnMissileLaunch", 0.8)
+    playKnown(sw.snd .. "_OnMissileCast", 0.8)
     local ctx = { player = player, rank = 0, sp = {}, key = "A" }
     local key = hooks.autoMissile and hooks.autoMissile(T, sw) or ms.vfx
     launch(ctx, { target = sw.target, speed = ms.speed or 1500, vfx = key, height = ms.height or 70,
@@ -4346,7 +4357,14 @@ function T.define(key, def)
         locked = function() return T.locked() end,
         dashing = function() return T.dashing() end,
         tick = tick, keys = keys, slots = slots, tooltips = tooltips, indicators = indicators,
-        launch = ranged and launchAuto or nil,
+        -- hooks.ranged: a kit whose attacks turn ranged and back (Kayle from level 6); it still gives attack.missile
+        launch = ranged and function(player, sw)
+            if hooks.ranged and not hooks.ranged(T) then
+                playKnown(sw.snd .. "_OnHit")
+                autoLands(player, sw.target, false, sw)
+            else launchAuto(player, sw) end
+        end or nil,
+        isMelee = function() if hooks.ranged then return not hooks.ranged(T) end return not ranged end,
         autoHit = (not ranged) and function(player, t, sw)
             playKnown(sw.snd .. "_OnHit")
             autoLands(player, t, false, sw)
@@ -4435,7 +4453,7 @@ function T.define(key, def)
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
-    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey" }) do
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack" }) do
         if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
     end
     return champion(key, k)
@@ -4519,6 +4537,7 @@ local function autoAttack(player)
     end
     local t = S.attackTarget
     if not validTarget(t) or busy() then return end
+    if kit().noAttack and kit().noAttack() then return end   -- a kit that can't attack right now (Kayle's R)
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear / (1 + LI.stat("as"))))
     local k = kit()
@@ -5551,7 +5570,7 @@ do
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
     function LI.haste() return 1 + LI.stat("ah") / 100 end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
     function L.baseAd() return 60 + BASE[CHAMP].ad + BASE[CHAMP].adLvl * (A.level - 1) end
-    function L.melee() return not kit().ranged end
+    function L.melee() local k = kit(); if k.isMelee then return k.isMelee() end return not k.ranged end
     -- bonus AD in League units for the damage cache: items, Sterak's 50% base AD
     function LI.bonusAd() return LI.stat("ad") + (L.has(3053) and 0.5 * L.baseAd() or 0) end
     function L.bonusAdNow(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - L.baseAd()) end
