@@ -117,4 +117,5 @@
 	<player name="Taliyah" skin="league_blank.png" portrait="taliyah_portrait.png" bigportrait="taliyah_bigportrait.png" nameimage="taliyah_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Akshan" skin="league_blank.png" portrait="akshan_portrait.png" bigportrait="akshan_bigportrait.png" nameimage="akshan_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Gwen" skin="league_blank.png" portrait="gwen_portrait.png" bigportrait="gwen_bigportrait.png" nameimage="gwen_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Yone" skin="league_blank.png" portrait="yone_portrait.png" bigportrait="yone_bigportrait.png" nameimage="yone_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
