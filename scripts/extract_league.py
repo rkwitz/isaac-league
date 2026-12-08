@@ -85,8 +85,15 @@ def main():
     import binfix  # noqa: F401  (bin types newer than cdtb 1.3.0)
     from cdtb.binfile import BinFile
     for b in (out / "wad" / "data" / "characters" / champ).glob("*.bin"):
+        try:
+            data = BinFile(str(b)).to_serializable()
+        except ValueError as e:   # a field type newer than cdtb (and binfix) knows
+            if b.stem == champ or "_skin0_" in b.stem + "_" or "root" in b.stem:   # the base skin's: needed
+                raise
+            print(f"skip {b.name[:60]}: {e} (another skin's bin)")
+            continue
         with open(json_dir / (b.stem + ".json"), "w") as f:
-            json.dump(BinFile(str(b)).to_serializable(), f, indent=1, default=str)
+            json.dump(data, f, indent=1, default=str)
 
     meta = args.league / "Game" / "content-metadata.json"
     if meta.is_file():

@@ -142,8 +142,9 @@ def clip_anm(clips, name):
     if not name:
         return None
     c = {k.lower(): v for k, v in clips.items()}
-    if name.lower() in c:
-        return c[name.lower()]
+    for n in (name.lower(), name.lower() + "_base"):   # Nasus: Spell2_BASE (a layered clip's base half)
+        if n in c:
+            return c[n]
     # clip names this patch's hash list doesn't know show up as {hash}: fall back to the .anm file named like the clip
     # (Attack1 -> <champ>_2013_attack1.anm), if exactly one base-skin file ends that way
     want = "_" + name.lower()

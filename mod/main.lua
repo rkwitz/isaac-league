@@ -579,6 +579,7 @@ local function maxHp(player)
     local hpToAd = kit().hpToAd
     local bonus = (player and not hpToAd) and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
     if not hpToAd then bonus = bonus + LI.itemHp() end   -- League items (Pyke's become AD)
+    if kit().extraHp then bonus = bonus + kit().extraHp() end   -- toolkit kits: health buffs (Nasus's R)
     return math.max(100, b.hp + b.hpLvl * (A.level - 1) + bonus)
 end
 
@@ -3642,7 +3643,7 @@ local function recache()
     player:EvaluateItems()
 end
 T.recache = recache
-function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr (flat), seconds, decay, onEnd }
+function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr, hp (flat), seconds, decay, onEnd }
     local K_ = A.K
     b.total = frames(b.seconds or 1)
     b.left = b.total
@@ -4346,6 +4347,7 @@ function T.define(key, def)
             return m
         end,
         adBonus = function(player) return buffSum("ad") + (hooks.adBonus and hooks.adBonus(T, player) or 0) end,
+        extraHp = function() return A.K and A.K.buffs and buffSum("hp") or 0 end,
         onKill = function(player, npc) if hooks.onKill then hooks.onKill(T, player, npc) end end,
         onDamage = function(player, dmg) if hooks.onDamage then hooks.onDamage(T, player, dmg) end end,
         mitigate = function(player, dmg, flags)   -- damage reduction buffs (dr: a fraction), then the kit's own
