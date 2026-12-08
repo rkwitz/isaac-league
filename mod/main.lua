@@ -3495,7 +3495,7 @@ T.costOf = costOf
 function T.baseAd() local b = D().base; return b.ad + b.adLvl * (charLevel() - 1) end
 function T.totalAd(player) return ad(player or getPlayer()) / DMG_PER_LEAGUE end
 function T.bonusAd(player) return math.max(0, T.totalAd(player) - T.baseAd()) end
-function T.ap(player) return T.bonusAd(player) end   -- no ability power in Isaac
+function T.ap(player) return T.bonusAd(player) + buffSumLate("ap") end   -- no ability power in Isaac: bonus AD, plus AP buffs
 function T.maxHp(player) return maxHp(player or getPlayer()) end
 -- armor and magic resist: the champion's own by level (Isaac's balance is tuned to it) plus items and buffs
 function T.bonusArmor() return LI.stat("armor") + buffSumLate("armor") end
@@ -3643,7 +3643,7 @@ local function recache()
     player:EvaluateItems()
 end
 T.recache = recache
-function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr, hp (flat), seconds, decay, onEnd }
+function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr, hp, ap (flat), seconds, decay, onEnd }
     local K_ = A.K
     b.total = frames(b.seconds or 1)
     b.left = b.total
