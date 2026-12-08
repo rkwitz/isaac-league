@@ -30,4 +30,5 @@
 	<player name="Taric" skin="league_blank.png" portrait="taric_portrait.png" bigportrait="taric_bigportrait.png" nameimage="taric_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Kayle" skin="league_blank.png" portrait="kayle_portrait.png" bigportrait="kayle_bigportrait.png" nameimage="kayle_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Fiddlesticks" skin="league_blank.png" portrait="fiddlesticks_portrait.png" bigportrait="fiddlesticks_bigportrait.png" nameimage="fiddlesticks_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Sivir" skin="league_blank.png" portrait="sivir_portrait.png" bigportrait="sivir_bigportrait.png" nameimage="sivir_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
