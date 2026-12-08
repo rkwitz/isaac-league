@@ -68,7 +68,7 @@ local kit = T.define("corki", {
             local d = pos:Distance(player.Position)
             local travel = math.max(0.227, d / T.lu(sp.dv.Speed))
             T.vfx("Corki_Q_Indicator_Red", { pos = pos, track = travel })
-            T.launch(ctx, { dir = ctx.dir, range = d / T.lu(1), speed = sp.dv.Speed, width = 1, vfx = "Corki_Q_Mis", height = 90, onArrive = function() end })
+            T.launch(ctx, { dir = ctx.dir, range = d / T.lu(1), speed = sp.dv.Speed, width = 1, vfx = "Corki_Q_Mis", height = 90, pierce = true, spec = {} })   -- a visual: the zone does the work
             T.zone(ctx, pos, { radius = sp.radius, delay = travel,
                 spec = { dmg = sp.dmg, vfx = { hit = "Corki_Q_tar" }, snd = { hit = false } },
                 onLand = function(T, c, z) T.vfx("Corki_Q_tar_child", { pos = pos }); T.play("sfx_Corki_PhosphorusBomb_boom", 0.9) end })

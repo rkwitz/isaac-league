@@ -110,7 +110,7 @@ local kit = T.define("cassiopeia", {
             local travel = pos:Distance(player.Position) / T.lu(sp.dv.BoltSpeed)
             -- the venom is only a visual on its way: the cloud does the work
             T.launch(ctx, { dir = ctx.dir, range = pos:Distance(player.Position) / T.lu(1), speed = sp.dv.BoltSpeed, width = 1, vfx = "Cassiopeia_W_mis", height = 60,
-                onArrive = function() end })
+                pierce = true, spec = {} })
             local total = T.frames(sp.dv.CloudDuration)
             T.zone(ctx, pos, { radius = sp.radius, delay = travel, seconds = sp.dv.CloudDuration, every = sp.dv.TickRate, spec = false,
                 vfx = "Cassiopeia_W_WCircle_tar_Red",
