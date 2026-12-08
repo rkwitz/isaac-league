@@ -4502,7 +4502,7 @@ function T.define(key, def)
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
-    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack", "rankKey" }) do
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack", "noAutoAcquire", "rankKey" }) do
         if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
     end
     return champion(key, k)
