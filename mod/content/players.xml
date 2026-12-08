@@ -59,4 +59,6 @@
 	<player name="Gragas" skin="league_blank.png" portrait="gragas_portrait.png" bigportrait="gragas_bigportrait.png" nameimage="gragas_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Kassadin" skin="league_blank.png" portrait="kassadin_portrait.png" bigportrait="kassadin_bigportrait.png" nameimage="kassadin_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Irelia" skin="league_blank.png" portrait="irelia_portrait.png" bigportrait="irelia_bigportrait.png" nameimage="irelia_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Caitlyn" skin="league_blank.png" portrait="caitlyn_portrait.png" bigportrait="caitlyn_bigportrait.png" nameimage="caitlyn_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Vayne" skin="league_blank.png" portrait="vayne_portrait.png" bigportrait="vayne_bigportrait.png" nameimage="vayne_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
