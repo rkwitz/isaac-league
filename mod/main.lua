@@ -3553,10 +3553,20 @@ function T.levelTable(vals) return vals[math.min(#vals, charLevel())] or 0 end
 
 -- A spell's data value or calculation (champ_lua.py writes the bin's mSpellCalculations as Lua: v(name) is a data
 -- value at this rank, c(name) another calculation)
+-- a data value by name; League's bins sometimes differ in case between a calculation and its value (Morgana's
+-- BaseApRatio / BaseAPRatio)
+local function dvOf(sp, n)
+    local dv = sp.dv
+    if not dv then return nil end
+    if dv[n] ~= nil then return dv[n] end
+    local low = n:lower()
+    for k, x in pairs(dv) do if k:lower() == low then return x end end
+    return nil
+end
 function T.calc(sp, name, rank)
     local f = sp.calc and sp.calc[name]
-    if not f then return val(sp.dv and sp.dv[name], rank) end
-    local function v(n) return val(sp.dv and sp.dv[n], rank) end
+    if not f then return val(dvOf(sp, name), rank) end
+    local function v(n) return val(dvOf(sp, n), rank) end
     local function c(n) return T.calc(sp, n, rank) end
     return f(T, v, c) or 0
 end
