@@ -192,7 +192,8 @@ local kit = T.define("warwick", {
     hooks = {
         reset = function(T, K) K.p = {} end,
         -- the wounded (or hunted) enemy he's closing on: Blood Hunt's move speed while running towards it
-        speedMult = function(T)
+        speedMult = function(T) return T.state().p.huntMs or 1 end,
+        huntMs = function(T)
             local r = T.rank("W")
             local pl = T.player()
             if r == 0 or not pl or pl.Velocity:Length() < 0.5 then return 1 end
@@ -232,6 +233,9 @@ local kit = T.define("warwick", {
         tick = function(T, player)
             local K = T.state()
             local p = K.p
+            -- Isaac reads move speed from the stat cache: recache when Blood Hunt's changes
+            local ms = D.hooks.huntMs(T)
+            if math.abs(ms - (p.huntMs or 1)) > 0.001 then p.huntMs = ms; T.recache() end
             if p.hunt then
                 p.hunt.left = p.hunt.left - 1
                 if p.hunt.left <= 0 or not T.validTarget(p.hunt.e) then T.vfxStop(p.hunt.fx); p.hunt = nil end
