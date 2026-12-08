@@ -3415,7 +3415,7 @@ champion("xerath", {
 --   Q W E R              spells (below)
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
---                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, range(player), reset(), newRoom(player),
+--                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
@@ -3469,6 +3469,7 @@ function T.room() return game:GetRoom() end
 function T.frame() return game:GetFrameCount() end
 function T.hasVfx() return hasVfx() end
 function T.state() return A.K end
+function T.stopMoving() S.moveTarget, S.path = nil, nil end   -- drop the right-click destination (after a teleport)
 function T.moveVfx(id, pos, dir)
     local v = id and VFX[id]
     if v then v.pos, v.left = pos, frames(1); if dir then v.dir = dir end end
@@ -3513,11 +3514,17 @@ function T.bonusAs() return LI.stat("as") + buffSumLate("as") end
 function T.ms() return D().base.ms * (1 + T.bonusMs()) end
 function T.bonusMs() return buffSumLate("ms") end
 function T.byLevel(from, to) return from + (to - from) * (charLevel() - 1) / 17 end
-function T.maxMana()
+function T.baseMaxMana()
     local m = D().mana
     if not m then return 0 end
     return m[1] + m[2] * (charLevel() - 1)
 end
+function T.maxMana()   -- hooks.maxMana(T, base) -> max, for kits that grow it (Ryze)
+    local hooks = D().hooks or {}
+    local base = T.baseMaxMana()
+    return hooks.maxMana and hooks.maxMana(T, base) or base
+end
+function T.bonusMana() return T.maxMana() - T.baseMaxMana() end
 function T.mana() return A.K and A.K.mana or 0 end
 function T.spend(amount)
     local K_ = A.K

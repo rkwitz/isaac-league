@@ -19,4 +19,5 @@
 	<player name="Lux" skin="league_blank.png" portrait="lux_portrait.png" bigportrait="lux_bigportrait.png" nameimage="lux_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Morgana" skin="league_blank.png" portrait="morgana_portrait.png" bigportrait="morgana_bigportrait.png" nameimage="morgana_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Veigar" skin="league_blank.png" portrait="veigar_portrait.png" bigportrait="veigar_bigportrait.png" nameimage="veigar_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Ryze" skin="league_blank.png" portrait="ryze_portrait.png" bigportrait="ryze_bigportrait.png" nameimage="ryze_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
