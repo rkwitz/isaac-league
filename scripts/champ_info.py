@@ -212,18 +212,27 @@ def model_cfg(champ):
     skn = mp.get("simpleSkin", "").lower()
     base = str(pathlib.PurePosixPath(skn).parent)
     tex = pathlib.PurePosixPath(mp.get("texture", "").lower()).name
-    textures = {"Body": tex}
     mats = {k: v for k, v in skin_entries(champ).items() if v.get("__type") == "StaticMaterialDef"}
+
+    def samplers(m):   # samplerValues, or the same list under a hash cdtb has no name for (Evelynn's {dc62f421})
+        return m.get("samplerValues") or next((v for v in m.values() if isinstance(v, list) and v
+                                                and isinstance(v[0], dict) and "texturePath" in v[0]), [])
+    if not tex and mp.get("Material") in mats:   # no texture of its own: the whole-mesh material's diffuse
+        sv = samplers(mats[mp["Material"]])
+        t = next((x["texturePath"] for x in sv if "diffuse" in (x.get("TextureName", "") + x.get("textureName", "")
+                  + x.get("samplerName", "")).lower()), None) or next((x.get("texturePath") for x in sv), "")
+        tex = pathlib.PurePosixPath((t or "").lower()).name
+    textures = {"Body": tex}
     for o in mp.get("materialOverride", []) or []:
         sub = o.get("submesh")
         t = o.get("texture")
         if not t and o.get("material") in mats:   # a material: its diffuse sampler's texture
-            for smp in mats[o["material"]].get("samplerValues", []):
+            for smp in samplers(mats[o["material"]]):
                 if smp.get("texturePath") and "diffuse" in (smp.get("textureName", "") + smp.get("samplerName", "")).lower():
                     t = smp["texturePath"]
                     break
             if not t:
-                t = next((smp.get("texturePath") for smp in mats[o["material"]].get("samplerValues", []) if smp.get("texturePath")), None)
+                t = next((smp.get("texturePath") for smp in samplers(mats[o["material"]]) if smp.get("texturePath")), None)
         if sub and t:
             textures[sub] = pathlib.PurePosixPath(t.lower()).name
     hidden = set((mp.get("initialSubmeshToHide") or "").replace(",", " ").split())

@@ -26,7 +26,7 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from champ_info import Derived, idle_anim, model_cfg  # noqa: E402
-from render_champion import CHAMPS, LU, POINTS_PER_WORLD, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
+from render_champion import alpha_not_cutout, CHAMPS, LU, POINTS_PER_WORLD, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
 from pyritofile import skn as _skn  # noqa: E402
 
 # League's skin materials (data/characters/<champ>/skins/skin0.bin: materialOverride, the skin's Material, and
@@ -183,6 +183,9 @@ def main():
         base = -1
         if "banner" not in mat:
             img = np.asarray(tex_to_image(m.base / tname)).copy()
+            tri = np.array(skn.indices, dtype=np.int64)[sm.index_start:sm.index_start + sm.index_count]
+            if alpha_not_cutout(img, m.uv, tri):   # a shader mask, not a cut-out (Evelynn)
+                img[..., 3] = 255
             img[..., 3] = np.where(img[..., 3] > 76, 255, 0)
             base = add_tex(tname, img)
         fx = detail = -1

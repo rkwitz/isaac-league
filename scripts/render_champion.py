@@ -190,6 +190,19 @@ def sample_quat(keys, f):
     return _V(*q)
 
 
+def alpha_not_cutout(img, uv, tri_idx):
+    """True when a texture's alpha isn't a cut-out for these triangles: most of the mesh would vanish under it.
+    (Evelynn's diffuse alpha is a mask her shader reads; 93% of it is under half.)"""
+    a = np.asarray(img)[..., 3].astype(np.float32)
+    if a.max() > 1.5:
+        a = a / 255.0
+    h, w = a.shape
+    vs = np.unique(np.asarray(tri_idx).reshape(-1))
+    u = np.clip((uv[vs, 0] % 1.0) * (w - 1), 0, w - 1).astype(int)
+    v = np.clip((uv[vs, 1] % 1.0) * (h - 1), 0, h - 1).astype(int)
+    return len(vs) > 0 and (a[v, u] < 0.3).mean() > 0.5
+
+
 class Model:
     def __init__(self, champ):
         cfg = CHAMPS[champ]
@@ -215,9 +228,12 @@ class Model:
             if sm.name in cfg["hidden"]:
                 continue
             tname = cfg["textures"].get(sm.name, cfg["textures"]["Body"])
-            if tname not in tex_cache:
-                tex_cache[tname] = np.asarray(tex_to_image(base / tname), dtype=np.float32) / 255.0
             t0, t1 = sm.index_start // 3, (sm.index_start + sm.index_count) // 3
+            if tname not in tex_cache:
+                img = np.asarray(tex_to_image(base / tname), dtype=np.float32) / 255.0
+                if alpha_not_cutout(img, self.uv, idx[t0:t1]):
+                    img = img.copy(); img[..., 3] = 1.0
+                tex_cache[tname] = img
             self.tris.append((idx[t0:t1], tex_cache[tname]))
         self.ibind = [trs(j.ibind_translate, j.ibind_rotate, j.ibind_scale) for j in skl.joints]
         self.local_bind = [trs(j.local_translate, j.local_rotate, j.local_scale) for j in skl.joints]
