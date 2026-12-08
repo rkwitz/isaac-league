@@ -46,6 +46,8 @@ class _SOFlag(enum.IntFlag, **({"boundary": enum.KEEP} if hasattr(enum, "KEEP") 
 _so.SOFlag = _SOFlag
 import xxhash  # noqa: E402
 
+SHARED = WORKSPACE / "reference" / "league" / "shared"   # League's shared systems (scripts/extract_shared_vfx.py)
+
 # Class names cdtb cannot name (fnv1a of the lowercase name, checked against the hash)
 CLASS_NAMES = {"{ee39916f}": "VfxShapePointDoNotUse"}
 
@@ -63,14 +65,16 @@ def load_bin(path):
 
 
 def wad_path(wad, asset):
-    """An asset path as a bin writes it -> the extracted file (lowercase), or None."""
-    p = wad / asset.lower().replace("\\", "/")
-    if p.exists():
-        return p
-    for ext in (".tex", ".dds"):
-        q = p.with_suffix(ext)
-        if q.exists():
-            return q
+    """An asset path as a bin writes it -> the extracted file (lowercase), or None. Falls back to the shared
+    systems' assets (extract_shared_vfx.py)."""
+    for root in (wad, SHARED / "wad"):
+        p = root / asset.lower().replace("\\", "/")
+        if p.exists():
+            return p
+        for ext in (".tex", ".dds"):
+            q = p.with_suffix(ext)
+            if q.exists():
+                return q
     return None
 
 
@@ -152,6 +156,13 @@ def main():
     for key, target in resolver.items():
         if target in entries and entries[target].get("__type") == "VfxSystemDefinitionData":
             systems[target] = entries[target]
+    # League's shared systems (the recall arrival...), under their mod keys, in every champion's pak
+    shared = SHARED / "systems.json"
+    if shared.is_file():
+        for key, sysdef in json.loads(shared.read_text()).items():
+            systems[key], resolver[key] = sysdef, key
+    else:
+        print("no shared systems: run scripts/extract_shared_vfx.py")
     missing = sorted({t for t in resolver.values() if t not in systems and not t.startswith("{")})
     print(f"{len(systems)} systems, unresolved targets: {missing}")
 

@@ -119,7 +119,9 @@ struct WorldTip { bool set = false; float x = 0, y = 0; std::string title, body;
 static WorldTip g_wtip;
 static bool g_lmb_prev = false, g_rmb_prev = false;
 // League shop window, opened from the gold counter. Lua sends its contents every frame it is open.
-struct ShopEntry { bool header = false; std::string icon, title, body; int price = 0, flags = 0; float px[4] = {0, 0, 0, 0}; };
+// kind: 0 grid item, 1 section header, 2 tab, 3 build-tree node, 4 "builds into" item
+struct ShopEntry { bool header = false; int kind = 0, depth = 0, parent = -1; std::string icon, title, body; int price = 0, flags = 0;
+                  float px[4] = {0, 0, 0, 0}; };
 struct ShopSel { bool set = false; std::string icon, title, body, from; int price = 0, flags = 0; };
 static bool g_shop_set = false, g_shop_vis = false;   // asked for this frame / drawn last frame
 static std::vector<ShopEntry> g_shop;
@@ -229,6 +231,34 @@ static int l_shopitem(lua_State* L) {
     e.icon = luaL_checklstring(L, 1, nullptr);
     e.price = (int)luaL_optnumber(L, 2, 0); e.flags = (int)luaL_optnumber(L, 3, 0);
     e.title = luaL_optlstring(L, 4, "", nullptr); e.body = luaL_optlstring(L, 5, "", nullptr);
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
+// shoptab(name, active) -> index   a tab over the item grid (clicks arrive as shopevents kind 2)
+static int l_shoptab(lua_State* L) {
+    ShopEntry e; e.kind = 2; e.title = luaL_checklstring(L, 1, nullptr); e.flags = luaL_optnumber(L, 2, 0) != 0 ? 2 : 0;
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
+// shoptree(icon, price, flags, depth, parent, title, body) -> index   one node of the selected item's build tree, parent
+// first (depth 0 is the item itself, parent -1). flags: 1 affordable, 2 selected, 4 owned, 8 covered by an owned item
+static int l_shoptree(lua_State* L) {
+    ShopEntry e; e.kind = 3;
+    e.icon = luaL_checklstring(L, 1, nullptr);
+    e.price = (int)luaL_optnumber(L, 2, 0); e.flags = (int)luaL_optnumber(L, 3, 0);
+    e.depth = (int)luaL_optnumber(L, 4, 0); e.parent = (int)luaL_optnumber(L, 5, -1);
+    e.title = luaL_optlstring(L, 6, "", nullptr); e.body = luaL_optlstring(L, 7, "", nullptr);
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
+// shopinto(icon, flags, title, body) -> index   an item the selected one builds into (top of the details panel)
+static int l_shopinto(lua_State* L) {
+    ShopEntry e; e.kind = 4;
+    e.icon = luaL_checklstring(L, 1, nullptr); e.flags = (int)luaL_optnumber(L, 2, 0);
+    e.title = luaL_optlstring(L, 3, "", nullptr); e.body = luaL_optlstring(L, 4, "", nullptr);
     g_shop.push_back(e);
     lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
     return 1;
@@ -389,6 +419,9 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_shopsection, 0); lua_setfield(L, -2, "shopsection");
     lua_pushcclosure(L, l_shopitem, 0); lua_setfield(L, -2, "shopitem");
     lua_pushcclosure(L, l_shopsel, 0); lua_setfield(L, -2, "shopsel");
+    lua_pushcclosure(L, l_shoptab, 0); lua_setfield(L, -2, "shoptab");
+    lua_pushcclosure(L, l_shoptree, 0); lua_setfield(L, -2, "shoptree");
+    lua_pushcclosure(L, l_shopinto, 0); lua_setfield(L, -2, "shopinto");
     lua_pushcclosure(L, l_shopevents, 0); lua_setfield(L, -2, "shopevents");
 }
 
@@ -1030,28 +1063,73 @@ static void outline(float x, float y, float bw, float bh, float r, float g, floa
     glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + bh); glVertex2f(x, y + bh); glEnd();
 }
 
+// one item icon with its price under it, League's shop style
+static void shop_icon(HDC dc, Font& small, ShopEntry& e, float x, float y, float sz, float s, long mx, long my, bool price) {
+    e.px[0] = x; e.px[1] = y; e.px[2] = sz; e.px[3] = sz;
+    bool afford = e.flags & 1, sel = e.flags & 2, owned = e.flags & 4, covered = e.flags & 8, hover = inside(e.px, mx, my);
+    if (tex(e.icon.c_str())) image(e.icon.c_str(), x, y, sz, sz, covered ? 0.45f : 1.0f);
+    else { glDisable(GL_TEXTURE_2D); glColor4f(0.2f, 0.2f, 0.2f, 1); rect(x, y, sz, sz); }
+    if (!afford && !owned && !covered) { glDisable(GL_TEXTURE_2D); glColor4f(0, 0, 0, 0.5f); rect(x, y, sz, sz); }
+    float lw = std::max(1.0f, 1.5f * s);
+    if (sel) outline(x - 2 * s, y - 2 * s, sz + 4 * s, sz + 4 * s, 1.0f, 0.85f, 0.4f, 1, std::max(1.0f, 2.5f * s));
+    else if (hover) outline(x - 1, y - 1, sz + 2, sz + 2, 0.95f, 0.95f, 0.9f, 0.9f, lw);
+    else if (owned) outline(x - 1, y - 1, sz + 2, sz + 2, 0.35f, 0.75f, 0.95f, 0.95f, lw);
+    else outline(x, y, sz, sz, 0.45f, 0.38f, 0.22f, 0.8f, std::max(1.0f, s));
+    if (owned) {   // League: a small check on items you already have
+        glDisable(GL_TEXTURE_2D); glColor4f(0.35f, 0.8f, 1.0f, 1); glLineWidth(std::max(1.5f, 2.5f * s));
+        glBegin(GL_LINE_STRIP);
+        glVertex2f(x + sz - 13 * s, y + 7 * s); glVertex2f(x + sz - 9 * s, y + 11 * s); glVertex2f(x + sz - 3 * s, y + 3 * s);
+        glEnd();
+    }
+    if (!price) return;
+    char buf[16];
+    if (owned || covered) snprintf(buf, sizeof buf, "owned"); else snprintf(buf, sizeof buf, "%d", e.price);
+    text(dc, small, buf, x + sz / 2, y + sz + 8 * s, 1, owned || covered ? 0.45f : (afford ? 1.0f : 0.6f),
+         owned || covered ? 0.75f : (afford ? 0.86f : 0.55f), owned || covered ? 0.95f : (afford ? 0.42f : 0.5f));
+}
+
+// leaves under a tree node (its width in the layout)
+static int tree_leaves(int idx) {
+    int n = 0;
+    for (size_t i = 0; i < g_shop.size(); i++) if (g_shop[i].kind == 3 && g_shop[i].parent == idx) n += tree_leaves((int)i);
+    return std::max(1, n);
+}
+static void tree_place(int idx, float left, float width, float top, float row, float sz, float s) {
+    ShopEntry& e = g_shop[idx];
+    e.px[0] = left + width / 2 - sz / 2; e.px[1] = top + e.depth * row; e.px[2] = sz; e.px[3] = sz;
+    float x = left;
+    int total = tree_leaves(idx);
+    for (size_t i = 0; i < g_shop.size(); i++) {
+        if (g_shop[i].kind != 3 || g_shop[i].parent != idx) continue;
+        float w = width * tree_leaves((int)i) / total;
+        tree_place((int)i, x, w, top, row, sz, s);
+        x += w;
+    }
+}
+
 static void draw_shop(int w, int h, HDC dc) {
     g_shop_px[2] = g_buy_px[2] = g_close_px[2] = 0;
     for (auto& e : g_shop) e.px[2] = 0;
     if (!g_shop_set) return;
     g_shop_vis = true;
     float s = hud_scale(w, h);
-    const int COLS = 10;
-    float pad = 14 * s, cell = 54 * s, icon = 44 * s, row = 68 * s, head = 26 * s, titleh = 34 * s, foot = 30 * s;
-    float gridw = COLS * cell, detw = 300 * s;
-    // height: title + per section a header and its rows + footer
+    float top = hud_top(w, h);
+    const int COLS = 12;
+    float pad = 12 * s, cell = 50 * s, icon = 40 * s, row = 60 * s, head = 24 * s, titleh = 34 * s, tabh = 28 * s, foot = 28 * s;
+    float gridw = COLS * cell, detw = 330 * s;
+    // grid height for the tab on show
     float gh = 0; int n = 0;
     for (size_t i = 0; i <= g_shop.size(); i++) {
-        if (i == g_shop.size() || g_shop[i].header) {
-            if (n) gh += ((n + COLS - 1) / COLS) * row;
-            n = 0;
-            if (i < g_shop.size()) gh += head;
-        } else n++;
+        bool end = i == g_shop.size() || g_shop[i].header;
+        if (!end && g_shop[i].kind != 0) continue;
+        if (end) { if (n) gh += ((n + COLS - 1) / COLS) * row; n = 0; if (i < g_shop.size()) gh += head; }
+        else n++;
     }
-    float bw = pad * 3 + gridw + detw, bh = titleh + gh + foot + pad;
-    float top = hud_top(w, h);
-    float scale_fit = std::min(1.0f, (top - 8) / bh);   // very short windows: squeeze the rows
-    if (scale_fit < 1) { row *= scale_fit; head *= scale_fit; bh = titleh + gh * scale_fit + foot + pad; }
+    float deth = 470 * s;
+    float bh = titleh + tabh + std::max(gh, deth) + foot + pad;
+    float fit = std::min(1.0f, (top - 8) / bh);
+    if (fit < 1) { row *= fit; head *= fit; cell *= fit; icon *= fit; gridw = COLS * cell; deth *= fit; bh = titleh + tabh + std::max(gh * fit, deth) + foot + pad; }
+    float bw = pad * 3 + gridw + detw;
     float x0 = std::max(4.0f, (w - bw) / 2), y0 = std::max(4.0f, (top - bh) / 2);
     g_shop_px[0] = x0; g_shop_px[1] = y0; g_shop_px[2] = bw; g_shop_px[3] = bh;
     frame_box(x0, y0, bw, bh, s);
@@ -1063,7 +1141,6 @@ static void draw_shop(int w, int h, HDC dc) {
     text(dc, title, "Shop", x0 + pad, y0 + titleh / 2 + 2 * s, 0, 0.96f, 0.86f, 0.55f);
     char gbuf[32]; snprintf(gbuf, sizeof gbuf, "%d gold", std::max(0, g_gold));
     text(dc, title, gbuf, x0 + pad + gridw, y0 + titleh / 2 + 2 * s, 2, 1.0f, 0.86f, 0.42f);
-    // close button
     float cs = 22 * s, cx = x0 + bw - cs - 8 * s, cy = y0 + 6 * s;
     g_close_px[0] = cx; g_close_px[1] = cy; g_close_px[2] = cs; g_close_px[3] = cs;
     bool cover = inside(g_close_px, mx, my);
@@ -1074,8 +1151,23 @@ static void draw_shop(int w, int h, HDC dc) {
     glVertex2f(cx + cs - 5 * s, cy + 5 * s); glVertex2f(cx + 5 * s, cy + cs - 5 * s);
     glEnd();
 
+    // tabs
+    float gx = x0 + pad, tx = gx, ty = y0 + titleh;
+    for (auto& e : g_shop) {
+        if (e.kind != 2) continue;
+        float tw = text_width(dc, small, e.title.c_str()) + 22 * s, th = tabh - 6 * s;
+        e.px[0] = tx; e.px[1] = ty; e.px[2] = tw; e.px[3] = th;
+        bool act = e.flags & 2, hov = inside(e.px, mx, my);
+        glDisable(GL_TEXTURE_2D);
+        glColor4f(act ? 0.2f : 0.05f, act ? 0.17f : 0.1f, act ? 0.09f : 0.11f, 0.95f);
+        rect(tx, ty, tw, th);
+        outline(tx, ty, tw, th, 0.72f, 0.6f, 0.33f, act || hov ? 1.0f : 0.45f, std::max(1.0f, s));
+        text(dc, small, e.title.c_str(), tx + tw / 2, ty + th / 2, 1, act ? 1.0f : 0.8f, act ? 0.9f : 0.78f, act ? 0.6f : 0.7f);
+        tx += tw + 4 * s;
+    }
+
     // grid
-    float gx = x0 + pad, y = y0 + titleh;
+    float y = ty + tabh;
     int col = 0;
     for (auto& e : g_shop) {
         if (e.header) {
@@ -1086,87 +1178,91 @@ static void draw_shop(int w, int h, HDC dc) {
             y += head;
             continue;
         }
-        float ix = gx + col * cell, iy = y + 2 * s;
-        float isz = std::min(icon, row - 22 * s);
-        e.px[0] = ix; e.px[1] = iy; e.px[2] = isz; e.px[3] = isz;
-        bool afford = e.flags & 1, sel = e.flags & 2, owned = e.flags & 4, hover = inside(e.px, mx, my);
-        if (tex(e.icon.c_str())) image(e.icon.c_str(), ix, iy, isz, isz);
-        else { glDisable(GL_TEXTURE_2D); glColor4f(0.2f, 0.2f, 0.2f, 1); rect(ix, iy, isz, isz); }
-        if (!afford) { glDisable(GL_TEXTURE_2D); glColor4f(0, 0, 0, 0.55f); rect(ix, iy, isz, isz); }
-        if (sel) outline(ix - 2 * s, iy - 2 * s, isz + 4 * s, isz + 4 * s, 1.0f, 0.85f, 0.4f, 1, std::max(1.0f, 2.5f * s));
-        else if (hover) outline(ix - 1, iy - 1, isz + 2, isz + 2, 0.95f, 0.95f, 0.9f, 0.9f, std::max(1.0f, 1.5f * s));
-        else if (owned) outline(ix - 1, iy - 1, isz + 2, isz + 2, 0.35f, 0.75f, 0.95f, 0.9f, std::max(1.0f, 1.5f * s));
-        char buf[16]; snprintf(buf, sizeof buf, "%d", e.price);
-        text(dc, small, buf, ix + isz / 2, iy + isz + 9 * s, 1, afford ? 1.0f : 0.6f, afford ? 0.86f : 0.55f, afford ? 0.42f : 0.5f);
+        if (e.kind != 0) continue;
+        float isz = std::min(icon, row - 20 * s);
+        shop_icon(dc, small, e, gx + col * cell, y + 2 * s, isz, s, mx, my, true);
         if (++col == COLS) { col = 0; y += row; }
     }
     if (!g_shop_msg.empty())
         text(dc, small, g_shop_msg.c_str(), gx, y0 + bh - foot / 2 - 2 * s, 0, 1.0f, 0.55f, 0.45f);
     else
-        text(dc, small, "Click: details   Double-click or right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s, 0, 0.6f, 0.62f, 0.6f);
+        text(dc, small, "Click: select   Double-click or right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s,
+             0, 0.6f, 0.62f, 0.6f);
 
-    // details
-    float dx = x0 + pad * 2 + gridw, dy = y0 + titleh, dw = detw, dh = bh - titleh - pad;
+    // details: builds into, the build tree, the description, Buy
+    float dx = x0 + pad * 2 + gridw, dy = y0 + titleh, dw = detw, dh = bh - titleh - foot;
     glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.9f); rect(dx, dy, dw, dh);
-    if (!g_shop_sel.set) {
-        text(dc, small, "Pick an item", dx + dw / 2, dy + dh / 2, 1, 0.6f, 0.62f, 0.6f);
-        return;
+    float p = 10 * s;
+    bool any_tree = false;
+    for (auto& e : g_shop) if (e.kind == 3) any_tree = true;
+    if (!any_tree) { text(dc, small, "Pick an item", dx + dw / 2, dy + dh / 2, 1, 0.6f, 0.62f, 0.6f); return; }
+    float ly = dy + p;
+    // builds into
+    int ninto = 0;
+    for (auto& e : g_shop) if (e.kind == 4) ninto++;
+    if (ninto) {
+        text(dc, small, "Builds into", dx + p, ly + 6 * s, 0, 0.7f, 0.68f, 0.6f);
+        ly += 15 * s;
+        float isz = std::min(30 * s, (dw - 2 * p) / ninto - 4 * s), ix = dx + p;
+        for (auto& e : g_shop) if (e.kind == 4) { shop_icon(dc, small, e, ix, ly, isz, s, mx, my, false); ix += isz + 4 * s; }
+        ly += isz + 10 * s;
     }
-    float p = 10 * s, big = 56 * s;
-    image(g_shop_sel.icon.c_str(), dx + p, dy + p, big, big);
-    text(dc, title, g_shop_sel.title.c_str(), dx + p * 2 + big, dy + p + big * 0.3f, 0, 0.96f, 0.86f, 0.55f);
-    char pbuf[32]; snprintf(pbuf, sizeof pbuf, "%d", g_shop_sel.price);
-    bool can = g_shop_sel.flags & 1;
-    text(dc, title, pbuf, dx + p * 2 + big, dy + p + big * 0.75f, 0, can ? 1.0f : 0.85f, can ? 0.86f : 0.4f, can ? 0.42f : 0.35f);
-    float ly = dy + p * 2 + big;
-    // recipe
-    if (!g_shop_sel.from.empty()) {
-        text(dc, small, "Builds from", dx + p, ly + 6 * s, 0, 0.7f, 0.68f, 0.6f);
-        ly += 14 * s;
-        float fx = dx + p, fs = 32 * s;
-        size_t a = 0;
-        while (a < g_shop_sel.from.size()) {
-            size_t b = g_shop_sel.from.find(',', a);
-            std::string id = g_shop_sel.from.substr(a, b == std::string::npos ? std::string::npos : b - a);
-            bool own = !id.empty() && id.back() == '*';
-            if (own) id.pop_back();
-            image(id.c_str(), fx, ly, fs, fs, own ? 1.0f : 0.8f);
-            if (own) outline(fx - 1, ly - 1, fs + 2, fs + 2, 0.35f, 0.75f, 0.95f, 1, std::max(1.0f, 1.5f * s));
-            fx += fs + 6 * s;
-            if (b == std::string::npos) break;
-            a = b + 1;
+    glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.35f); rect(dx + p, ly, dw - 2 * p, std::max(1.0f, s));
+    ly += 8 * s;
+    // tree: root on top, components underneath joined by lines
+    int depth = 0, root = -1;
+    for (size_t i = 0; i < g_shop.size(); i++) if (g_shop[i].kind == 3) { depth = std::max(depth, g_shop[i].depth); if (g_shop[i].parent < 0 && root < 0) root = (int)i; }
+    float tsz = 40 * s, trow = 62 * s;
+    float leaves = (float)tree_leaves(root);
+    tsz = std::min(tsz, (dw - 2 * p) / leaves - 6 * s);
+    tree_place(root, dx + p, dw - 2 * p, ly, trow, tsz, s);
+    glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.8f); glLineWidth(std::max(1.0f, 1.5f * s));
+    glBegin(GL_LINES);
+    for (auto& e : g_shop) {
+        if (e.kind != 3 || e.parent < 0) continue;
+        const ShopEntry& par = g_shop[e.parent];
+        float px0 = par.px[0] + par.px[2] / 2, py0 = par.px[1] + par.px[3] + 14 * s, cx0 = e.px[0] + e.px[2] / 2, cy0 = e.px[1] - 4 * s;
+        float midy = (py0 + cy0) / 2;
+        glVertex2f(px0, py0); glVertex2f(px0, midy);
+        glVertex2f(px0, midy); glVertex2f(cx0, midy);
+        glVertex2f(cx0, midy); glVertex2f(cx0, cy0);
+    }
+    glEnd();
+    for (auto& e : g_shop) if (e.kind == 3) { float bx = e.px[0], by = e.px[1]; shop_icon(dc, small, e, bx, by, tsz, s, mx, my, true); }
+    ly += (depth + 1) * trow + 4 * s;
+    // selected node's details
+    if (g_shop_sel.set) {
+        text(dc, title, g_shop_sel.title.c_str(), dx + p, ly + 8 * s, 0, 0.96f, 0.86f, 0.55f);
+        ly += 22 * s;
+        float bby = dy + dh - 44 * s;
+        auto lines = wrap(dc, small, g_shop_sel.body, (int)(dw - 2 * p));
+        float lh = small.px * 1.3f;
+        for (auto& ln : lines) {
+            if (ly + lh > bby - 4 * s) break;
+            bool gold = !ln.empty() && ln[0] == '>';
+            text(dc, small, gold ? ln.c_str() + 1 : ln.c_str(), dx + p, ly + lh * 0.5f, 0, gold ? 0.95f : 0.85f, gold ? 0.8f : 0.88f,
+                 gold ? 0.4f : 0.86f);
+            ly += lh;
         }
-        ly += fs + 8 * s;
+        bool can = g_shop_sel.flags & 1;
+        float bbw = dw - 2 * p, bbh = 34 * s, bbx = dx + p;
+        g_buy_px[0] = bbx; g_buy_px[1] = bby; g_buy_px[2] = bbw; g_buy_px[3] = bbh;
+        bool bover = inside(g_buy_px, mx, my);
+        glDisable(GL_TEXTURE_2D);
+        if (can) glColor4f(bover ? 0.32f : 0.22f, bover ? 0.27f : 0.19f, bover ? 0.14f : 0.1f, 1);
+        else glColor4f(0.12f, 0.12f, 0.12f, 1);
+        rect(bbx, bby, bbw, bbh);
+        outline(bbx, bby, bbw, bbh, 0.72f, 0.6f, 0.33f, can ? 1.0f : 0.4f, std::max(1.0f, 1.5f * s));
+        char bl[48]; snprintf(bl, sizeof bl, "Buy  %d", g_shop_sel.price);
+        text(dc, title, bl, bbx + bbw / 2, bby + bbh / 2, 1, can ? 1.0f : 0.5f, can ? 0.9f : 0.5f, can ? 0.6f : 0.5f);
     }
-    // stats and passives
-    float bby = dy + dh - 44 * s;
-    auto lines = wrap(dc, small, g_shop_sel.body, (int)(dw - 2 * p));
-    float lh = small.px * 1.3f;
-    for (auto& ln : lines) {
-        if (ly + lh > bby - 4 * s) break;
-        bool gold = !ln.empty() && ln[0] == '>';
-        text(dc, small, gold ? ln.c_str() + 1 : ln.c_str(), dx + p, ly + lh * 0.5f, 0, gold ? 0.95f : 0.85f, gold ? 0.8f : 0.88f,
-             gold ? 0.4f : 0.86f);
-        ly += lh;
-    }
-    // Buy
-    float bbw = dw - 2 * p, bbh = 34 * s, bbx = dx + p;
-    g_buy_px[0] = bbx; g_buy_px[1] = bby; g_buy_px[2] = bbw; g_buy_px[3] = bbh;
-    bool bover = inside(g_buy_px, mx, my);
-    glDisable(GL_TEXTURE_2D);
-    if (can) glColor4f(bover ? 0.32f : 0.22f, bover ? 0.27f : 0.19f, bover ? 0.14f : 0.1f, 1);
-    else glColor4f(0.12f, 0.12f, 0.12f, 1);
-    rect(bbx, bby, bbw, bbh);
-    outline(bbx, bby, bbw, bbh, 0.72f, 0.6f, 0.33f, can ? 1.0f : 0.4f, std::max(1.0f, 1.5f * s));
-    char bl[48]; snprintf(bl, sizeof bl, "Buy  %d", g_shop_sel.price);
-    text(dc, title, bl, bbx + bbw / 2, bby + bbh / 2, 1, can ? 1.0f : 0.5f, can ? 0.9f : 0.5f, can ? 0.6f : 0.5f);
 }
 
 static void draw_tooltip(int w, int h, HDC dc, HWND wnd) {
     POINT p;
     if (!wnd || !GetCursorPos(&p) || !ScreenToClient(wnd, &p)) return;
     for (auto& e : g_shop) {
-        if (e.header || e.title.empty() || !inside(e.px, p.x, p.y)) continue;
+        if (e.header || e.kind == 2 || e.title.empty() || !inside(e.px, p.x, p.y)) continue;
         tooltip_box(w, h, dc, e.px[0] + e.px[2] / 2, e.px[1], e.title, e.body);
         return;
     }

@@ -226,7 +226,8 @@ def voice_files(champ_dir, champ, league, locale):
 SHARED = [
     ("hud_global", ["Play_sfx_hud_base_LevelUp_click", "Play_sfx_hud_base_spell_upgrade",
                     "Play_sfx_hud_base_spell_levelup", "Play_sfx_hud_base_SpellFail_Cooldown"]),
-    ("misc_gameplay_sfx", ["Play_sfx_levelup_levelup", "Play_sfx_Death_Self", "Play_sfx_Respawn_respawn"]),
+    ("misc_gameplay_sfx", ["Play_sfx_levelup_levelup", "Play_sfx_Death_Self", "Play_sfx_Respawn_respawn",
+                           "Play_sfx_Recall_return"]),   # recall arrival at the fountain (the spawn-in)
 ]
 MAX_VARIATIONS = 40
 
