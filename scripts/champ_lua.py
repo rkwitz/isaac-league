@@ -152,7 +152,7 @@ def clip_anm(clips, name):
     # clip names this patch's hash list doesn't know show up as {hash}: fall back to the .anm file named like the clip
     # (Attack1 -> <champ>_2013_attack1.anm), if exactly one base-skin file ends that way
     want = "_" + name.lower()
-    files = sorted({v for v in clips.values() if v.lower().endswith(want)})
+    files = sorted({v for v in clips.values() if v.lower().endswith(want) or v.lower() == name.lower()})
     return files[0] if len(files) == 1 else None
 
 
@@ -272,6 +272,8 @@ def attack_block(champ, clips, resolver):
     for i, n in enumerate(names):
         sp = by_name.get(n.lower(), {})
         anm = clip_anm(clips, sp.get("mAnimationName") or (default_clips[i] if i < 3 else None))
+        if not anm and i < 3:   # a selector clip (Teemo's Attack_SEL): the plain AttackN clip
+            anm = clip_anm(clips, default_clips[i])
         if not anm:
             continue
         anims.append(anm)

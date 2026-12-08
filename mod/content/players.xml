@@ -25,4 +25,5 @@
 	<player name="Tryndamere" skin="league_blank.png" portrait="tryndamere_portrait.png" bigportrait="tryndamere_bigportrait.png" nameimage="tryndamere_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Amumu" skin="league_blank.png" portrait="amumu_portrait.png" bigportrait="amumu_bigportrait.png" nameimage="amumu_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Karthus" skin="league_blank.png" portrait="karthus_portrait.png" bigportrait="karthus_bigportrait.png" nameimage="karthus_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Teemo" skin="league_blank.png" portrait="teemo_portrait.png" bigportrait="teemo_bigportrait.png" nameimage="teemo_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
