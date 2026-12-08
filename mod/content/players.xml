@@ -66,4 +66,5 @@
 	<player name="Shen" skin="league_blank.png" portrait="shen_portrait.png" bigportrait="shen_bigportrait.png" nameimage="shen_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Riven" skin="league_blank.png" portrait="riven_portrait.png" bigportrait="riven_bigportrait.png" nameimage="riven_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="JarvanIV" skin="league_blank.png" portrait="jarvaniv_portrait.png" bigportrait="jarvaniv_bigportrait.png" nameimage="jarvaniv_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Nautilus" skin="league_blank.png" portrait="nautilus_portrait.png" bigportrait="nautilus_bigportrait.png" nameimage="nautilus_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
