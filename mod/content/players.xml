@@ -108,4 +108,5 @@
 	<player name="Lillia" skin="league_blank.png" portrait="lillia_portrait.png" bigportrait="lillia_bigportrait.png" nameimage="lillia_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Seraphine" skin="league_blank.png" portrait="seraphine_portrait.png" bigportrait="seraphine_bigportrait.png" nameimage="seraphine_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Nilah" skin="league_blank.png" portrait="nilah_portrait.png" bigportrait="nilah_bigportrait.png" nameimage="nilah_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Karma" skin="league_blank.png" portrait="karma_portrait.png" bigportrait="karma_bigportrait.png" nameimage="karma_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

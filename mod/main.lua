@@ -537,6 +537,7 @@ local function resetKit()
     BLOOD_WELL_HP = BASE[CHAMP].hp / 6
     A.PK, A.KG, A.XR, A.K = nil, nil, nil, nil   -- the champion kits' own state (A.K for kits built on the toolkit)
     local k = KITS[CHAMP]
+    if k and k.def and k.def.ranks and k.def.ranks.freeR then A.rank.R = 1 end   -- Karma starts with Mantra
     if k and k.reset then k.reset() end
     FXL = {}
 end
@@ -548,8 +549,10 @@ local function at(t, rank) return t[math.max(1, rank) + 1] end
 
 -- League's experience curve: reaching level n+1 from n takes 180 + 100n XP (280 for level 2).
 local function xpToNext(level) return 180 + 100 * level end
-local function skillPoints()
-    return A.level - (A.rank.Q + A.rank.W + A.rank.E + A.rank.R)
+local function skillPoints()   -- def.ranks.freeR: R's first rank comes free at level 1 (Karma's Mantra)
+    local kd = KITS[CHAMP]
+    local free = kd and kd.def and kd.def.ranks and kd.def.ranks.freeR and 1 or 0
+    return A.level - (A.rank.Q + A.rank.W + A.rank.E + A.rank.R) + free
 end
 -- League's rules: basic abilities max at 5 and rank n needs level 2n-1; R unlocks at 6, 11 and 16.
 local gainXp    -- defined in the Experience section
@@ -568,7 +571,7 @@ local function canRankUp(k, maxOnly)
     if maxOnly then return max end
     if skillPoints() <= 0 then return false end
     local r = A.rank[k]
-    if ult then return r < max and A.level >= 6 + 5 * r end
+    if ult then return r < max and A.level >= 6 + 5 * (r - (rr and rr.freeR and 1 or 0)) end
     return r < max and A.level >= 2 * r + 1
 end
 
