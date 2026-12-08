@@ -71,4 +71,5 @@
 	<player name="Galio" skin="league_blank.png" portrait="galio_portrait.png" bigportrait="galio_bigportrait.png" nameimage="galio_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Trundle" skin="league_blank.png" portrait="trundle_portrait.png" bigportrait="trundle_bigportrait.png" nameimage="trundle_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Hecarim" skin="league_blank.png" portrait="hecarim_portrait.png" bigportrait="hecarim_bigportrait.png" nameimage="hecarim_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Varus" skin="league_blank.png" portrait="varus_portrait.png" bigportrait="varus_bigportrait.png" nameimage="varus_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
