@@ -52,4 +52,5 @@
 	<player name="Evelynn" skin="league_blank.png" portrait="evelynn_portrait.png" bigportrait="evelynn_bigportrait.png" nameimage="evelynn_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Ezreal" skin="league_blank.png" portrait="ezreal_portrait.png" bigportrait="ezreal_bigportrait.png" nameimage="ezreal_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="XinZhao" skin="league_blank.png" portrait="xinzhao_portrait.png" bigportrait="xinzhao_bigportrait.png" nameimage="xinzhao_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Kennen" skin="league_blank.png" portrait="kennen_portrait.png" bigportrait="kennen_bigportrait.png" nameimage="kennen_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
