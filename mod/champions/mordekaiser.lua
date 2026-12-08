@@ -225,7 +225,7 @@ function MK.realmEnd(T)
     if not r then return end
     p.r = nil
     T.shun(nil)
-    for _, id in ipairs(r.fx) do T.vfxStop(id) end
+    for _, id in pairs(r.fx) do T.vfxStop(id) end
     if r.t:Exists() and not r.t:IsDead() then T.vfx("Mordekaiser_R_Victim_Exit", { follow = r.t, height = T.midHeight(r.t) }) end
     T.play("sfx_Mordekaiser_MordekaiserR_InsideSpiritRealm_BuffDeactivate_self", 0.5)
     if r.killed then
