@@ -122,7 +122,8 @@ def main():
             linked.append(str(p))
     for f in linked:
         for k, v in load_bin(f).items():
-            if isinstance(v, dict) and v.get("__type") == "VfxSystemDefinitionData":
+            # the systems, and the skin's resolver when it lives in a linked bin (Mel)
+            if isinstance(v, dict) and v.get("__type") in ("VfxSystemDefinitionData", "ResourceResolver"):
                 entries.setdefault(k, v)
     anim = load_bin(data / "characters" / champ / "animations" / "skin0.bin")
     character = load_bin(data / "characters" / champ / f"{champ}.bin")

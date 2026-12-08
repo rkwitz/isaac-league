@@ -138,4 +138,5 @@
 	<player name="Hwei" skin="league_blank.png" portrait="hwei_portrait.png" bigportrait="hwei_bigportrait.png" nameimage="hwei_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="KSante" skin="league_blank.png" portrait="ksante_portrait.png" bigportrait="ksante_bigportrait.png" nameimage="ksante_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Locke" skin="league_blank.png" portrait="locke_portrait.png" bigportrait="locke_bigportrait.png" nameimage="locke_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Mel" skin="league_blank.png" portrait="mel_portrait.png" bigportrait="mel_bigportrait.png" nameimage="mel_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
