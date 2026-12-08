@@ -311,6 +311,7 @@ def idle_anim(champ):
     anims = model_dir(champ) / "animations"
     found = sorted(p.stem for p in anims.glob("*idle1*.anm")) if anims.is_dir() else []
     found = found or (sorted(p.stem for p in anims.glob("*idle01*.anm")) if anims.is_dir() else [])
+    found = found or (sorted(p.stem for p in anims.glob("*idle_01*.anm")) if anims.is_dir() else [])   # Irelia (hashed clip names)
     return found[0] if found else f"{champ}_idle1"
 
 
@@ -405,12 +406,12 @@ def describe_spell(name, obj, out, indent="  "):
         elif isinstance(v, (int, float, str)):
             out.append(f"{indent}  {k} = {v}")
         elif k == "mMissileSpec" and isinstance(v, dict):
-            mc = v.get("movementComponent", {})
+            mc = v.get("movementComponent") or {}
             bits = [f"{a}={mc[a]}" for a in ("mSpeed", "mTravelTime", "mStartBoneName", "mTargetBoneName", "mProjectTargetToCastRange",
                                               "mUseHeightOffsetAtEnd", "mTracksTarget", "mInitialSpeed", "mMaxSpeed", "mAcceleration")
                     if a in mc]
             bits.append(mc.get("__type", ""))
-            bits += [b.get("__type", "") for b in v.get("behaviors", []) or []]
+            bits += [b.get("__type", "") for b in v.get("behaviors", []) or [] if isinstance(b, dict)]
             if "mMissileWidth" in v:
                 bits.append(f"width={v['mMissileWidth']}")
             out.append(f"{indent}  missile: " + " ".join(str(b) for b in bits))
