@@ -3458,6 +3458,7 @@ T.log, T.logOnce, T.fx, T.vfxStop, T.vfxKill, T.vo = log, logOnce, fx, vfxStop, 
 T.enemiesNear, T.validTarget, T.isChampion, T.midHeight, T.isFire = enemiesNear, validTarget, isChampion, midHeight, isFire
 T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knockUp, heal, playAction, speedCache
 T.H, T.S, T.A = H, S, A
+function T.addGold(n, pos) if LI and LI.addGold then LI.addGold(n, pos) end end
 T.playAction = playAction   -- (anim, rate, dir, interruptible): a one-off clip outside a cast (Jax's Counter Strike)
 function T.vfx(key, o) return vfx(key, o) end
 -- League's events that a champion's bank doesn't have (e.g. no _OnHit for an empowered attack) stay silent
@@ -4575,7 +4576,10 @@ local function autoAttack(player)
     local dir = dirTo(player.Position, t.Position)
     local special = t.isGrid or isFire(t)
     S.swing = { target = t, left = windup, anim = anim, snd = sndName, passive = CHAMP == "aatrox" and passiveReady() and not special, dir = dir }
-    play(sndName .. "_OnCast")
+    do   -- some swings (Twisted Fate's cards) have no cast sound
+        local N = IsaacLeagueNative
+        if not (N and N.soundhas and (N.soundhas(sndName .. "_OnCast") or 0) == 0) then play(sndName .. "_OnCast") end
+    end
     S.attackCooldown = interval
     S.attackAnim = C.attackAnimFrames
     playAction(anim, (IMPACT[anim] or 10) / 30 / (windup / FPS), dir, true)
@@ -5596,6 +5600,7 @@ do
         L.gold = L.gold + n
         if pos and n >= 1 then L.texts[#L.texts + 1] = { pos = pos, s = "+" .. math.floor(n + 0.5), t0 = Isaac.GetFrameCount() } end
     end
+    LI.addGold = L.addGold   -- kits' own gold (T.addGold: Twisted Fate's Loaded Dice)
     function LI.onKill(npc)
         if npc:IsBoss() then return   -- the boss pays League's 300 once, when its room is clear (LI.stands)
         elseif npc:IsChampion() then L.addGold(49, npc.Position)
