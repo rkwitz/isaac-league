@@ -37,6 +37,7 @@ _hashes()   # before anything imports cdtb, which reads it once on import
 PETS = {
     "annie_tibbers": ("annie", "annietibbers"),
     "kindred_wolf": ("kindred", "kindredwolf"),
+    "shaco_box": ("shaco", "shacobox"),
     "malzahar_voidling": ("malzahar", "malzaharvoidling"),
     "heimerdinger_turret": ("heimerdinger", "heimertyellow"),        # H-28G
     "heimerdinger_turretblue": ("heimerdinger", "heimertblue"),      # the R-empowered H-28Q
