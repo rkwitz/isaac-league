@@ -7,8 +7,10 @@ Needs `pip install lupa`.
     python scripts/smoke_test.py                 every champion in players.xml
     python scripts/smoke_test.py annie ashe      just these
 """
+import json
 import pathlib
 import re
+import struct
 import sys
 
 from lupa import lua53
@@ -19,6 +21,35 @@ SMOKE = REPO / "scripts" / "smoke"
 # charged or multi-press spells: how long to hold each key, how many recasts (champion key -> {key: frames})
 HOLD = {"xerath": {"Q": 40}, "pyke": {"Q": 30}}
 RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}}
+
+
+GEN = REPO / "mod" / "resources" / "gfx" / "generated"
+
+
+def known_names(champ):
+    """Effect keys in <champ>_vfx.pak and sound events in <champ>_sfx.pak (None when not generated)."""
+    vfx = snd = None
+    p = GEN / f"{champ}_vfx.pak"
+    if p.is_file():
+        with open(p, "rb") as f:
+            f.read(8)
+            n = struct.unpack("<I", f.read(4))[0]
+            j = json.loads(f.read(n))
+        vfx = set(j.get("resolver", {})) | set(j.get("systems", {}))
+    p = GEN / f"{champ}_sfx.pak"
+    if p.is_file():
+        b = p.read_bytes()
+        count = struct.unpack_from("<I", b, 8)[0]
+        off, snd = 12, set()
+        for _ in range(count):
+            ln = struct.unpack_from("<H", b, off)[0]
+            snd.add(b[off + 2:off + 2 + ln].decode())
+            off += 2 + ln
+            nv = struct.unpack_from("<H", b, off)[0]
+            off += 2 + 8 * nv
+        # League's shared sounds play through Isaac's sounds.xml
+        snd |= set(re.findall(r'<sound name="([^"]+)"', (REPO / "mod" / "content" / "sounds.xml").read_text()))
+    return vfx, snd
 
 
 def players():
@@ -33,8 +64,18 @@ def run(champ, names):
     L.execute((SMOKE / "mock_isaac.lua").read_text())
     key = {n.lower(): i for i, n in enumerate(names)}
     g.PLAYER.ptype = 18 + key[champ]
+    loader = L.eval("function(s, name) local f, e = load(s, '@' .. (name or 'main.lua')); if not f then error(e) end; return f end")
+    # the native layer's champion files: include() and listdir() read mod/ like the DLL does in the game
+    N = g.IsaacLeagueNative
+    tryload = L.eval("function(s, name) return load(s, '@' .. name) end")
+    N.include = lambda rel: tryload((REPO / "mod" / rel).read_text(encoding="utf-8"), rel)
+    N.listdir = lambda rel, ext="": L.table_from(sorted(f.name for f in (REPO / "mod" / rel).glob("*" + (ext or ""))))
+    vfx_ok, snd_ok = known_names(champ)
+    if vfx_ok is not None:
+        g.MOCK.knownVfx = L.table_from({k: True for k in vfx_ok})
+    if snd_ok is not None:
+        g.MOCK.knownSnd = L.table_from({k: True for k in snd_ok})
     src = (REPO / "mod" / "main.lua").read_text(encoding="utf-8")
-    loader = L.eval("function(s) local f, e = load(s, '@main.lua'); if not f then error(e) end; return f end")
     loader(src)()
     g.DRIVE_CHAMP = champ
     g.DRIVE_HOLD = L.table_from(HOLD.get(champ, {}))
@@ -54,7 +95,7 @@ def run(champ, names):
 
 def main():
     names = players()
-    want = [a.lower() for a in sys.argv[1:]] or [n.lower() for n in names]
+    want = [a.lower() for a in sys.argv[1:] if not a.startswith("-")] or [n.lower() for n in names]
     bad = 0
     for champ in want:
         try:

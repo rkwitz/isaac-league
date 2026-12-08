@@ -5,7 +5,8 @@
 isaac-league/
   mod/                  the Isaac mod folder (copied/linked into My Games\Binding of Isaac Afterbirth+ Mods\isaac-league)
     metadata.xml
-    main.lua            registers the mod, loads modules
+    main.lua            registers the mod, the first four hand-written kits, and the champion toolkit
+    champions/<champ>.lua  later champions as data on the toolkit (loaded by the native layer's include/listdir)
     lua/                one module per system: input, movement, cursor, hud, abilities/q.lua ...
     content/players.xml Aatrox as a selectable character (Afterbirth+ custom character)
     resources/gfx/placeholder/   our own placeholder art (committable)
@@ -19,6 +20,10 @@ isaac-league/
     export_hud.py       cuts the HUD pieces, icons and indicator textures into gfx/generated/<champ>_hud.pak
     export_vfx.py       the champion's League particle systems, their textures and meshes into gfx/generated/<champ>_vfx.pak
     export_items.py     League item icons, the inventory frame and gold counter into gfx/generated/league_items.pak
+    champ_info.py       one champion's numbers out of the extracted bins (stats, spells, calculations, effects, sounds)
+    champ_lua.py        writes a first mod/champions/<champ>.lua from those numbers (kinds and extras are then hand-finished)
+    add_champion.py     runs every asset step for a champion (extract, model, hud, vfx, sounds, players.xml, select)
+    smoke_test.py       plays each champion against a mock Isaac API (scripts/smoke/) and checks effect and sound names
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
@@ -93,3 +98,15 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   (`native.item/itemtip/gold`) and shop tooltips (`native.worldtip`); `native.hit()` reports inventory slots as 7-12.
 - **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
   correctly before the mouse has moved.
+
+## Champion toolkit
+Aatrox, Pyke, Kog'Maw and Xerath are hand-written in `main.lua`. Every later champion is one file,
+`mod/champions/<champ>.lua`, that gets the toolkit as `...` and calls `T.define(key, def)`: base stats, mana, clips,
+attacks, passive and Q/W/E/R as data (League's DataValues and SpellCalculations become `dv` and `calc`, so tooltips
+and damage read the same numbers), with kit-specific hooks where a spell does something the toolkit has no kind for.
+The toolkit (`main.lua`, the "Champion toolkit" section, inside a `do` block because of the 200-local limit) does the
+rest: casting (cooldowns with haste, charges, recasts, cast times), missiles, zones, dashes, channels, buffs, shields,
+empowered autos, crowd control, indicators, the ability bar and tooltips. The DLL reads the files
+(`IsaacLeagueNative.listdir("champions", ".lua")` and `include`) because AB+ has no mod-relative `require`.
+A new champion: `python scripts/add_champion.py <champ>`, then `python scripts/champ_lua.py <champ>`, finish the TODOs
+and run `python scripts/smoke_test.py <champ>`.

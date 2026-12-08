@@ -1248,6 +1248,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     local k = kit()
     if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end   -- e.g. Kog'Maw already dead
     local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
+    if k.mitigate then dmg = k.mitigate(player, dmg, flags) end   -- the kit's damage reduction (Garen's Courage)
     local fromShield = math.min(H.shield, dmg)
     H.shield = H.shield - fromShield
     H.hp = H.hp - (dmg - fromShield)
@@ -1263,7 +1264,8 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
         S.dying = Isaac.GetFrameCount()
-        play("sfx_" .. cname() .. "_Death3D_cast")
+        local dn = "sfx_" .. cname() .. "_Death3D_cast"
+        if not (IsaacLeagueNative and IsaacLeagueNative.soundhas) or (IsaacLeagueNative.soundhas(dn) or 0) > 0 then play(dn) end
         play("sfx_Death_Self", 0.8)   -- League's own "you died" sting
         vo("vo_" .. cname() .. "_Death3D", nil, true)
         player:AddSoulHearts(-player:GetSoulHearts())
@@ -3360,7 +3362,7 @@ champion("pyke", {
     cds = function() if A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end return 0, 0, 0, 0 end,
 })
 champion("kogmaw", {
-    name = "KogMaw", greet = "vo_KogMaw_Laugh3DGeneral", ranged = true, windup = KG.D.windup,
+    name = "KogMaw", greet = "vo_KogMaw_Laugh3DGeneral", killVo = "vo_KogMaw_Laugh3DGeneral", ranged = true, windup = KG.D.windup,
     reset = KG.reset, busy = KG.busy, locked = KG.locked, tick = KG.tick, keys = KG.keys, launch = KG.launch,
     attackInterval = KG.attackInterval, attackAnim = KG.attackAnim, range = KG.range, locomotion = KG.locomotion,
     slots = KG.slots, tooltips = KG.tooltips, indicators = KG.indicators, newRoom = KG.newRoom,
@@ -3387,6 +3389,1006 @@ champion("xerath", {
     refill = function(f) if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * f) end end,
     cds = function() if A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end return 0, 0, 0, 0 end,
 })
+----------------------------------------------------------------------------------------------------
+-- Champion toolkit. Champions after the first four are written as data in mod/champions/<champ>.lua (loaded below
+-- through the native layer: Afterbirth+ has no include, and its require doesn't look in the mod's folder). Each file
+-- gets this table T and calls T.define(key, def); the toolkit turns def into the kit hooks the shared code asks for.
+-- Same mapping as Kog'Maw and Xerath: League "champions" are Isaac's bosses and champion enemies, League HP per half
+-- heart = the champion's base HP / 6, AD is Isaac's Damage (3.5 = 60 AD), and with no ability power in Isaac AP
+-- ratios use bonus AD.
+--
+-- def (numbers straight from `python scripts/champ_info.py <champ>`; arrays are the bin's, indexed [rank + 1], except
+-- mana costs, which the bin indexes [rank]):
+--   name, event          players.xml name and the name in League's sound events (default: key capitalised)
+--   base                 { hp, hpLvl, regen, regenLvl, ad, adLvl, armor, armorLvl, mr, mrLvl, ms, range, as, asLvl,
+--                          windupOffset }  (champ_info stats)
+--   mana                 { base, perLevel, regen/s, regen/s per level } or nil for no resource
+--   anims                { idle, run, runSpeed (League units/s the run clip covers at 1x), death, spawn (arrival clip),
+--                          len = { [anm] = seconds }, impact = { [anm] = castFrame } }
+--   attack               { anims = { anm, ... } (alternating), crit = anm, snd = { event, ... } (per anim),
+--                          missile = { vfx, speed, height }, hit = vfx, critHit = vfx }
+--   greet, killVo        voice lines
+--   passive              { name, tip = function(T) -> text, icon flags via state }
+--   Q W E R              spells (below)
+--   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
+--                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
+--                        speedMult(), asBonus(), adBonus(player), range(player), reset(), newRoom(player),
+--                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
+-- spell:
+--   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
+--   kind                 "line" (skillshot), "target" (an enemy near the cursor), "circle" (ground area at the
+--                        cursor), "cone", "self", "dash", "blink" or "custom" (fire = function(T, ctx))
+--   cd, cost             seconds / mana (numbers or bin arrays)
+--   cast                 cast time in seconds (the spell fires at its end; the champion can't move meanwhile)
+--   anim, animRate       the clip the cast plays
+--   range, width, radius, angle (cone, degrees), speed (missiles, 0 = instant), delay (circle: seconds to land)
+--   pierce               line missiles go through everything (else they stop at the first enemy)
+--   dmg                  { base, ap, ad (total AD ratio), bonusAd, maxHp (fraction of the target's max health),
+--                          type = "magic" | "physical" | "true" }   (or function(T, rank, ctx, e) -> League damage,
+--                        typed by dmgType)
+--   cc                   { stun, root, knockup, fear, charm, slow = { amount, seconds }, knockback = units,
+--                          pull = units }
+--   self                 { shield = { base, ap, seconds }, heal = { base, ap }, buff = { ms, as, ad, seconds, decay } }
+--   empower              the next basic attack: { dmg, cc, seconds, range, onHit(T, ctx, e) }
+--   zone                 a lasting area: { seconds, every (s), dmg, slow = { amount }, vfx }
+--   vfx                  { cast (on the model), mis, hit, area, start }   League effect keys
+--   snd                  { cast, mis, hit }   sound events (default from the spell's League name in sp.spell)
+--   vo                   voice line on cast (with sp.voChance)
+--   onHit(T, ctx, e, dealt), onFire(T, ctx), canCast(T, ctx) -> bool
+----------------------------------------------------------------------------------------------------
+do   -- the toolkit's locals stay in this block (main.lua's top level is at Lua's 200-local limit)
+local T = {}
+local MAGIC_COL, PHYS_COL, TRUE_COL = { 0.47, 0.62, 1.0 }, { 1.0, 0.55, 0.18 }, { 1, 1, 1 }
+local KEYS4 = { "Q", "W", "E", "R" }
+local SLOT = { Q = 1, W = 2, E = 3, R = 4 }
+local AATROX_AS = 0.651   -- the attack speed Isaac's tears are tuned to (C.autoDelayPerTear)
+
+T.LU, T.FPS, T.DMG_PER_LEAGUE, T.C = LU, FPS, DMG_PER_LEAGUE, C
+T.frames, T.lu, T.perFrame, T.at, T.dirTo = frames, lu, perFrame, at, dirTo
+T.log, T.logOnce, T.fx, T.vfxStop, T.vfxKill, T.vo = log, logOnce, fx, vfxStop, vfxKill, vo
+T.enemiesNear, T.validTarget, T.isChampion, T.midHeight, T.isFire = enemiesNear, validTarget, isChampion, midHeight, isFire
+T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knockUp, heal, playAction, speedCache
+T.H, T.S, T.A = H, S, A
+function T.vfx(key, o) return vfx(key, o) end
+-- League's events that a champion's bank doesn't have (e.g. no _OnHit for an empowered attack) stay silent
+local function playKnown(name, vol)
+    local N = IsaacLeagueNative
+    if N and N.soundhas and (N.soundhas(name) or 0) == 0 then return nil end
+    return play(name, vol)
+end
+T.playKnown = playKnown
+function T.play(name, vol) return play(name, vol) end
+function T.mouse() return mouseWorld() end
+function T.player() return getPlayer() end
+function T.level() return charLevel() end
+function T.rank(k) return A.rank[k] end
+function T.room() return game:GetRoom() end
+function T.frame() return game:GetFrameCount() end
+function T.hasVfx() return hasVfx() end
+function T.state() return A.K end
+function T.moveVfx(id, pos, dir)
+    local v = id and VFX[id]
+    if v then v.pos, v.left = pos, frames(1); if dir then v.dir = dir end end
+end
+function T.keepVfx(id, sec)   -- a world effect Lua keeps on its spot this much longer
+    local v = id and VFX[id]
+    if v then v.left = math.max(v.left, frames(sec)) end
+end
+
+local function D() local k = KITS[CHAMP]; return k and k.def or {} end
+local buffSum
+local function buffSumLate(f) return buffSum(f) end
+local function val(x, rank)
+    if type(x) == "table" then return x[math.max(1, rank) + 1] or x[#x] end
+    return x or 0
+end
+T.val = val
+local function costOf(sp, rank)
+    local c = sp.cost
+    if type(c) == "table" then return c[math.max(1, rank)] or c[#c] end
+    return c or 0
+end
+T.costOf = costOf
+
+-- League stats -------------------------------------------------------------------------------------
+function T.baseAd() local b = D().base; return b.ad + b.adLvl * (charLevel() - 1) end
+function T.totalAd(player) return ad(player or getPlayer()) / DMG_PER_LEAGUE end
+function T.bonusAd(player) return math.max(0, T.totalAd(player) - T.baseAd()) end
+function T.ap(player) return T.bonusAd(player) end   -- no ability power in Isaac
+function T.maxHp(player) return maxHp(player or getPlayer()) end
+function T.crit() return math.min(1, LI.stat("crit")) end
+function T.critDamage() return 0.75 + LI.stat("critDmg") end
+function T.bonusAs() return LI.stat("as") + buffSumLate("as") end
+function T.ms() return D().base.ms * (1 + T.bonusMs()) end
+function T.bonusMs() return buffSumLate("ms") end
+function T.byLevel(from, to) return from + (to - from) * (charLevel() - 1) / 17 end
+function T.maxMana()
+    local m = D().mana
+    if not m then return 0 end
+    return m[1] + m[2] * (charLevel() - 1)
+end
+function T.mana() return A.K and A.K.mana or 0 end
+function T.spend(amount)
+    local K_ = A.K
+    if not D().mana or amount <= 0 then return true end
+    if (K_.mana or 0) < amount then
+        logOnce(CHAMP .. "mana" .. amount, CHAMP, "not enough mana for a", amount, "mana ability")
+        return false
+    end
+    K_.mana = K_.mana - amount
+    return true
+end
+function T.restoreMana(amount)
+    if A.K and A.K.mana then A.K.mana = math.min(T.maxMana(), A.K.mana + amount) end
+end
+
+function T.bonusHp(player)
+    local b = D().base
+    return math.max(0, T.maxHp(player) - (b.hp + b.hpLvl * (charLevel() - 1)))
+end
+-- League's ByCharLevelBreakpoints: a level-1 value, then a bonus every level that changes at the breakpoints
+-- ({ level, bonus per level from there, one-off bonus at that level })
+function T.breakpoints(l1, initial, bps)
+    local v, per = l1, initial
+    for L = 2, charLevel() do
+        for _, b in ipairs(bps) do
+            if b[1] == L then
+                if b[2] ~= 0 then per = b[2] end
+                v = v + b[3]
+            end
+        end
+        v = v + per
+    end
+    return v
+end
+function T.levelTable(vals) return vals[math.min(#vals, charLevel())] or 0 end
+
+-- A spell's data value or calculation (champ_lua.py writes the bin's mSpellCalculations as Lua: v(name) is a data
+-- value at this rank, c(name) another calculation)
+function T.calc(sp, name, rank)
+    local f = sp.calc and sp.calc[name]
+    if not f then return val(sp.dv and sp.dv[name], rank) end
+    local function v(n) return val(sp.dv and sp.dv[n], rank) end
+    local function c(n) return T.calc(sp, n, rank) end
+    return f(T, v, c) or 0
+end
+-- A tooltip template: {Name} -> that value at this rank, {Name*100} scaled; percentages as League shows them
+function T.tipText(sp, rank, fmtF)
+    return (sp.tip:gsub("{([%w_%.]+)(%*?%-?[%d%.]*)}", function(name, mul)
+        local v = T.calc(sp, name, rank)
+        if mul ~= "" then v = v * (tonumber(mul:sub(2)) or 1) end
+        if sp.pct and sp.pct[name] then return fmtF(v * 100) .. "%" end
+        return fmtF(v)
+    end))
+end
+
+-- The amount a damage spec deals in League damage (before Isaac's damage scale)
+function T.amount(spec, rank, ctx, e)
+    if type(spec) == "function" then return spec(T, rank, ctx, e) end
+    local player = ctx and ctx.player or getPlayer()
+    local v = val(spec.base, rank) + val(spec.ap, rank) * T.ap(player) + val(spec.ad, rank) * T.totalAd(player)
+        + val(spec.bonusAd, rank) * T.bonusAd(player)
+    if spec.calc then v = v + T.calc(spec.from or (ctx and ctx.sp) or {}, spec.calc, rank) end
+    return v * (spec.mult or 1)
+end
+
+-- League damage on an enemy: the kit's own modifiers, the shared hit (damage numbers, Isaac damage scale), and
+-- League's colours for the combat text (magic blue, physical orange, true white)
+function T.damage(player, e, leagueDmg, kind, ability)
+    if not leagueDmg or leagueDmg <= 0 or not validTarget(e) then return 0 end
+    local hooks = D().hooks or {}
+    if hooks.dealing then leagueDmg = hooks.dealing(T, e, leagueDmg, kind, ability == false) or leagueDmg end
+    local n = #DMGTXT
+    bladeHit(player, e, leagueDmg * DMG_PER_LEAGUE, ability ~= false)
+    if #DMGTXT > n then
+        DMGTXT[#DMGTXT].col = kind == "magic" and MAGIC_COL or (kind == "true" and TRUE_COL)
+            or (ability == false and TRUE_COL or PHYS_COL)
+    end
+    return leagueDmg
+end
+-- A share of the target's max health (Isaac HP), capped in League damage for enemies that aren't champions
+function T.maxHpDamage(player, e, frac, kind, cap)
+    if e.isGrid or not e:Exists() then return 0 end
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP
+    local amt = frac * e.MaxHitPoints
+    if cap and not isChampion(e) then amt = math.min(amt, cap * hpUnit) end
+    return T.damage(player, e, amt / hpUnit, kind)
+end
+
+-- Crowd control on Isaac's enemies (bosses shrug off what Isaac's own effects can't do to them)
+local function ref() return EntityRef(getPlayer()) end
+function T.stun(e, sec) if not e.isGrid and e:Exists() then e:AddFreeze(ref(), frames(sec)) end end
+T.root = T.stun   -- Isaac's monsters can't be held in place and still act: a freeze is the nearest
+function T.slow(e, amount, sec, col)
+    if e.isGrid or not e:Exists() then return end
+    local c = col or { 0.55, 0.6, 0.8 }
+    e:AddSlowing(ref(), frames(sec), 1 - amount, Color(c[1], c[2], c[3], 1, 0, 0, 0))
+end
+function T.fear(e, sec) if not e.isGrid and e:Exists() then e:AddFear(ref(), frames(sec)) end end
+function T.charm(e, sec) if not e.isGrid and e:Exists() then e:AddCharmed(frames(sec)) end end
+function T.knockback(e, from, units)
+    if e.isGrid or not e:Exists() or e:IsBoss() then return end
+    local d = dirTo(from, e.Position)
+    e:AddVelocity(d * (lu(units) / 6))
+end
+function T.pull(e, to, units)
+    if e.isGrid or not e:Exists() or e:IsBoss() then return end
+    local d = to - e.Position
+    local len = d:Length()
+    if len < 1 then return end
+    e:AddVelocity(d * (math.min(len, lu(units)) / len / 6))
+end
+function T.applyCc(e, cc, rank, from)
+    if not cc or e.isGrid then return end
+    if cc.stun then T.stun(e, val(cc.stun, rank)) end
+    if cc.root then T.root(e, val(cc.root, rank)) end
+    if cc.knockup then knockUp(e, val(cc.knockup, rank)) end
+    if cc.fear then T.fear(e, val(cc.fear, rank)) end
+    if cc.charm then T.charm(e, val(cc.charm, rank)) end
+    if cc.slow then T.slow(e, val(cc.slow[1], rank), val(cc.slow[2], rank)) end
+    if cc.knockback then T.knockback(e, from or getPlayer().Position, val(cc.knockback, rank)) end
+    if cc.pull then T.pull(e, from or getPlayer().Position, val(cc.pull, rank)) end
+end
+
+-- Buffs on the champion: move speed, attack speed, AD; `decay` fades them to nothing over their time
+local function recache()
+    local player = getPlayer()
+    player:AddCacheFlags(CacheFlag.CACHE_SPEED | CacheFlag.CACHE_DAMAGE)
+    player:EvaluateItems()
+end
+T.recache = recache
+function T.buff(name, b)
+    local K_ = A.K
+    b.total = frames(b.seconds or 1)
+    b.left = b.total
+    K_.buffs[name] = b
+    recache()
+end
+function T.hasBuff(name) return A.K and A.K.buffs[name] ~= nil end
+function T.endBuff(name) if A.K and A.K.buffs[name] then A.K.buffs[name] = nil; recache() end end
+function buffSum(field)
+    local s = 0
+    for _, b in pairs(A.K and A.K.buffs or {}) do
+        local v = b[field]
+        if v then s = s + v * (b.decay and b.left / math.max(1, b.total) or 1) end
+    end
+    return s
+end
+T.buffSum = buffSum
+
+-- Shields: League HP on top of health for a while (the shared health bar shows it)
+function T.shield(amount, sec)
+    H.shield = H.shield + amount
+    A.K.shields[#A.K.shields + 1] = { amount = amount, left = frames(sec) }
+end
+
+-- Enemy picking ----------------------------------------------------------------------------------------
+-- the enemy a unit-targeted spell goes to: the one nearest the cursor within cast range (+ League's generosity)
+function T.targetAt(player, aim, range)
+    local reach = lu(range) + player.Size
+    local best, bestD = nil, math.huge
+    for _, e in ipairs(enemiesNear(aim, lu(150))) do
+        if not e.isGrid and e.Position:Distance(player.Position) - e.Size <= reach then
+            local d = e.Position:Distance(aim)
+            if d < bestD then best, bestD = e, d end
+        end
+    end
+    if best then return best end
+    -- nothing under the cursor: the nearest enemy in range, if the cursor points its way
+    for _, e in ipairs(enemiesNear(player.Position, reach + 40)) do
+        if not e.isGrid then
+            local d = e.Position:Distance(player.Position)
+            if d - e.Size <= reach and d < bestD and (aim - player.Position):Dot(e.Position - player.Position) > 0 then
+                best, bestD = e, d
+            end
+        end
+    end
+    return best
+end
+function T.clamp(from, to, range)
+    local d = to - from
+    local r = lu(range)
+    if d:Length() > r then return from + d:Normalized() * r end
+    return to
+end
+function T.inCone(from, dir, range, angleDeg)
+    local out = {}
+    local cosHalf = math.cos(math.rad(angleDeg / 2))
+    for _, e in ipairs(enemiesNear(from, lu(range) + 40)) do
+        local rel = e.Position - from
+        local len = rel:Length()
+        if len - (e.Size or 10) <= lu(range) and (len < 1 or rel:Dot(dir) / len >= cosHalf) then out[#out + 1] = e end
+    end
+    return out
+end
+function T.inLine(from, dir, len, width)
+    local out = {}
+    for _, e in ipairs(enemiesNear(from + dir * (len / 2), len / 2 + width + 40)) do
+        local rel = e.Position - from
+        local along = rel:Dot(dir)
+        if along > -e.Size and along <= len + e.Size and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= width / 2 + e.Size then
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+-- Spells ---------------------------------------------------------------------------------------------
+local function sndName(sp, what)
+    if sp.snd and sp.snd[what] ~= nil then return sp.snd[what] end
+    if not sp.spell then return nil end
+    local suffix = ({ cast = "_OnCast", mis = "_OnMissileLaunch", hit = "_OnHit" })[what]
+    return "sfx_" .. (KITS[CHAMP].event or CHAMP) .. "_" .. sp.spell .. suffix
+end
+function T.sound(sp, what, vol)
+    local n = sndName(sp, what)
+    if n then return playKnown(n, vol or 0.9) end
+end
+
+-- What a spell does to one enemy it reaches: damage, crowd control, its hit effect and the kit's extras
+function T.hit(ctx, e, mult, spec)
+    local sp = spec or ctx.sp
+    if ctx.hits then
+        local h = GetPtrHash(e)
+        if ctx.hits[h] then return 0 end
+        ctx.hits[h] = true
+    end
+    local dealt = 0
+    if sp.dmg then
+        dealt = T.damage(ctx.player, e, T.amount(sp.dmg, ctx.rank, ctx, e) * (mult or 1), type(sp.dmg) == "table" and sp.dmg.type or sp.dmgType or "magic")
+        if type(sp.dmg) == "table" and sp.dmg.maxHp then
+            dealt = dealt + T.maxHpDamage(ctx.player, e, val(sp.dmg.maxHp, ctx.rank), sp.dmg.type or "magic", sp.dmg.maxHpCap)
+        end
+    end
+    if validTarget(e) then T.applyCc(e, sp.cc, ctx.rank, ctx.ccFrom or ctx.player.Position) end
+    local hv = sp.vfx and sp.vfx.hit
+    if hv and not e.isGrid then vfx(hv, { follow = e, pos = e.Position, height = midHeight(e), dir = ctx.dir }) end
+    if not ctx.hitSnd then ctx.hitSnd = true; T.sound(sp, "hit") end
+    if sp.onHit then sp.onHit(T, ctx, e, dealt) end
+    local hooks = D().hooks or {}
+    if hooks.onSpellHit then hooks.onSpellHit(T, ctx, e, dealt) end
+    return dealt
+end
+
+local function selfEffects(ctx)
+    local s = ctx.sp.self
+    if not s then return end
+    local player, rank = ctx.player, ctx.rank
+    if s.shield then T.shield(T.amount(s.shield, rank, ctx), val(s.shield.seconds, rank)) end
+    if s.heal then heal(player, T.amount(s.heal, rank, ctx)) end
+    if s.buff then
+        local b = s.buff
+        T.buff(ctx.key, { ms = b.ms and val(b.ms, rank), as = b.as and val(b.as, rank), ad = b.ad and val(b.ad, rank),
+            dr = b.dr and val(b.dr, rank), seconds = val(b.seconds, rank), decay = b.decay })
+    end
+end
+
+-- missiles: line skillshots (first enemy, or through everything) and missiles that home on a target
+local function launch(ctx, o)
+    local m = { ctx = ctx, pos = o.from or ctx.player.Position, dir = o.dir or ctx.dir, target = o.target,
+                left = o.range and lu(o.range) or nil, speed = perFrame(o.speed), width = lu(o.width or 60),
+                pierce = o.pierce, onArrive = o.onArrive, spec = o.spec }
+    local key = o.vfx or (ctx.sp.vfx and ctx.sp.vfx.mis)
+    if key then m.vfx = vfx(key, { pos = m.pos, dir = m.dir, height = o.height or 60, track = 1 }) end
+    A.K.missiles[#A.K.missiles + 1] = m
+    return m
+end
+T.launch = launch
+
+local function updateMissiles(player)
+    local list = A.K.missiles
+    for i = #list, 1, -1 do
+        local m = list[i]
+        local done = false
+        if m.target then   -- homing
+            local t = m.target
+            if not validTarget(t) then done = true
+            else
+                local d = t.Position - m.pos
+                local len = d:Length()
+                if len <= m.speed + (t.Size or 10) then
+                    done = true
+                    if m.onArrive then m.onArrive(T, m.ctx, t) else T.hit(m.ctx, t, 1, m.spec) end
+                else
+                    m.dir = d * (1 / len)
+                    m.pos = m.pos + m.dir * m.speed
+                end
+            end
+        else               -- line
+            local step = math.min(m.speed, m.left)
+            if m.pierce then
+                for _, e in ipairs(T.inLine(m.pos, m.dir, step, m.width)) do
+                    if not e.isGrid then T.hit(m.ctx, e, 1, m.spec) end
+                end
+            else
+                local e = firstInLine(m.pos, m.dir, step, m.width)
+                if e then
+                    m.pos = m.pos + m.dir * math.max(0, (e.Position - m.pos):Dot(m.dir))
+                    if m.onArrive then m.onArrive(T, m.ctx, e) else T.hit(m.ctx, e, 1, m.spec) end
+                    done = true
+                end
+            end
+            if not done then
+                m.pos = m.pos + m.dir * step
+                m.left = m.left - step
+                if m.left <= 0 or not game:GetRoom():IsPositionInRoom(m.pos, 0) then
+                    done = true
+                    if m.onEnd then m.onEnd(T, m.ctx, m.pos) end
+                end
+            end
+        end
+        T.moveVfx(m.vfx, m.pos, m.dir)
+        if done then vfxStop(m.vfx); table.remove(list, i) end
+    end
+end
+
+-- areas: land after a delay, then hit once, or stay and hit every `every` seconds
+function T.zone(ctx, pos, o)
+    local z = { ctx = ctx, pos = pos, radius = lu(o.radius), delay = frames(o.delay or 0), left = frames(o.seconds or 0),
+                every = o.every and math.max(1, frames(o.every)) or nil, tickT = 0, spec = o.spec, follow = o.follow,
+                onLand = o.onLand, onTick = o.onTick, landed = false, mult = o.mult }
+    if o.vfx then z.vfx = vfx(o.vfx, { pos = pos, follow = o.follow, track = (o.delay or 0) + (o.seconds or 0) + 0.2 }) end
+    A.K.zones[#A.K.zones + 1] = z
+    return z
+end
+local function updateZones()
+    local list = A.K.zones
+    for i = #list, 1, -1 do
+        local z = list[i]
+        if z.follow then
+            if z.follow.Exists and not z.follow:Exists() then z.left, z.delay = 0, 0 else z.pos = z.follow.Position end
+        end
+        if z.delay > 0 then
+            z.delay = z.delay - 1
+        elseif not z.landed then
+            z.landed = true
+            if z.onLand then z.onLand(T, z.ctx, z) end
+            if not z.every and z.spec ~= false then
+                z.ctx.hits = {}
+                for _, e in ipairs(enemiesNear(z.pos, z.radius)) do T.hit(z.ctx, e, z.mult, z.spec) end
+            end
+        end
+        if z.landed and z.every then
+            z.tickT = z.tickT + 1
+            if z.tickT >= z.every then
+                z.tickT = 0
+                z.ctx.hits = {}
+                if z.onTick then z.onTick(T, z.ctx, z) end
+                if z.spec ~= false then
+                    for _, e in ipairs(enemiesNear(z.pos, z.radius)) do T.hit(z.ctx, e, z.mult, z.spec) end
+                end
+            end
+        end
+        if z.landed then
+            z.left = z.left - 1
+            if z.left <= 0 then vfxStop(z.vfx); table.remove(list, i) end
+        end
+    end
+end
+
+-- dashes: moves the champion toward a point over rocks and through enemies, hitting what it passes
+function T.dash(ctx, to, speed, o)
+    o = o or {}
+    local player = ctx.player
+    local d = to - player.Position
+    local len = d:Length()
+    local K_ = A.K
+    K_.dash = { ctx = ctx, dir = len > 0.01 and d * (1 / len) or ctx.dir, left = len, speed = perFrame(speed),
+                hitPath = o.hitPath, onEnd = o.onEnd, spec = o.spec, width = lu(o.width or 100), target = o.target,
+                grid = player.GridCollisionClass, ent = player.EntityCollisionClass }
+    S.moveTarget, S.path, S.swing = nil, nil, nil
+end
+local function endDash(player)
+    local ds = A.K.dash
+    A.K.dash = nil
+    player.Velocity = Vector(0, 0)
+    player.GridCollisionClass = ds.grid or EntityGridCollisionClass.GRIDCOLL_GROUND
+    player.EntityCollisionClass = ds.ent or EntityCollisionClass.ENTCOLL_ALL
+    local room = game:GetRoom()
+    local coll = room:GetGridCollisionAtPos(player.Position)
+    if coll ~= GridCollisionClass.COLLISION_NONE and not (player.CanFly and coll == GridCollisionClass.COLLISION_PIT) then
+        player.Position = room:FindFreeTilePosition(player.Position, 0)
+    end
+    if ds.onEnd then ds.onEnd(T, ds.ctx, player.Position) end
+end
+local function updateDash(player)
+    local ds = A.K.dash
+    if not ds then return end
+    if ds.target and validTarget(ds.target) then   -- dashing to a unit: keep heading for it
+        local d = ds.target.Position - player.Position
+        ds.left = math.max(0, d:Length() - ds.target.Size - player.Size)
+        if d:Length() > 0.01 then ds.dir = d:Normalized() end
+    end
+    local step = math.min(ds.speed, ds.left)
+    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
+    player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
+    player.Velocity = ds.dir * step
+    if ds.hitPath then
+        for _, e in ipairs(T.inLine(player.Position, ds.dir, step + player.Size, ds.width)) do
+            if not e.isGrid then T.hit(ds.ctx, e, 1, ds.spec) end
+        end
+    end
+    ds.left = ds.left - step
+    if ds.left <= 0.5 then endDash(player) end
+end
+function T.dashing() return A.K ~= nil and A.K.dash ~= nil end
+
+local fire   -- what a spell does when its cast time ends
+local function kindFire(ctx)
+    local sp, player = ctx.sp, ctx.player
+    local kind = sp.kind
+    ctx.hits = ctx.hits or {}
+    if kind == "line" then
+        if (sp.speed or 0) > 0 then
+            launch(ctx, { range = sp.range, speed = sp.speed, width = sp.width, pierce = sp.pierce })
+        else
+            local list = sp.pierce and T.inLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 60))
+                or { firstInLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 60)) }
+            for _, e in ipairs(list) do T.hit(ctx, e) end
+        end
+    elseif kind == "target" then
+        if not validTarget(ctx.target) then return end
+        if (sp.speed or 0) > 0 then launch(ctx, { target = ctx.target, speed = sp.speed })
+        else T.hit(ctx, ctx.target) end
+    elseif kind == "circle" then
+        T.zone(ctx, ctx.point, { radius = sp.radius, delay = sp.delay, vfx = sp.vfx and sp.vfx.area })
+    elseif kind == "cone" then
+        for _, e in ipairs(T.inCone(player.Position, ctx.dir, sp.range, sp.angle or 50)) do T.hit(ctx, e) end
+    elseif kind == "self" then
+        if sp.radius and sp.dmg then
+            for _, e in ipairs(enemiesNear(player.Position, lu(sp.radius))) do T.hit(ctx, e) end
+        end
+    elseif kind == "dash" then
+        T.dash(ctx, ctx.target and ctx.target.Position or ctx.point, sp.speed or 1200,
+            { hitPath = sp.dmg ~= nil and not sp.dmgAtEnd, target = ctx.target, width = sp.width,
+              onEnd = function(_, c, pos)
+                  if sp.dmgAtEnd and sp.radius then
+                      for _, e in ipairs(enemiesNear(pos, lu(sp.radius))) do T.hit(c, e) end
+                  elseif sp.dmgAtEnd and c.target then T.hit(c, c.target) end
+                  if sp.onArrive then sp.onArrive(T, c, pos) end
+              end })
+    elseif kind == "blink" then
+        local room = game:GetRoom()
+        player.Position = room:FindFreeTilePosition(ctx.point, 0)
+    end
+    if sp.zone then
+        local zz = sp.zone
+        T.zone(ctx, (kind == "self" or zz.onSelf) and player.Position or ctx.point or player.Position,
+            { radius = zz.radius or sp.radius, seconds = val(zz.seconds, ctx.rank), every = zz.every, vfx = zz.vfx,
+              spec = zz.spec or (zz.dmg and { dmg = zz.dmg, cc = zz.cc }) or false, follow = zz.onSelf and player or nil,
+              onTick = zz.onTick })
+    end
+end
+fire = function(ctx)
+    local sp = ctx.sp
+    T.sound(sp, "mis")
+    selfEffects(ctx)
+    if sp.empower then
+        local em = sp.empower
+        A.K.empower = { ctx = ctx, spec = em, left = frames(val(em.seconds or 5, ctx.rank)) }
+        S.attackCooldown = 0   -- League's auto resets
+    end
+    if sp.fire then sp.fire(T, ctx) else kindFire(ctx) end
+    if sp.onFire then sp.onFire(T, ctx) end
+end
+T.fire = fire
+
+function T.locked()
+    local K_ = A.K
+    return K_ ~= nil and (K_.cast ~= nil or K_.dash ~= nil or (K_.channel ~= nil and K_.channel.lock))
+end
+
+-- Casting: rank, cooldown, mana, target; then the cast time (locked in place, the clip playing), then fire
+function T.cast(key, player, aim)
+    local def = D()
+    local sp = def[key]
+    local K_ = A.K
+    local st = K_.s[key]
+    local rank = A.rank[key]
+    if not sp or rank == 0 or T.locked() then return false end
+    if sp.recast and st.recast then return sp.recast(T, st.recast, player, aim) end
+    if st.cd > 0 then return false end
+    if sp.charges and (st.charges or 0) <= 0 then return false end
+    local ctx = { key = key, sp = sp, rank = rank, player = player, aim = aim, from = player.Position,
+                  dir = dirTo(player.Position, aim) }
+    if sp.kind == "target" or (sp.kind == "dash" and sp.toTarget) then
+        ctx.target = T.targetAt(player, aim, sp.range or 600)
+        if not ctx.target then return false end
+        ctx.dir = dirTo(player.Position, ctx.target.Position)
+    elseif sp.range then
+        ctx.point = T.clamp(player.Position, aim, sp.range)
+        if sp.minRange and ctx.point:Distance(player.Position) < lu(sp.minRange) then
+            ctx.point = player.Position + ctx.dir * lu(sp.minRange)
+        end
+    end
+    if sp.canCast and not sp.canCast(T, ctx) then return false end
+    if not T.spend(costOf(sp, rank)) then return false end
+    st.cd = frames(val(sp.cd, rank))
+    if sp.cdAfter then st.cd = 0 end
+    if sp.charges then   -- League's ammo: each cast uses a charge; they come back one at a time
+        st.charges = st.charges - 1
+        if not st.recharge then st.recharge = frames(T.calc(sp, sp.chargeCd, rank)) end
+    end   -- toggles and buffs: the cooldown starts when they end (T.startCd)
+    S.swing = nil
+    if S.action and S.action.interruptible then S.action = nil end
+    if sp.anim then playAction(sp.anim, sp.animRate or 1, ctx.dir, (sp.cast or 0) <= 0) end
+    if sp.vfx and sp.vfx.cast then vfx(sp.vfx.cast, { model = true, bone = sp.vfx.castBone }) end
+    T.sound(sp, "cast")
+    if sp.vo then vo(sp.vo, sp.voChance or 0.5) end
+    local hooks = def.hooks or {}
+    if hooks.onCast then hooks.onCast(T, ctx) end
+    if (sp.cast or 0) > 0 then
+        K_.cast = { ctx = ctx, left = math.max(1, frames(sp.cast)) }
+        S.moveTarget, S.path = nil, nil
+    else
+        fire(ctx)
+    end
+    log(CHAMP, key, "rank", rank)
+    return true
+end
+function T.startCd(key)
+    local sp, st = D()[key], A.K.s[key]
+    st.cd = frames(val(sp.cd, A.rank[key]))
+end
+
+-- Basic attacks ---------------------------------------------------------------------------------------
+local function autoHitExtras(player, t, dealt, crit)
+    local K_, hooks = A.K, D().hooks or {}
+    if hooks.onAutoHit then hooks.onAutoHit(T, player, t, dealt, crit) end
+    local em = K_.empower
+    if em then
+        K_.empower = nil
+        local ctx = em.ctx
+        ctx.hits, ctx.target = {}, t
+        if em.spec.dmg or em.spec.cc then T.hit(ctx, t, 1, em.spec) end
+        if em.spec.onHit then em.spec.onHit(T, ctx, t) end
+        if em.spec.after then em.spec.after(T, ctx) end
+    end
+end
+local function autoLands(player, t, crit, sw)
+    local at_ = D().attack or {}
+    local base = ad(player) * C.autoDamageMult
+    local dealt = LI.autoDamage(player, t, base)   -- crits
+    local c = dealt > base * 1.01
+    A.K.autoCrit = c
+    dealt = T.damage(player, t, dealt / DMG_PER_LEAGUE, "physical", false) * DMG_PER_LEAGUE
+    LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)
+    autoHitExtras(player, t, dealt / DMG_PER_LEAGUE, c)
+    local hooks = D().hooks or {}
+    local key = (hooks.autoHitVfx and hooks.autoHitVfx(T, c)) or (c and at_.critHit) or at_.hit
+    if key and not t.isGrid then vfx(key, { follow = t, pos = t.Position, height = midHeight(t), dir = sw and sw.dir }) end
+end
+local function launchAuto(player, sw)
+    local at_ = D().attack
+    local ms = at_.missile
+    local hooks = D().hooks or {}
+    play(sw.snd .. "_OnMissileLaunch", 0.8)
+    local ctx = { player = player, rank = 0, sp = {}, key = "A" }
+    local key = hooks.autoMissile and hooks.autoMissile(T, sw) or ms.vfx
+    launch(ctx, { target = sw.target, speed = ms.speed or 1500, vfx = key, height = ms.height or 70,
+        onArrive = function(_, _, t)
+            playKnown(sw.snd .. "_OnHit", 0.9)
+            autoLands(player, t, false, sw)
+        end })
+end
+
+-- Per-frame --------------------------------------------------------------------------------------------
+local function tick(player)
+    local K_, def = A.K, D()
+    if def.mana then
+        local mx = T.maxMana()
+        if not K_.mana then K_.mana, K_.maxMana = mx, mx end
+        if mx > K_.maxMana then K_.mana = K_.mana + (mx - K_.maxMana) end   -- level ups add the new mana
+        K_.maxMana = mx
+        K_.mana = math.min(mx, K_.mana + (def.mana[3] + def.mana[4] * (charLevel() - 1)) / FPS)
+    end
+    local haste = LI.haste()
+    for _, k in ipairs(KEYS4) do
+        local st = K_.s[k]
+        if st.cd > 0 then st.cd = math.max(0, st.cd - haste) end
+        local sp = def[k]
+        if sp and sp.charges then
+            st.charges = st.charges or val(sp.charges, A.rank[k])
+            if st.recharge then
+                st.recharge = st.recharge - haste
+                if st.recharge <= 0 then
+                    st.charges = math.min(val(sp.charges, A.rank[k]), st.charges + 1)
+                    st.recharge = st.charges < val(sp.charges, A.rank[k]) and frames(T.calc(sp, sp.chargeCd, A.rank[k])) or nil
+                end
+            end
+        end
+        if st.recast then
+            st.recast.left = st.recast.left - 1
+            if st.recast.left <= 0 then
+                local r = st.recast
+                st.recast = nil
+                if r.onExpire then r.onExpire(T, r) end
+            end
+        end
+    end
+    local c = K_.cast
+    if c then
+        c.left = c.left - 1
+        if c.left <= 0 then K_.cast = nil; fire(c.ctx) end
+    end
+    for name, b in pairs(K_.buffs) do
+        b.left = b.left - 1
+        if b.decay and (b.ms or b.ad) and b.left % 3 == 0 then recache() end
+        if b.left <= 0 then
+            K_.buffs[name] = nil
+            recache()
+            if b.onEnd then b.onEnd(T, b) end
+        end
+    end
+    -- shields: hits take the shared H.shield down; take it out of the oldest shields first, then drop what's left of
+    -- each one when its time runs out
+    local sum = 0
+    for _, s in ipairs(K_.shields) do sum = sum + s.amount end
+    local over = sum - H.shield
+    for _, s in ipairs(K_.shields) do
+        if over <= 0 then break end
+        local d = math.min(over, s.amount)
+        s.amount, over = s.amount - d, over - d
+    end
+    for i = #K_.shields, 1, -1 do
+        local s = K_.shields[i]
+        s.left = s.left - 1
+        if s.left <= 0 then
+            H.shield = math.max(0, H.shield - s.amount)
+            table.remove(K_.shields, i)
+        end
+    end
+    if K_.empower then
+        K_.empower.left = K_.empower.left - 1
+        if K_.empower.left <= 0 then K_.empower = nil end
+    end
+    local ch = K_.channel
+    if ch then
+        ch.left = ch.left - 1
+        if ch.onTick then ch.onTick(T, ch) end
+        if ch.left <= 0 then K_.channel = nil; if ch.onEnd then ch.onEnd(T, ch) end end
+    end
+    updateDash(player)
+    updateMissiles(player)
+    updateZones()
+    if def.hooks and def.hooks.tick then def.hooks.tick(T, player) end
+    updateHops()
+end
+
+-- channels: held in place (lock) or moving, ticking every frame until done or cancelled
+function T.channel(o)
+    o.left = frames(o.seconds)
+    o.total = o.left
+    A.K.channel = o
+    return o
+end
+function T.endChannel(reason)
+    local ch = A.K and A.K.channel
+    if not ch then return end
+    A.K.channel = nil
+    if ch.onEnd then ch.onEnd(T, ch, reason) end
+end
+
+-- Input: the casts named in def.quick (or "self"/toggle spells) go off on press; the rest show their indicator
+-- while the key is held and cast on release (League's quick cast with indicator). Right-click cancels the aim.
+local function keys(player, ci, aim)
+    local def = D()
+    for _, k in ipairs(KEYS4) do
+        local sp = def[k]
+        local down = Input.IsButtonPressed(KEYS[k], ci)
+        local st = A.K.s[k]
+        local onPress = sp and (sp.kind == "self" or sp.onPress or st.recast ~= nil)
+        if down and not S.keyDown[k] then
+            if onPress then T.cast(k, player, aim) else S.aiming = k end
+        end
+        if not down and S.keyDown[k] and S.aiming == k then
+            S.aiming = nil
+            T.cast(k, player, aim)
+        end
+        S.keyDown[k] = down
+    end
+    if S.aiming and Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.aiming = nil end
+    if def.hooks and def.hooks.keys then def.hooks.keys(T, player, ci, aim) end
+end
+
+local function indicators(player, pos, aim, dir, p, k, col, castCol)
+    local def = D()
+    local key = S.aiming
+    local sp = key and def[key]
+    if sp and A.K.s[key].cd == 0 then
+        local kind = sp.kind
+        if kind == "line" or (kind == "dash" and not sp.toTarget) then
+            local len = kind == "dash" and math.min(lu(sp.range), (aim - pos):Length()) or lu(sp.range)
+            native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, lu(sp.width or 80) * k, col[1], col[2], col[3], col[4])
+        elseif kind == "circle" or kind == "blink" then
+            native.ground("circle", p.X, p.Y, 0, 1, lu(sp.range) * k, 2, col[1], col[2], col[3], col[4])
+            local c = Isaac.WorldToScreen(T.clamp(pos, aim, sp.range))
+            native.ground("circle", c.X, c.Y, 0, 1, lu(sp.radius or 100) * k, 3, col[1], col[2], col[3], col[4])
+        elseif kind == "cone" then
+            native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(sp.range) * k,
+                2 * lu(sp.range) * math.tan(math.rad((sp.angle or 50) / 2)) * k, col[1], col[2], col[3], col[4])
+        elseif kind == "target" or kind == "dash" then
+            native.ground("circle", p.X, p.Y, 0, 1, lu(sp.range or 600) * k, 2, col[1], col[2], col[3], col[4])
+        end
+    end
+    if def.hooks and def.hooks.indicators then def.hooks.indicators(T, player, pos, aim, dir, p, k, col, castCol) end
+    if hasVfx() then return end   -- League's own effects show areas in flight
+    for _, z in ipairs(A.K.zones) do
+        local c = Isaac.WorldToScreen(z.pos)
+        native.ground("circle", c.X, c.Y, 0, 1, z.radius * k, 3, castCol[1], castCol[2], castCol[3], castCol[4])
+    end
+end
+
+local function slots(player, slot, cdSec, flags)
+    local def, K_ = D(), A.K
+    local hooks = def.hooks or {}
+    local pas = def.passive or {}
+    local pcd = pas.cd and pas.cd(T) or 0
+    slot(0, "icon_passive", cdSec(pcd), pas.cdTotal and pas.cdTotal(T) or 1, (pas.ready and pas.ready(T)) and 1 or 0,
+        pas.text and pas.text(T) or "", 0, 0)
+    for _, k in ipairs(KEYS4) do
+        local sp, st = def[k], K_.s[k]
+        local rank = A.rank[k]
+        local active = (st.recast ~= nil) or (hooks.active and hooks.active(T, k)) or false
+        local text = hooks.slotText and hooks.slotText(T, k) or (st.recast and st.recast.text)
+            or (sp and sp.charges and rank > 0 and tostring(st.charges or 0)) or ""
+        local cdLeft = st.cd
+        if sp and sp.charges and (st.charges or 0) <= 0 and st.recharge then cdLeft = math.max(cdLeft, st.recharge) end
+        local maxRank = k == "R" and 3 or 5
+        local icon = (hooks.icon and hooks.icon(T, k)) or ("icon_" .. k:lower())
+        slot(SLOT[k], icon, (active and st.recast) and 0 or cdSec(cdLeft), sp and val(sp.cd, math.max(1, rank)) or 1,
+            flags(k, active and 1 or 0), text, rank, maxRank)
+    end
+end
+
+local function tooltips(player, t, fmtF, rankLine)
+    local def = D()
+    local pas = def.passive or {}
+    local ptip = pas.tip
+    if type(ptip) == "string" then ptip = T.tipText(pas, 1, fmtF) elseif ptip then ptip = ptip(T, fmtF) end
+    t[0] = { pas.name or "Passive", ptip or "" }
+    for i, k in ipairs(KEYS4) do
+        local sp = def[k]
+        if sp then
+            local rank = math.max(1, A.rank[k])
+            local body = sp.tip
+            if type(body) == "string" then body = T.tipText(sp, rank, fmtF) elseif body then body = body(T, rank, fmtF) end
+            body = body or ""
+            local cost = costOf(sp, rank)
+            local line = rankLine(k, k == "R" and 3 or 5) .. "   Cooldown " .. fmtF(val(sp.cd, rank)) .. "s"
+            if cost > 0 and def.mana then line = line .. "   " .. fmtF(cost) .. " Mana" end
+            t[i] = { sp.name or k, body .. "\n" .. line }
+        end
+    end
+end
+T.fmt = fmt
+
+-- Registration ----------------------------------------------------------------------------------------
+function T.define(key, def)
+    local b = def.base
+    BASE[key] = { hp = b.hp, hpLvl = b.hpLvl, regen = b.regen, regenLvl = b.regenLvl, adLvl = b.adLvl, ad = b.ad - 60,
+                  ms = b.ms }
+    local ranged = def.attack and def.attack.missile ~= nil
+    for anm, sec in pairs(def.anims and def.anims.len or {}) do ANIM_LEN[anm] = ANIM_LEN[anm] or sec end
+    if def.anims and def.anims.spawn then S.SPAWN_CLIP[key] = def.anims.spawn end
+    for anm, f in pairs(def.anims and def.anims.impact or {}) do IMPACT[anm] = IMPACT[anm] or f end
+    local hooks = def.hooks or {}
+    local k = {
+        def = def, name = def.name, event = def.event, greet = def.greet, killVo = def.killVo, ranged = ranged,
+        windup = 0.3 + (b.windupOffset or 0),
+        res = { b.armor or 30, b.armorLvl or 4, b.mr or 30, b.mrLvl or 1.3 },
+        reset = function()
+            A.K = { s = {}, missiles = {}, zones = {}, buffs = {}, shields = {}, mana = nil, maxMana = nil, cast = nil,
+                    dash = nil, channel = nil, empower = nil, attacks = 0, p = {} }
+            for _, kk in ipairs(KEYS4) do A.K.s[kk] = { cd = 0 } end
+            if hooks.reset then hooks.reset(T, A.K) end
+        end,
+        busy = function() return T.locked() end,
+        locked = function() return T.locked() end,
+        dashing = function() return T.dashing() end,
+        tick = tick, keys = keys, slots = slots, tooltips = tooltips, indicators = indicators,
+        launch = ranged and launchAuto or nil,
+        autoHit = (not ranged) and function(player, t, sw)
+            playKnown(sw.snd .. "_OnHit")
+            autoLands(player, t, false, sw)
+        end or nil,
+        attackInterval = function(interval)
+            local as = b.asLvl * (charLevel() - 1) + buffSum("as") + (hooks.asBonus and hooks.asBonus(T) or 0)
+            return math.max(4, math.floor(interval * AATROX_AS / (b.as or AATROX_AS) / (1 + as) + 0.5))
+        end,
+        attackAnim = function(n, player, t)
+            if hooks.attackAnim then
+                local a, s = hooks.attackAnim(T, n, player, t)
+                if a then return a, s end
+            end
+            local at_ = def.attack or {}
+            local list = at_.anims or {}
+            local i = (n % math.max(1, #list)) + 1
+            local em = A.K.empower and A.K.empower.spec
+            if em and em.anim then return em.anim, em.snd or (at_.snd or {})[1] end
+            return list[i] or (def.anims and def.anims.idle), (at_.snd or {})[i] or ("sfx_" .. (def.event or key) .. "_BasicAttack")
+        end,
+        range = function(player)
+            local r = b.range
+            if A.K and A.K.empower and A.K.empower.spec.range then r = r + val(A.K.empower.spec.range, A.K.empower.ctx.rank) end
+            if hooks.range then r = hooks.range(T, player, r) or r end
+            return r
+        end,
+        locomotion = function(moving)
+            local an = def.anims or {}
+            if hooks.locomotion then
+                local a, s = hooks.locomotion(T, moving)
+                if a then return a, s end
+            end
+            if moving then return an.run, an.runSpeed or b.ms end
+            return an.idle, an.runSpeed or b.ms
+        end,
+        pose = function(player, dt, moving)
+            if hooks.pose then
+                local a, tm, fl, face = hooks.pose(T, player, dt, moving)
+                if a then return a, tm, fl, face end
+            end
+            local ch = A.K and A.K.channel
+            if ch and ch.anim then   -- a channel holds its clip, looping
+                ch.t = (ch.t or 0) + dt
+                return ch.anim, ch.t, ch.once and 2 or 0, ch.face
+            end
+            return nil
+        end,
+        speedMult = function(player)
+            local m = 1 + buffSum("ms")
+            if hooks.speedMult then m = m * hooks.speedMult(T) end
+            return m
+        end,
+        adBonus = function(player) return buffSum("ad") + (hooks.adBonus and hooks.adBonus(T, player) or 0) end,
+        onKill = function(player, npc) if hooks.onKill then hooks.onKill(T, player, npc) end end,
+        onDamage = function(player, dmg) if hooks.onDamage then hooks.onDamage(T, player, dmg) end end,
+        mitigate = function(player, dmg, flags)   -- damage reduction buffs (dr: a fraction), then the kit's own
+            local dr = math.min(0.9, buffSum("dr"))
+            dmg = dmg * (1 - dr)
+            if hooks.mitigate then dmg = hooks.mitigate(T, player, dmg, flags) or dmg end
+            return dmg
+        end,
+        mana = function()
+            if not def.mana then return 0, 0 end
+            return A.K and A.K.mana or T.maxMana(), T.maxMana()
+        end,
+        refill = function(f) if A.K and A.K.mana then T.restoreMana(T.maxMana() * f) end end,
+        cds = function()
+            if not A.K then return 0, 0, 0, 0 end
+            return A.K.s.Q.cd, A.K.s.W.cd, A.K.s.E.cd, A.K.s.R.cd
+        end,
+        newRoom = function(player)
+            local K_ = A.K
+            if not K_ then return end
+            if K_.dash and player then endDash(player) end
+            K_.missiles, K_.zones, K_.cast, K_.channel = {}, {}, nil, nil
+            if hooks.newRoom then hooks.newRoom(T, player) end
+        end,
+    }
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "flying", "modelFlags", "modelScale", "grey" }) do
+        if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
+    end
+    return champion(key, k)
+end
+
+-- The champions' own files: everything in mod/champions/ (listed by the native layer)
+local N = IsaacLeagueNative
+if N and N.listdir and N.include then
+    for _, file in ipairs(N.listdir("champions", ".lua") or {}) do
+        local chunk, err = N.include("champions/" .. file)
+        if chunk then
+            local ok, e = pcall(chunk, T)
+            if not ok then log("ERROR loading champions/" .. file, e) end
+        else
+            log("ERROR loading champions/" .. file, err)
+        end
+    end
+else
+    log("native layer missing: only the built-in champions are available")
+end
+end   -- toolkit
+
 log("main.lua loaded; champion ids:", resolveAatrox())
 
 ----------------------------------------------------------------------------------------------------
@@ -3419,6 +4421,7 @@ function landSwing(player, sw)
     if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
     local k = kit()
     if k.launch then k.launch(player, sw); return end   -- ranged: the missile flies, damage on arrival
+    if k.autoHit then k.autoHit(player, t, sw); return end   -- toolkit kits: their own on-hit effects
     local dealt = LI.autoDamage(player, t, ad(player) * C.autoDamageMult)   -- crits
     bladeHit(player, t, dealt, false)
     LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)   -- League items' on-hit effects

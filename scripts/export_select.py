@@ -21,7 +21,7 @@ player). This writes those three files (git-ignored) plus their sheet, gfx/leagu
   * Death Screen "<Name>":       the small portrait and name on the death diary
 The art is League's square champion portrait (hud/<champ>_square.tex).
 
-    python scripts/export_select.py [--champ aatrox pyke]
+    python scripts/export_select.py [--champ aatrox pyke]   (default: every champion in players.xml)
 """
 import argparse
 import pathlib
@@ -34,12 +34,13 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from export_hud import load  # noqa: E402
 from render_champion import REPO  # noqa: E402
+from champ_info import Derived, roster, select_cfg, tally  # noqa: E402
 
 WORKSPACE = REPO.parent
-SQUARE = {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex",
-          "xerath": "xerath_square.tex"}
-NAME = {"aatrox": "AATROX", "pyke": "PYKE", "kogmaw": "KOG'MAW", "xerath": "XERATH"}
-TITLE = {"kogmaw": "KogMaw"}   # the players.xml name, when it isn't NAME capitalized
+SQUARE = Derived(lambda c: select_cfg(c)["square"], {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex",
+          "xerath": "xerath_square.tex"})
+NAME = Derived(lambda c: select_cfg(c)["name"], {"aatrox": "AATROX", "pyke": "PYKE", "kogmaw": "KOG'MAW", "xerath": "XERATH"})
+TITLE = Derived(lambda c: select_cfg(c)["title"], {"kogmaw": "KogMaw"})   # the players.xml name, when it isn't NAME capitalized
 # Tally marks on the select page (Isaac's own 1-4 marks in charactermenu.png). Read from each champion's League base
 # stats (patch 16.1) against the League roster, the way Isaac rates its characters:
 #   Aatrox  life 4 (650 HP, +114 per level, and the most self-healing of the two)   speed 3 (345, above most)
@@ -50,10 +51,10 @@ TITLE = {"kogmaw": "KogMaw"}   # the players.xml name, when it isn't NAME capita
 #           speed 2 (330)   power 4 (61 AD, the fastest attacks and %max health damage)
 #   Xerath  life 1 (575 HP, +106 per level, the frailest of them, no self-healing)   speed 2 (340)
 #           power 4 (the longest-range burst: Arcanopulse, Eye of Destruction and five-shot Rite of the Arcane)
-STATS = {"aatrox": {"Life Stat": 4, "Speed Stat": 3, "Power Stat": 3},
+STATS = Derived(tally, {"aatrox": {"Life Stat": 4, "Speed Stat": 3, "Power Stat": 3},
          "pyke": {"Life Stat": 3, "Speed Stat": 2, "Power Stat": 3},
          "kogmaw": {"Life Stat": 2, "Speed Stat": 2, "Power Stat": 4},
-         "xerath": {"Life Stat": 1, "Speed Stat": 2, "Power Stat": 4}}
+         "xerath": {"Life Stat": 1, "Speed Stat": 2, "Power Stat": 4}})
 TALLY = {1: (80, 480), 2: (112, 480), 3: (80, 512), 4: (112, 512)}   # XCrop, YCrop of 1-4 marks (32x32)
 GOLD = (240, 230, 210, 255)        # League's title text: warm off-white with a gold edge
 EDGE = (120, 90, 40, 255)
@@ -114,9 +115,9 @@ def wheel_face(art):
     return im.resize((48, 48), Image.LANCZOS)
 
 
-PASSIVE = {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones"),
+PASSIVE = Derived(lambda c: select_cfg(c)["passive"], {"aatrox": ("aatrox_passive.dds", "Deathbringer"), "pyke": ("pykepassive.dds", "Drowned Ones"),
            "kogmaw": ("kogmaw_icathiansurprise.dds", "Icathian Surprise"),
-           "xerath": ("xerath_passive1.dds", "Mana Surge")}
+           "xerath": ("xerath_passive1.dds", "Mana Surge")})
 INK = (52, 40, 40, 255)   # Isaac's menu is drawn in dark pencil on paper
 ROW0 = 760                # our cells sit below Isaac's 480x752 menu sheet
 
@@ -136,10 +137,25 @@ def ink_text(text, w, h, size, left=False):
     return im.resize((w, h), Image.LANCZOS)
 
 
+MENU_SHEET = (4096, 2048)   # Isaac's 480x752 menu page top-left; one 432x48 row of cells per champion around it
+COL_W, ROW_H = 448, 52
+ROWS_UNDER_PAGE = (MENU_SHEET[1] - ROW0) // ROW_H
+
+
 def cells(i):
-    y = ROW0 + 52 * i   # 48-tall cells: room for five champions in the 1024-high sheet
-    return {"name": (0, y, 80, 32), "wheel": (96, y, 48, 48), "dport": (160, y, 32, 32), "dname": (200, y, 64, 16),
-            "icon": (280, y, 32, 32), "item": (320, y, 112, 32)}
+    """Where champion i's cells sit: first under Isaac's page, then in columns to its right (room for 336)."""
+    if i < ROWS_UNDER_PAGE:
+        x, y = 0, ROW0 + ROW_H * i
+    else:
+        col, row = divmod(i - ROWS_UNDER_PAGE, MENU_SHEET[1] // ROW_H)
+        x, y = 480 + COL_W * col, ROW_H * row
+        assert x + COL_W <= MENU_SHEET[0], "too many champions for the select sheet"
+    return {k: (x + v[0], y, v[1], v[2]) for k, v in _CELLS.items()}
+
+
+_CELLS = {"name": (0, 80, 32), "wheel": (96, 48, 48), "dport": (160, 32, 32), "dname": (200, 64, 16),
+          "icon": (280, 32, 32), "item": (320, 112, 32)}
+
 
 
 def frame(x, y, px, py, c, visible=True):
@@ -173,7 +189,7 @@ def menu_files(champs, arts):
     ref = WORKSPACE / "reference" / "isaac" / "resources" / "gfx" / "ui"
     page = ref / "main menu" / "charactermenu.png"
     vanilla_menu = (ref / "main menu" / "charactermenu.anm2").read_text(encoding="utf-8-sig")
-    sheet = Image.new("RGBA", (480, 1024), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", MENU_SHEET, (0, 0, 0, 0))
     sheet.alpha_composite(Image.open(page).convert("RGBA").crop((0, 0, 480, 752)), (0, 0))
     isaac = re.search(r'<Animation Name="01_Isaac".*?</Animation>', vanilla_menu, re.S).group()
     layer_names = re.findall(r'<Layer Name="([^"]*)" Id="\d+"', vanilla_menu)
@@ -222,7 +238,7 @@ def menu_files(champs, arts):
     print("wrote the select menu files to", ", ".join(str(g) for g in outs))
 
 
-IDLE = {"aatrox": "aatrox_idle1", "pyke": "pyke_idle1", "kogmaw": "kogmaw_idle1", "xerath": "xerath_idle1"}
+IDLE = Derived(lambda c: select_cfg(c)["idle"], {"aatrox": "aatrox_idle1", "pyke": "pyke_idle1", "kogmaw": "kogmaw_idle1", "xerath": "xerath_idle1"})
 
 
 def model_image(champ):
@@ -247,7 +263,7 @@ def fit(im, w, h):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--champ", nargs="+", default=list(SQUARE))
+    ap.add_argument("--champ", nargs="+", default=roster())
     args = ap.parse_args()
     out = REPO / "mod" / "resources" / "gfx" / "generated" / "select"
     out.mkdir(parents=True, exist_ok=True)

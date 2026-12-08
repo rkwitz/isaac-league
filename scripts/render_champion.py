@@ -27,8 +27,12 @@ from pyritofile import anm as _anm, skl as _skl, skn as _skn, tex as _tex
 REPO = pathlib.Path(__file__).resolve().parent.parent
 WORKSPACE = pathlib.Path(os.environ.get("ISAACLEAGUE_WORKSPACE", REPO.parent))
 
-# Aatrox base skin. Submesh -> texture, and submeshes hidden by default (skin0.bin: initialSubmeshToHide).
-CHAMPS = {
+from champ_info import Derived, model_cfg  # noqa: E402
+
+# Submesh -> texture, and submeshes hidden by default (skin0.bin: initialSubmeshToHide). Champions not listed here
+# are read from their skin0.bin by champ_info.model_cfg.
+
+CHAMPS = Derived(model_cfg, {
     "aatrox": {
         "base": "assets/characters/aatrox/skins/base",
         "skn": "aatrox.skn",
@@ -76,7 +80,7 @@ CHAMPS = {
         "hidden": set(),
         "self_illumination": 0.7,
     },
-}
+})
 
 
 # --------------------------------------------------------------------------------------------------

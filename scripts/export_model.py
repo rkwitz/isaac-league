@@ -25,6 +25,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from champ_info import Derived, idle_anim, model_cfg  # noqa: E402
 from render_champion import CHAMPS, LU, POINTS_PER_WORLD, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
 from pyritofile import skn as _skn  # noqa: E402
 
@@ -32,7 +33,7 @@ from pyritofile import skn as _skn  # noqa: E402
 # initialSubmeshShadowsToHide), approximated for a fixed-function renderer: a glow pass (additive, the mask's
 # glowing parts tinted by the material's Color or its gradient, times a scrolling detail channel) and Aatrox's
 # banner, a see-through scrolling flame cape with no body texture and no shadow.
-SKIN_SCALE = {"aatrox": 1.09, "kogmaw": 0.7, "xerath": 1.7}   # skin0.bin skinMeshProperties.skinScale
+SKIN_SCALE = Derived(lambda c: model_cfg(c)["skin_scale"], {"aatrox": 1.09, "kogmaw": 0.7, "xerath": 1.7})   # skin0.bin skinMeshProperties.skinScale
 MATERIALS = {
     "aatrox": {
         # Aatrox_VFXBase_inst: Aatrox_Base_R_body_mask through gradient_test_01, pulsing (Pulse_Rate 3, Pulse_Max 0.4)
@@ -200,7 +201,7 @@ def main():
     names = ANIMS.get(args.champ)
     if names is None:
         found = sorted(p.stem for p in (m.base / "animations").glob("*.anm") if "_skin" not in p.stem)
-        first = f"{args.champ}_idle1"
+        first = idle_anim(args.champ)   # the first one is the fallback when the mod asks for an unknown name
         names = ([first] if first in found else []) + [n for n in found if n != first]
     for name in names:
         path = m.base / "animations" / f"{name}.anm"

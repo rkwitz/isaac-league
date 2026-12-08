@@ -1,0 +1,81 @@
+"""Everything a new champion needs from your League install, in one go (the kit itself is written by hand in
+mod/main.lua, from `python scripts/champ_info.py <champ>`):
+
+    python scripts/add_champion.py annie [--skip extract,sounds] [--league "C:\Riot Games\League of Legends"]
+
+Steps (each one its own script, which can also be run alone):
+  extract   extract_league.py      base skin files -> ../reference/league/<champ>
+  model     export_model.py        mod/resources/gfx/generated/<champ>.l3d (every base animation)
+  hud       export_hud.py          the HUD atlas: portrait, ability icons
+  vfx       export_vfx.py          <champ>_vfx.pak: the base skin's particle systems
+  sounds    extract_sounds.py      <champ>_sfx.pak: every sound and voice event
+  players   (here)                 adds the champion to mod/content/players.xml
+  select    export_select.py       select/versus/death screen art for every champion in players.xml
+Generated files are git-ignored; players.xml is the only tracked file this touches.
+"""
+import argparse
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from champ_info import PLAYERS, REF, record, roster, select_cfg  # noqa: E402
+
+SCRIPTS = pathlib.Path(__file__).resolve().parent
+STEPS = ["extract", "model", "hud", "vfx", "sounds", "players", "select"]
+
+
+def run(*cmd):
+    t = time.time()
+    print(">", " ".join(str(c) for c in cmd), flush=True)
+    subprocess.run([sys.executable, *map(str, cmd)], check=True)
+    print(f"  ({time.time() - t:.0f} s)", flush=True)
+
+
+def add_player(champ):
+    if champ in roster():
+        return
+    name = select_cfg(champ)["title"]
+    if name.lower() != champ:
+        sys.exit(f"{champ}: players.xml name {name!r} doesn't lower-case to the folder name")
+    line = (f'\t<player name="{name}" skin="league_blank.png" portrait="{champ}_portrait.png" '
+            f'bigportrait="{champ}_bigportrait.png" nameimage="{champ}_name.png" hp="6" armor="0" black="0" '
+            f'coins="0" bombs="1" keys="0" />\n')
+    s = PLAYERS.read_text(encoding="utf-8")
+    s = s.replace("</players>", line + "</players>", 1)
+    PLAYERS.write_text(s, encoding="utf-8")
+    print("added", name, "to", PLAYERS)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("champ", nargs="+")
+    ap.add_argument("--skip", default="", help="comma-separated steps to skip: " + ",".join(STEPS))
+    ap.add_argument("--only", default="", help="comma-separated steps to run")
+    ap.add_argument("--league", default=os.environ.get("LEAGUE_DIR", r"C:\Riot Games\League of Legends"))
+    args = ap.parse_args()
+    steps = [s for s in (args.only.split(",") if args.only else STEPS) if s and s not in args.skip.split(",")]
+    for champ in (c.lower() for c in args.champ):
+        if "extract" in steps and not (REF / champ / "wad" / "data").is_dir():
+            run(SCRIPTS / "extract_league.py", champ, "--league", args.league)
+        if not record(champ):
+            sys.exit(f"{champ}: no character record (extract first)")
+        if "model" in steps:
+            run(SCRIPTS / "export_model.py", "--champ", champ)
+        if "hud" in steps:
+            run(SCRIPTS / "export_hud.py", "--champ", champ)
+        if "vfx" in steps:
+            run(SCRIPTS / "export_vfx.py", "--champ", champ)
+        if "sounds" in steps:
+            run(SCRIPTS / "extract_sounds.py", "--champ", champ, "--league", args.league)
+        if "players" in steps:
+            add_player(champ)
+    if "select" in steps:
+        run(SCRIPTS / "export_select.py")
+
+
+if __name__ == "__main__":
+    main()

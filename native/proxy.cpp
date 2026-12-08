@@ -41,6 +41,10 @@ lua_Number luaL_checknumber(lua_State*, int);
 lua_Number luaL_optnumber(lua_State*, int, lua_Number);
 const char* luaL_checklstring(lua_State*, int, size_t*);
 const char* luaL_optlstring(lua_State*, int, const char*, size_t*);
+int luaL_loadbufferx(lua_State*, const char*, size_t, const char*, const char*);
+void lua_pushnil(lua_State*);
+void lua_rotate(lua_State*, int, int);
+void lua_rawseti(lua_State*, int, lua_Integer);
 }
 
 // The real luaL_newstate / luaL_openlibs in Lua5.3.3f.dll, through its import table.
@@ -112,15 +116,64 @@ static int l_draw(lua_State* L) {
     return 0;
 }
 
-// where the mod's generated assets are: the installed mod's resources/gfx/generated, else next to this DLL
-static std::string asset_path(const std::string& file) {
+// the installed mod's folder (Documents\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league\), else next to this DLL
+static std::string mod_path(const std::string& rel) {
     char docs[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
-        std::string p = std::string(docs) +
-                        "\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league\resources\gfx\generated\\" + file;
+        std::string p = std::string(docs) + "/My Games/Binding of Isaac Afterbirth+ Mods/isaac-league/" + rel;
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
     }
+    return std::string(g_dir) + rel;
+}
+
+// where the mod's generated assets are: the installed mod's resources/gfx/generated, else next to this DLL
+static std::string asset_path(const std::string& file) {
+    std::string p = mod_path("resources/gfx/generated/" + file);
+    if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
     return std::string(g_dir) + file;
+}
+
+// include("champions/annie.lua") -> the file compiled as a Lua function, or nil and the error. Afterbirth+ has no
+// include and its require doesn't look in the mod's folder, so the champions' own files come through here.
+static int l_include(lua_State* L) {
+    std::string rel = luaL_checklstring(L, 1, nullptr);
+    std::string path = mod_path(rel);   // Windows takes forward slashes
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) {
+        lua_pushnil(L);
+        lua_pushstring(L, ("not found: " + path).c_str());
+        return 2;
+    }
+    std::string buf;
+    char chunk[65536];
+    size_t n;
+    while ((n = fread(chunk, 1, sizeof chunk, f)) > 0) buf.append(chunk, n);
+    fclose(f);
+    if (luaL_loadbufferx(L, buf.data(), buf.size(), ("@" + rel).c_str(), "t") != 0) {
+        lua_pushnil(L);
+        lua_rotate(L, -2, 1);   // nil, message
+        return 2;
+    }
+    return 1;
+}
+
+// listdir("champions", ".lua") -> { "annie.lua", ... } (sorted by Windows, which is by name on NTFS)
+static int l_listdir(lua_State* L) {
+    std::string rel = luaL_checklstring(L, 1, nullptr);
+    std::string ext = luaL_optlstring(L, 2, "", nullptr);
+    lua_createtable(L, 0, 0);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((mod_path(rel) + "/*" + ext).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 1;
+    lua_Integer i = 0;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            lua_pushstring(L, fd.cFileName);
+            lua_rawseti(L, -2, ++i);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return 1;
 }
 
 static int l_model(lua_State* L) {   // model("pyke"): draw this champion (and its HUD, effects, sounds) from now on
@@ -145,7 +198,7 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.6");
+    lua_pushstring(L, "isaac-league-native 0.7");
     return 1;
 }
 
@@ -222,6 +275,8 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
     lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");
+    lua_pushcclosure(L, l_include, 0); lua_setfield(L, -2, "include");
+    lua_pushcclosure(L, l_listdir, 0); lua_setfield(L, -2, "listdir");
     overlay_register(L);
     vfx_register(L);
     audio_register(L);

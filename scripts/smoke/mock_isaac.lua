@@ -427,14 +427,27 @@ IsaacLeagueNative = setmetatable({
     viewfix = function() return 1, 0, 0 end,
     clicked = function() return nil end,
     hit = function() return nil end,
-    sound = function(name) nid = nid + 1; MOCK.sounds = MOCK.sounds or {}; MOCK.sounds[name] = (MOCK.sounds[name] or 0) + 1; return nid end,
+    sound = function(name)
+        if MOCK.knownSnd and not MOCK.knownSnd[name] then
+            local w = "unknown sound " .. name
+            if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
+            return 0
+        end
+        nid = nid + 1; MOCK.sounds = MOCK.sounds or {}; MOCK.sounds[name] = (MOCK.sounds[name] or 0) + 1; return nid
+    end,
     soundplaying = function() return false end,
-    soundhas = function() return 1 end,
+    soundhas = function(name) if MOCK.knownSnd then return MOCK.knownSnd[name] and 1 or 0 end return 1 end,
     version = function() return "mock" end,
     status = function() return "mock" end,
     hideVanillaCharacters = function() return true end,
     shopevents = function() return nil end,
-    vfx = function(key) nid = nid + 1; MOCK.vfx = MOCK.vfx or {}; MOCK.vfx[key] = (MOCK.vfx[key] or 0) + 1; return nid end,
+    vfx = function(key)
+        if MOCK.knownVfx and not MOCK.knownVfx[key] then
+            local w = "unknown effect " .. key
+            if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
+        end
+        nid = nid + 1; MOCK.vfx = MOCK.vfx or {}; MOCK.vfx[key] = (MOCK.vfx[key] or 0) + 1; return nid
+    end,
     vfxlink = function(key) nid = nid + 1; return nid end,
 }, { __index = function(t, k) return function() return nil end end })
 

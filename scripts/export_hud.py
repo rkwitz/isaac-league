@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render_champion import REPO, tex_to_image  # noqa: E402
+from champ_info import Derived, hud_cfg  # noqa: E402
 
 WORKSPACE = REPO.parent
 UI = WORKSPACE / "reference" / "league" / "ui" / "assets"
@@ -45,7 +46,7 @@ HUD_ATLAS = [
 
 # Per champion: portrait, ability icons (slot key -> file in hud/icons2d), ability indicator textures, and the
 # particle textures main.lua draws as effects (packed as fx_<name>; looked up as <champ>_base_<name>.tex).
-CHAMP_HUD = {
+CHAMP_HUD = Derived(hud_cfg, {
     "aatrox": {
         "portrait": "aatrox_circle.tex",
         "icons": {k: f"aatrox_{k}.dds" for k in ("passive", "q", "q2", "q3", "w", "e", "r")},
@@ -86,7 +87,7 @@ CHAMP_HUD = {
         # the beam runs left-right in League; turned so its length runs along v like the others
         "rotate": ["q_beam", "q_beamenergy"],
     },
-}
+})
 
 FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",
       "q_impact_glow", "q_magma_hit", "q_smoke_01", "aa_hit_flash", "aa_hit_splash", "aa_trail_01", "e_dash_burst",

@@ -75,6 +75,7 @@ local recast = DRIVE_RECAST or {}   -- per key: extra presses after the first (m
 for round = 1, 3 do
     for _, k in ipairs({ "Q", "W", "E", "R" }) do
         local t = target()
+        PLAYER.Position = t.Position + Vector(-50, 0)   -- in reach, so melee kits and self-centred spells land too
         MOCK.mousePos = t.Position
         MOCK.label = k
         tap(K["KEY_" .. k], hold[k] or 3)

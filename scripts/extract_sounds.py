@@ -146,11 +146,25 @@ def resolve(objs, media_ids, root, seen=None):
 
 def event_names(champ_dir, champ):
     names = set()
-    for p in (champ_dir / "wad" / "data").rglob("*.bin"):
+    bins = list((champ_dir / "wad" / "data").rglob("*.bin"))
+    # bins whose names were too long for Windows (or unknown to the hash list) sit under wad/unknown/
+    for p in (champ_dir / "wad" / "unknown").glob("*") if (champ_dir / "wad" / "unknown").is_dir() else []:
+        with open(p, "rb") as f:
+            if f.read(4) in (b"PROP", b"PTCH"):
+                bins.append(p)
+    for p in bins:
         for m in re.finditer(rb"Play_[A-Za-z0-9_]+", p.read_bytes()):
             s = m.group().decode()
             if champ.lower() in s.lower():
                 names.add(s)
+    # every event the skin's sound banks list (voice lines like Pyke's Move2DFirst appear only there)
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        from champ_info import skin
+        for bu in (skin(champ).get("skinAudioProperties", {}) or {}).get("bankUnits", []) or []:
+            names.update(e for e in bu.get("events", []) or [] if e.startswith("Play_"))
+    except Exception as e:   # noqa: BLE001  (an older extraction without the skin bin: the scan above is all we have)
+        print("skin bank events not read:", e)
     return sorted(names)
 
 
