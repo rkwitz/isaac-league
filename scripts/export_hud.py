@@ -119,6 +119,14 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "cr": "jaycer_ranged.dds"},
         "indicators": {}, "fx": [],
     },
+    # Gnar: Mega Gnar shows the big one's abilities (hooks.icon picks icon_c<key>)
+    "gnar": {
+        "portrait": "gnar_circle.tex",
+        "icons": {"passive": "gnar_passive.dds", "q": "gnar_q.dds", "w": "gnar_w.dds", "e": "gnar_e.dds",
+                  "r": "gnar_r_grey.dds", "cq": "gnarbig_q.dds", "cw": "gnarbig_w.dds", "ce": "gnarbig_e.dds",
+                  "cr": "gnarbig_r.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",

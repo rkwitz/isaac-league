@@ -55,6 +55,7 @@ PETS = {
     "orianna_ball": ("orianna", "oriannaball"),                       # the Ball
     "elise_spider": ("elise", "elisespider"),                         # Spider Form
     "elise_spiderling": ("elise", "elisespiderling"),
+    "gnar_big": ("gnar", "gnarbig"),                                  # Mega Gnar
 }
 
 
