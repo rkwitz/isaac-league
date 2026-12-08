@@ -401,7 +401,7 @@ def generate(champ):
     lines.append("    anims = {")
     # League blends between run clips by move speed (ParametricClipData); pick the one made for the base speed
     runs = [a for a in lens if re.search(r"(^|_)run(_?[a-z]+)?$", a) and "to_run" not in a and "torun" not in a
-            and "haste" not in a and "slow" not in a]   # Xin Zhao's clips have no champion prefix (runbase)
+            and "haste" not in a and "slow" not in a and "spell" not in a]   # Xin Zhao's clips have no champion prefix (runbase)
     best = None
     for r in ([run] if run else []) + [a for a in runs if a != run]:
         v = run_speed(champ, r)
