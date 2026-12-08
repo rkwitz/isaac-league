@@ -25,7 +25,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from champ_info import Derived, idle_anim, model_cfg  # noqa: E402
+from champ_info import Derived, anim_dir, idle_anim, model_cfg  # noqa: E402
 from render_champion import alpha_not_cutout, CHAMPS, LU, POINTS_PER_WORLD, REPO, WORKSPACE, Model, tex_to_image  # noqa: E402
 from pyritofile import skn as _skn  # noqa: E402
 
@@ -207,11 +207,11 @@ def main():
     anims = []
     names = ANIMS.get(args.champ)
     if names is None:
-        found = sorted(p.stem for p in (m.base / "animations").glob("*.anm") if "_skin" not in p.stem)
+        found = sorted(p.stem for p in anim_dir(args.champ).glob("*.anm") if "_skin" not in p.stem)
         first = idle_anim(args.champ)   # the first one is the fallback when the mod asks for an unknown name
         names = ([first] if first in found else []) + [n for n in found if n != first]
     for name in names:
-        path = m.base / "animations" / f"{name}.anm"
+        path = anim_dir(args.champ) / f"{name}.anm"
         if not path.is_file():
             print("skip (missing)", name)
             continue

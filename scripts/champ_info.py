@@ -13,6 +13,7 @@ import functools
 import json
 import os
 import pathlib
+import posixpath
 import re
 import sys
 
@@ -38,6 +39,9 @@ PETS = {
     "malzahar_voidling": ("malzahar", "malzaharvoidling"),
     "heimerdinger_turret": ("heimerdinger", "heimertyellow"),        # H-28G
     "heimerdinger_turretblue": ("heimerdinger", "heimertblue"),      # the R-empowered H-28Q
+    "yorick_ghoul": ("yorick", "yorickghoulmelee"),                   # Mist Walker
+    "yorick_maiden": ("yorick", "yorickbigghoul"),                    # Maiden of the Mist
+    "yorick_wall": ("yorick", "yorickwghoul"),                        # a Dark Procession wall segment
 }
 
 
@@ -225,7 +229,10 @@ def model_cfg(champ):
     mp = sk.get("skinMeshProperties", {})
     skn = mp.get("simpleSkin", "").lower()
     base = str(pathlib.PurePosixPath(skn).parent)
-    tex = pathlib.PurePosixPath(mp.get("texture", "").lower()).name
+    def rel(t):   # the texture's path from the skin folder: its name, or ../../x.tex (Yorick's ghouls)
+        t = (t or "").lower()
+        return posixpath.relpath(t, base) if t.startswith("assets/") else pathlib.PurePosixPath(t).name
+    tex = rel(mp.get("texture", ""))
     mats = {k: v for k, v in skin_entries(champ).items() if v.get("__type") == "StaticMaterialDef"}
 
     def samplers(m):   # samplerValues, or the same list under a hash cdtb has no name for (Evelynn's {dc62f421})
@@ -235,7 +242,7 @@ def model_cfg(champ):
         sv = samplers(mats[mp["Material"]])
         t = next((x["texturePath"] for x in sv if "diffuse" in (x.get("TextureName", "") + x.get("textureName", "")
                   + x.get("samplerName", "")).lower()), None) or next((x.get("texturePath") for x in sv), "")
-        tex = pathlib.PurePosixPath((t or "").lower()).name
+        tex = rel(t)
     textures = {"Body": tex}
     for o in mp.get("materialOverride", []) or []:
         sub = o.get("submesh")
@@ -248,7 +255,7 @@ def model_cfg(champ):
             if not t:
                 t = next((smp.get("texturePath") for smp in samplers(mats[o["material"]]) if smp.get("texturePath")), None)
         if sub and t:
-            textures[sub] = pathlib.PurePosixPath(t.lower()).name
+            textures[sub] = rel(t)
     hidden = set((mp.get("initialSubmeshToHide") or "").replace(",", " ").split())
     return {"base": base, "skn": pathlib.PurePosixPath(skn).name,
             "skl": pathlib.PurePosixPath(mp.get("skeleton", "").lower()).name,
@@ -322,7 +329,7 @@ def idle_anim(champ):
     for k in ("idle1", "raw_idle1", "idle_base", "idle1_base", "idlebase", "idle", "idlevariant1", "idle_loop"):   # Dr. Mundo: IdleVariant1, Xin Zhao: IdleBase, Swain: Idle_Loop
         if k in clips:
             return clips[k]
-    anims = model_dir(champ) / "animations"
+    anims = anim_dir(champ)
     found = sorted(p.stem for p in anims.glob("*idle1*.anm")) if anims.is_dir() else []
     found = found or (sorted(p.stem for p in anims.glob("*idle01*.anm")) if anims.is_dir() else [])
     found = found or (sorted(p.stem for p in anims.glob("*idle_01*.anm")) if anims.is_dir() else [])   # Irelia (hashed clip names)
@@ -334,6 +341,15 @@ def idle_anim(champ):
 
 def model_dir(champ):
     return wad_dir(champ) / model_cfg(champ)["base"]
+
+
+def anim_dir(champ):
+    """The .anm folder: next to the skin, or (Yorick's ghouls) two folders up, beside skins/."""
+    base = model_dir(champ)
+    for d in (base / "animations", base.parent / "animations", base.parent.parent / "animations"):
+        if d.is_dir():
+            return d
+    return base / "animations"
 
 
 def select_cfg(champ):

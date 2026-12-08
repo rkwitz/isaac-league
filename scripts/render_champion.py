@@ -207,6 +207,7 @@ class Model:
     def __init__(self, champ):
         cfg = CHAMPS[champ]
         self.cfg = cfg
+        self.champ = champ
         from champ_info import wad_dir
         base = wad_dir(champ) / cfg["base"]
         self.base = base
@@ -241,7 +242,8 @@ class Model:
 
     def load_anim(self, name):
         a = _anm.ANM()
-        a.read(str(self.base / "animations" / f"{name}.anm"))
+        from champ_info import anim_dir
+        a.read(str(anim_dir(self.champ) / f"{name}.anm"))
         return Clip(a)
 
     def joint_matrices(self, anim=None, frame=0):

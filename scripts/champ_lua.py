@@ -327,7 +327,7 @@ def attack_block(champ, clips, resolver):
 def anim_lengths(champ):
     from pyritofile import anm as _anm
     from render_champion import anim_frames
-    d = ci.model_dir(champ) / "animations"
+    d = ci.anim_dir(champ)
     out = {}
     for p in sorted(d.glob("*.anm")):
         if "_skin" in p.stem:
