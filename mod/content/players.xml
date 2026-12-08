@@ -80,4 +80,5 @@
 	<player name="Lucian" skin="league_blank.png" portrait="lucian_portrait.png" bigportrait="lucian_bigportrait.png" nameimage="lucian_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Vi" skin="league_blank.png" portrait="vi_portrait.png" bigportrait="vi_bigportrait.png" nameimage="vi_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Fiora" skin="league_blank.png" portrait="fiora_portrait.png" bigportrait="fiora_bigportrait.png" nameimage="fiora_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Jinx" skin="league_blank.png" portrait="jinx_portrait.png" bigportrait="jinx_bigportrait.png" nameimage="jinx_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
