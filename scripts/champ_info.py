@@ -45,6 +45,7 @@ PETS = {
     "zyra_thorn": ("zyra", "zyrathornplant"),                         # Thorn Spitter (Q)
     "zyra_grasp": ("zyra", "zyragraspingplant"),                      # Vine Lasher (E)
     "zyra_seed": ("zyra", "zyraseed"),
+    "kalista_sentinel": ("kalista", "kalistaspawn"),                  # Sentinel (W)
 }
 
 

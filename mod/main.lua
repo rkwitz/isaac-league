@@ -3435,7 +3435,8 @@ champion("xerath", {
 --                        resource() -> cur, max (a bar other than mana), minHp(player) -> League HP floor, freeCast() -> no costs,
 --                        onLethal(player) -> true holds off death (then T.finishDeath), ignoreHit(player, ...),
 --                        mitigate(player, dmg, flags, source) -> dmg, range(player, r, target), reset(), newRoom(player),
---                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
+--                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool,
+--                        keepSwing(sw) -> true: a move order doesn't cancel the wind-up
 --                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
 --                        autoMissile(sw) -> the auto's missile effect, launchAuto(player, sw) -> fires the attack itself
 --                        rankKey(key) -> true when the kit spent a Ctrl+key itself (Kha'Zix's evolutions)
@@ -4589,6 +4590,7 @@ function T.define(key, def)
             local as = b.asLvl * (charLevel() - 1) + buffSum("as") + (hooks.asBonus and hooks.asBonus(T) or 0)
             return math.max(4, math.floor(interval * AATROX_AS / (b.as or AATROX_AS) / (1 + as) + 0.5))
         end,
+        keepSwing = hooks.keepSwing and function(sw) return hooks.keepSwing(T, sw) end,
         attackAnim = function(n, player, t)
             if hooks.attackAnim then
                 local a, s = hooks.attackAnim(T, n, player, t)
@@ -4742,7 +4744,9 @@ local function autoAttack(player)
     if S.attackCooldown > 0 then S.attackCooldown = S.attackCooldown - 1 end
     local sw = S.swing
     if sw then
-        if not validTarget(sw.target) or S.attackTarget ~= sw.target or busy() then
+        local k = kit()
+        if not validTarget(sw.target) or busy()
+            or (S.attackTarget ~= sw.target and not (k.keepSwing and k.keepSwing(sw))) then   -- Kalista's can't be cancelled
             S.swing = nil   -- cancelled (League: moving or casting during the wind-up stops the attack)
             if S.action and S.action.anim == sw.anim then S.action = nil end
             S.attackCooldown = 0
