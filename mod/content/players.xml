@@ -98,4 +98,5 @@
 	<player name="Kaisa" skin="league_blank.png" portrait="kaisa_portrait.png" bigportrait="kaisa_bigportrait.png" nameimage="kaisa_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Yasuo" skin="league_blank.png" portrait="yasuo_portrait.png" bigportrait="yasuo_bigportrait.png" nameimage="yasuo_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Thresh" skin="league_blank.png" portrait="thresh_portrait.png" bigportrait="thresh_bigportrait.png" nameimage="thresh_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Khazix" skin="league_blank.png" portrait="khazix_portrait.png" bigportrait="khazix_bigportrait.png" nameimage="khazix_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

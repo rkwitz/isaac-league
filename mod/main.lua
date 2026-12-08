@@ -3435,6 +3435,7 @@ champion("xerath", {
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 --                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
 --                        autoMissile(sw) -> the auto's missile effect, launchAuto(player, sw) -> fires the attack itself
+--                        rankKey(key) -> true when the kit spent a Ctrl+key itself (Kha'Zix's evolutions)
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
 --   kind                 "line" (skillshot), "target" (an enemy near the cursor), "circle" (ground area at the
@@ -4489,7 +4490,7 @@ function T.define(key, def)
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
-    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack" }) do
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack", "rankKey" }) do
         if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
     end
     return champion(key, k)
@@ -4613,6 +4614,8 @@ local function autoAttack(player)
 end
 
 local function rankUp(k)
+    local kk = kit()
+    if kk.rankKey and kk.rankKey(k) then saveRun(); return end   -- the kit spent Ctrl+key itself (Kha'Zix evolving)
     if not canRankUp(k) then
         log("can't level", k, "| level", A.level, "| rank", A.rank[k], "| points", skillPoints())
         return
