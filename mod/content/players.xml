@@ -37,4 +37,5 @@
 	<player name="Jax" skin="league_blank.png" portrait="jax_portrait.png" bigportrait="jax_bigportrait.png" nameimage="jax_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Rammus" skin="league_blank.png" portrait="rammus_portrait.png" bigportrait="rammus_bigportrait.png" nameimage="rammus_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="TwistedFate" skin="league_blank.png" portrait="twistedfate_portrait.png" bigportrait="twistedfate_bigportrait.png" nameimage="twistedfate_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="MissFortune" skin="league_blank.png" portrait="missfortune_portrait.png" bigportrait="missfortune_bigportrait.png" nameimage="missfortune_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
