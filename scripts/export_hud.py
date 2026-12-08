@@ -111,6 +111,14 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "r": "eliser.dds", "cq": "elisespiderq.dds", "cw": "elisespiderw.dds", "ce": "elisespidere.dds"},
         "indicators": {}, "fx": [],
     },
+    # Jayce: Mercury Cannon shows the cannon's abilities (hooks.icon picks icon_c<key>); he starts with the hammer
+    "jayce": {
+        "portrait": "jayce_circle.tex",
+        "icons": {"passive": "jayce_passive.dds", "q": "jayceq_melee.dds", "w": "jaycew_melee.dds", "e": "jaycee_melee.dds",
+                  "r": "jaycer_melee.dds", "cq": "jayceq_ranged.dds", "cw": "jaycew_ranged.dds", "ce": "jaycee_ranged.dds",
+                  "cr": "jaycer_ranged.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",
