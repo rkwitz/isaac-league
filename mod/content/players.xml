@@ -56,4 +56,5 @@
 	<player name="Pantheon" skin="league_blank.png" portrait="pantheon_portrait.png" bigportrait="pantheon_bigportrait.png" nameimage="pantheon_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Graves" skin="league_blank.png" portrait="graves_portrait.png" bigportrait="graves_bigportrait.png" nameimage="graves_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Poppy" skin="league_blank.png" portrait="poppy_portrait.png" bigportrait="poppy_bigportrait.png" nameimage="poppy_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Gragas" skin="league_blank.png" portrait="gragas_portrait.png" bigportrait="gragas_bigportrait.png" nameimage="gragas_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
