@@ -17,12 +17,13 @@ import champ_info as ci  # noqa: E402
 REPO = ci.REPO
 OUT = REPO / "mod" / "champions"
 
-# GameCalculation stats (mStat): what Isaac has of each. Bonus forms (mStatFormula 2) where they differ.
+# GameCalculation stats (mStat): what Isaac has of each. 9 is the crit multiplier (League's 175%; T.critDamage() is
+# only the part over 100%), its bonus form what items add to it. Bonus forms (mStatFormula 2) where they differ.
 # 6 is magic resist (Amumu's Tantrum: "3% bonus armor + 3% bonus magic resistance" is stat1 + stat6); unknown ids
 # stay TODOs rather than guesses.
 STAT = {0: "T.ap()", 1: "T.armor()", 2: "T.totalAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 6: "T.mr()",
-        8: "T.crit()", 9: "T.critDamage()", 11: "T.maxHp()", 12: "T.maxHp()"}
-BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 6: "T.bonusMr()", 8: "T.crit()", 9: "T.critDamage()", 11: "T.bonusHp()", 12: "T.bonusHp()"}
+        8: "T.crit()", 9: "(1 + T.critDamage())", 11: "T.maxHp()", 12: "T.maxHp()"}
+BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 6: "T.bonusMr()", 8: "T.crit()", 9: "(T.critDamage() - 0.75)", 11: "T.bonusHp()", 12: "T.bonusHp()"}
 
 
 def num(x):

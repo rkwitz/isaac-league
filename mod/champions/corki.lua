@@ -46,7 +46,7 @@ local kit = T.define("corki", {
         dv = { AttackConversion = 0.2, InitialCD = 10, PackageDuration = 45, BonusMS = 0.4, SubsequentCD = 5 },
         calc = {
             BasicAttackTOOLTIP = function(T, v, c) return v("AttackConversion") * T.totalAd() end,
-            CriticalStrikeTOOLTIP = function(T, v, c) return (c("BasicAttackTOOLTIP")) * (1 * T.critDamage()) end,
+            CriticalStrikeTOOLTIP = function(T, v, c) return (c("BasicAttackTOOLTIP")) * (1 * (1 + T.critDamage())) end,
         },
         tip = "League's tooltip text (taken out of the history)",
     },
@@ -174,7 +174,7 @@ local kit = T.define("corki", {
         reset = function(T, K) K.p = { burn = {} } end,
         onAutoHit = function(T, player, t, dealt, crit)
             if t.isGrid then return end
-            T.damage(player, t, D.passive.dv.AttackConversion * T.totalAd() * (crit and T.critDamage() or 1), "true")
+            T.damage(player, t, D.passive.dv.AttackConversion * T.totalAd() * (crit and (1 + T.critDamage()) or 1), "true")
             local st = T.state().s.R
             if T.isChampion(t) and st.recharge and T.rank("R") > 0 then
                 st.recharge = math.max(1, st.recharge - T.frames(T.calc(D.R, "AttackRefund", T.rank("R"))))

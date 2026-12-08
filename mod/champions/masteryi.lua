@@ -52,7 +52,7 @@ local kit = T.define("masteryi", {
         calc = {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("AttackDamageRatio") * T.totalAd() end,
             SubesquentDamage = function(T, v, c) return ((v("BaseDamage") + v("AttackDamageRatio") * T.totalAd())) * (v("SubsequentHitMultiplier")) end,
-            CritBonus = function(T, v, c) return (c("TotalDamage")) * ((v("BonusCritDamageRatio")) * ((1 * T.critDamage() + -1))) end,
+            CritBonus = function(T, v, c) return (c("TotalDamage")) * ((v("BonusCritDamageRatio")) * ((1 * (1 + T.critDamage()) + -1))) end,
             SingleTotalDamage = function(T, v, c) return (c("TotalDamage")) * ((1 + (v("SubsequentHitMultiplier")) * ((-1 + v("AlphaStrikeBounces"))))) end,
         },
         snd = { cast = false, mis = "sfx_MasterYi_AlphaStrike_missilecast", hit = false },

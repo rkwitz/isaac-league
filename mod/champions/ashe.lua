@@ -33,7 +33,7 @@ local kit = T.define("ashe", {
         calc = {
             SlowAmount = function(T, v, c) return T.byLevel(0.2, 0.3) end,
             EmpoweredSlowAmount = function(T, v, c) return T.byLevel(0.4, 0.6) end,
-            DamageBonus = function(T, v, c) return 1 + ((1 + 1 * T.critDamage())) * T.crit() end,
+            DamageBonus = function(T, v, c) return 1 + ((1 + 1 * (T.critDamage() - 0.75))) * T.crit() end,   -- bonus crit damage (stat 9, bonus form)
         },
         pct = { SlowAmount = true, EmpoweredSlowAmount = true, DamageBonus = true },
         tip = "League's tooltip text (taken out of the history)",

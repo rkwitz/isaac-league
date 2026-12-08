@@ -147,7 +147,7 @@ local kit = T.define("tristana", {
         dv = { PassiveBaseDamage = { 30, 45, 60, 75, 90, 105, 120 }, PassiveRadius = 300, ActiveBaseDamage = { 35, 60, 85, 110, 135, 160, 185 }, ActiveBADRatio = 0.8, ActiveRadius = 300, ActiveTowerRadius = 600, ActiveMaxStacks = 4, ActiveDuration = 4, ActivePerStackAmp = 0.25, CritChanceModifier = 0.4, APRatio = 0.5 },
         calc = {
             PassiveDamage = function(T, v, c) return v("PassiveBaseDamage") + 0.25 * T.ap() end,
-            ActiveDamage = function(T, v, c) return (v("ActiveBaseDamage") + (v("ActiveBADRatio")) * T.bonusAd() + v("APRatio") * T.ap()) * ((1 + (v("CritChanceModifier") * T.crit()) * ((1 * T.critDamage() + -1)))) end,
+            ActiveDamage = function(T, v, c) return (v("ActiveBaseDamage") + (v("ActiveBADRatio")) * T.bonusAd() + v("APRatio") * T.ap()) * ((1 + (v("CritChanceModifier") * T.crit()) * ((1 * (1 + T.critDamage()) + -1)))) end,
             ActiveMaxDamage = function(T, v, c) return (c("ActiveDamage")) * ((1 + (v("ActivePerStackAmp")) * (v("ActiveMaxStacks")))) end,
         },
         snd = { mis = false, hit = false },

@@ -108,7 +108,7 @@ local kit = T.define("missfortune", {
         dv = { BaseDamage = { -5, 20, 45, 70, 95, 120, 145 }, ADRatio = 1, APRatio = 0.35, BounceCriticalMod = 0.5, Effect2Amount = { 0, 20, 45, 70, 95, 120, 120 }, Effect5Amount = 40, Effect6Amount = 20, Effect7Amount = 40, Effect8Amount = 110, Effect9Amount = 160, BounceRange = 500, DudRange = 176, DudSpeed = 400, DudWidth = 60 },
         calc = {
             TotalDamageTooltip = function(T, v, c) return v("BaseDamage") + v("ADRatio") * T.totalAd() + v("APRatio") * T.ap() end,
-            TotalDamageCrit = function(T, v, c) return (c("TotalDamageTooltip")) * ((1 + (v("BounceCriticalMod")) * ((1 * T.critDamage() + -1)))) end,
+            TotalDamageCrit = function(T, v, c) return (c("TotalDamageTooltip")) * ((1 + (v("BounceCriticalMod")) * ((1 * (1 + T.critDamage()) + -1)))) end,
         },
         dmg = { calc = "TotalDamageTooltip", type = "physical" },
         snd = { mis = false, hit = false },
@@ -228,7 +228,7 @@ local kit = T.define("missfortune", {
         dv = { BaseWaves = { 12, 14, 16, 18, 20, 22, 24 }, BaseDamage = { 10, 20, 30, 40, 50, 60, 70 }, tADRatio = 0.6, APRatio = 0.25, CritDamageMultiplier = 0.45, BaseChannelDuration = 3, FirstWave = 0.066, LastWave = 2.904, Streams = { -15, -9, -3, 3, 9, 15 } },
         calc = {
             PhysicalDamagePerWave = function(T, v, c) return v("BaseDamage") + v("tADRatio") * T.totalAd() + v("APRatio") * T.ap() end,
-            CritDamagePerWave = function(T, v, c) return (c("PhysicalDamagePerWave")) * ((1 + (v("CritDamageMultiplier")) * ((1 * T.critDamage() + -1)))) end,
+            CritDamagePerWave = function(T, v, c) return (c("PhysicalDamagePerWave")) * ((1 + (v("CritDamageMultiplier")) * ((1 * (1 + T.critDamage()) + -1)))) end,
             TotalPhysicalDamage = function(T, v, c) return (c("PhysicalDamagePerWave")) * (v("BaseWaves")) end,
         },
         dmg = { calc = "PhysicalDamagePerWave", type = "physical" },

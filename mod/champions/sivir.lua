@@ -46,7 +46,7 @@ function SIV.bounce(player, from, crit)
         count[GetPtrHash(best)] = (count[GetPtrHash(best)] or 0) + 1
         T.launch(ctx, { from = src.Position, target = best, speed = dv.BounceSpeed, vfx = "Sivir_W_mis", height = 70,
             onArrive = function(T, c, e)
-                local dmg = T.calc(D.W, "BounceDamage", r) * (crit and T.critDamage() or 1)
+                local dmg = T.calc(D.W, "BounceDamage", r) * (crit and (1 + T.critDamage()) or 1)
                 if not T.isChampion(e) then dmg = dmg * dv.MinionDamageMod end
                 T.damage(player, e, dmg, "physical")
                 T.vfx("Sivir_W_Tar", { follow = e, height = T.midHeight(e) })
@@ -137,7 +137,7 @@ local kit = T.define("sivir", {
         cd = { 10, 10, 9.5, 9, 8.5, 8, 8 }, cost = { 55, 60, 65, 70, 75, 70 }, cast = 0.25, anim = "sivir_base_spell1", range = 1250, width = 90, speed = 1450,
         dv = { BaseDamage = { 35, 60, 85, 110, 135, 160, 185 }, ADRatio = 0.7, FallOffRatio = 0.15, FallOffMinimum = 0.4, QAttackSpeedCastReductionPercent = 0.5, QBaseCastTime = 0.25, QAttackSpeedCastReductionMax = 0.6, CritRatio = 0.4, APRatio = 0.6, ReturnSpeed = 1200, ReturnWidth = 100 },
         calc = {
-            TotalDamage = function(T, v, c) return (v("BaseDamage") + v("ADRatio") * T.bonusAd() + v("APRatio") * T.ap()) * ((1 + (v("CritRatio") * T.crit()) * ((1 * T.critDamage() + -1)))) end,
+            TotalDamage = function(T, v, c) return (v("BaseDamage") + v("ADRatio") * T.bonusAd() + v("APRatio") * T.ap()) * ((1 + (v("CritRatio") * T.crit()) * ((1 * (1 + T.critDamage()) + -1)))) end,
             PreCritDamage = function(T, v, c) return v("BaseDamage") + v("ADRatio") * T.bonusAd() + 0.6 * T.ap() end,
             CritScaling = function(T, v, c) return v("CritRatio") * T.crit() end,
         },
