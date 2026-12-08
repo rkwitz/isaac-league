@@ -432,6 +432,13 @@ def generate(champ):
         for k, v in cb.items():
             if k.split("/")[-1].lower() in (champ.lower() + "passive", champ.lower() + "p") and isinstance(v, dict) and v.get("mSpell"):
                 pas_obj = v
+    if not pas_obj and pas_name:   # else the spell carrying the passive's name (Darius: DariusHemoMarker)
+        for k, v in cb.items():
+            sp_ = v.get("mSpell") if isinstance(v, dict) else None
+            keys_ = ((sp_ or {}).get("mClientData") or {}).get("mTooltipData", {}).get("mLocKeys", {})
+            if sp_ and sp_.get("DataValues") and ci.text(keys_.get("keyName", "")) == pas_name:
+                pas_obj = v
+                break
     lines.append("    passive = {")
     name_at = len(lines)
     if pas_obj:
