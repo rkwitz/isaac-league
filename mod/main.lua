@@ -3515,6 +3515,7 @@ end
 T.val = val
 local function costOf(sp, rank)
     local c = sp.cost
+    if type(c) == "function" then return c(T, rank) end   -- a cost that changes (Kassadin's Riftwalk stacks)
     if type(c) == "table" then return c[math.max(1, rank)] or c[#c] end
     return c or 0
 end
