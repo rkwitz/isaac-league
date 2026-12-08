@@ -127,6 +127,13 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "cr": "gnarbig_r.dds"},
         "indicators": {}, "fx": [],
     },
+    # Kled: on foot Q is Pocket Pistol (hooks.icon picks icon_cq)
+    "kled": {
+        "portrait": "kled_circle.tex",
+        "icons": {"passive": "kled_p.dds", "q": "kled_q1.dds", "w": "kled_w.dds", "e": "kled_e1.dds", "r": "kled_r.dds",
+                  "cq": "kled_q2.dds", "passive_off": "kled_p2.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",
