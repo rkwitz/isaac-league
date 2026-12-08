@@ -3997,6 +3997,154 @@ local function endDash(player)
     end
     if ds.onEnd then ds.onEnd(T, ds.ctx, player.Position) end
 end
+-- Pets (Annie's Tibbers and the like): another League model that walks, fights and animates on its own. It has no
+-- Isaac entity: Isaac's monsters chase the player, so a pet here is never hit and lasts its time. The kit makes one
+-- with T.pet(o), and the DLL draws it next to the champion every frame (drawExtra: <o.model>.l3d).
+--   o.model, o.pos, o.seconds (life), o.ms (League units/s), o.range (attack range), o.as (attacks/s),
+--   o.anims = { idle, run, attacks = { anm, ... }, death, spawn }, o.runSpeed (the run clip's own speed), o.impact
+--   (seconds into an attack when it lands), o.lens = { [anm] = seconds }, o.scale, o.leash (how far it strays),
+--   o.onHit(T, pet, e) (an attack landing), o.tick(T, pet) (every frame), o.onEnd(T, pet), o.snd (attack sound base)
+local PET_ID = 0
+function T.pet(o)
+    local K_ = A.K
+    K_.pets = K_.pets or {}
+    PET_ID = PET_ID + 1
+    local pet = { o = o, id = PET_ID, model = o.model, pos = o.pos, yaw = 0, anim = o.anims.spawn or o.anims.idle,
+                  time = 0, flags = o.anims.spawn and 2 or 0, left = frames(o.seconds or 30), cool = 0, n = 0, fx = {} }
+    pet.busy = o.anims.spawn and frames((o.lens or {})[o.anims.spawn] or 0.5) or 0
+    K_.pets[#K_.pets + 1] = pet
+    return pet
+end
+function T.pets() return (A.K and A.K.pets) or {} end
+-- an order (Annie's recast): attack this enemy, or walk to this point
+function T.petOrder(pet, target, point) pet.order, pet.goTo = target, point end
+-- an effect riding the pet (moved with it every frame)
+function T.petVfx(pet, key, sec)
+    local id = T.vfx(key, { pos = pet.pos, track = sec })
+    pet.fx[#pet.fx + 1] = id
+    return id
+end
+function T.petEnd(pet)
+    if pet.dying or pet.gone then return end
+    local o = pet.o
+    pet.dying = frames((o.lens or {})[o.anims.death] or 1)
+    pet.anim, pet.time, pet.flags, pet.swing = o.anims.death, 0, 2, nil
+    if o.onEnd then o.onEnd(T, pet) end
+end
+local function petPlay(pet, anm, loop)
+    if pet.anim ~= anm then pet.anim, pet.time = anm, 0 end
+    pet.flags = loop and 0 or 2
+end
+local function petStep(pet, to, speed)
+    local d = to - pet.pos
+    local len = d:Length()
+    if len < 0.5 then return false end
+    local step = math.min(len, speed)
+    local dir = d * (1 / len)
+    local room = game:GetRoom()
+    local new = pet.pos + dir * step
+    local free = function(p) return room:GetGridCollisionAtPos(p) == GridCollisionClass.COLLISION_NONE and room:IsPositionInRoom(p, 0) end
+    if not free(new) then   -- slide along the wall
+        local a, b = pet.pos + Vector(dir.X * step, 0), pet.pos + Vector(0, dir.Y * step)
+        new = free(a) and a or (free(b) and b or nil)
+    end
+    if not new then return false end
+    pet.pos = new
+    pet.yaw = math.atan(dir.X, dir.Y)
+    return true
+end
+local function updatePets(player)
+    local list = A.K.pets
+    if not list then return end
+    for i = #list, 1, -1 do
+        local pet = list[i]
+        local o = pet.o
+        for j = #pet.fx, 1, -1 do T.moveVfx(pet.fx[j], pet.pos) end
+        if pet.dying then
+            pet.time = pet.time + 1 / FPS
+            pet.dying = pet.dying - 1
+            if pet.dying <= 0 then
+                pet.gone = true
+                for _, id in ipairs(pet.fx) do vfxStop(id) end
+                table.remove(list, i)
+            end
+        else
+            pet.left = pet.left - 1
+            if pet.left <= 0 then T.petEnd(pet) end
+            if o.tick then o.tick(T, pet) end
+            pet.time = pet.time + 1 / FPS
+            if pet.cool > 0 then pet.cool = pet.cool - 1 end
+            if pet.busy > 0 then
+                pet.busy = pet.busy - 1
+            elseif pet.swing then   -- mid-attack
+                pet.swing = pet.swing - 1
+                if pet.swing <= 0 then
+                    local t = pet.swingAt
+                    pet.swing = nil
+                    if validTarget(t) and o.onHit then o.onHit(T, pet, t) end
+                end
+            elseif not pet.dying then
+                -- the target: an order, else the nearest enemy within its leash, else back to Annie
+                local t = validTarget(pet.order) and pet.order or nil
+                if not t and not pet.goTo then
+                    local best, bd = nil, lu(o.leash or 700)
+                    for _, e in ipairs(enemiesNear(pet.pos, lu(o.leash or 700))) do
+                        local d = e.Position:Distance(pet.pos)
+                        if not e.isGrid and validTarget(e) and d < bd then best, bd = e, d end
+                    end
+                    t = best
+                end
+                local speed = perFrame(o.ms or 350)
+                if t then
+                    local reach = lu(o.range or 150) + (t.Size or 10) + 15
+                    if t.Position:Distance(pet.pos) <= reach then
+                        pet.yaw = math.atan(t.Position.X - pet.pos.X, t.Position.Y - pet.pos.Y)
+                        if pet.cool <= 0 then
+                            pet.n = pet.n + 1
+                            local atk = o.anims.attacks[(pet.n - 1) % #o.anims.attacks + 1]
+                            petPlay(pet, atk, false)
+                            pet.time = 0
+                            pet.swing, pet.swingAt = frames(o.impact or 0.3), t
+                            pet.cool = frames(1 / (o.as and o.as(T, pet) or 1))
+                            if o.snd then playKnown(o.snd(T, pet), 0.7) end
+                        elseif not (pet.anim and pet.flags == 2 and pet.time < ((o.lens or {})[pet.anim] or 0.6)) then
+                            petPlay(pet, o.anims.idle, true)
+                        end
+                    else
+                        petStep(pet, t.Position, speed)
+                        petPlay(pet, o.anims.run, true)
+                        pet.time = pet.time + (speed * FPS / LU / (o.runSpeed or 350) - 1) / FPS
+                    end
+                else
+                    local goal = pet.goTo or player.Position
+                    local near = pet.goTo and 2 or lu(200)
+                    if goal:Distance(pet.pos) > near and petStep(pet, goal, speed) then
+                        petPlay(pet, o.anims.run, true)
+                        pet.time = pet.time + (speed * FPS / LU / (o.runSpeed or 350) - 1) / FPS
+                    else
+                        pet.goTo = nil
+                        if not (pet.flags == 2 and pet.time < ((o.lens or {})[pet.anim] or 0.6)) then petPlay(pet, o.anims.idle, true) end
+                    end
+                end
+            end
+        end
+    end
+end
+-- the room changed: pets come along, next to the champion
+local function petsNewRoom(player)
+    for _, pet in ipairs(T.pets()) do
+        pet.pos = game:GetRoom():FindFreeTilePosition(player.Position + Vector(30, 0), 0)
+        pet.order, pet.goTo, pet.swing = nil, nil, nil
+    end
+end
+function T.drawPets(scale)
+    if not native or not native.drawExtra then return end
+    for _, pet in ipairs(T.pets()) do
+        local s = Isaac.WorldToScreen(pet.pos)
+        native.drawExtra(pet.model, pet.id, s.X, s.Y, pet.yaw, pet.anim, pet.time, scale * (pet.o.scale or 1), pet.flags)
+    end
+end
+
 local function updateDash(player)
     local ds = A.K.dash
     if not ds then return end
@@ -4269,6 +4417,7 @@ local function tick(player)
     end
     updateDash(player)
     updateMissiles(player)
+    updatePets(player)
     updateZones()
     if def.hooks and def.hooks.tick then def.hooks.tick(T, player) end
     updateHops()
@@ -4500,6 +4649,7 @@ function T.define(key, def)
             if not K_ then return end
             if K_.dash and player then endDash(player) end
             K_.missiles, K_.zones, K_.cast, K_.channel = {}, {}, nil, nil
+            if player then petsNewRoom(player) end
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
@@ -4896,6 +5046,7 @@ local function drawModel(player)
         if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         VFX_MODEL.scale = model.scale * C.modelScale
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags, m.X, m.Y)
+        if A.K and T.drawPets then T.drawPets(C.modelScale) end
     end
 end
 

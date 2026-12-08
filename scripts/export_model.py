@@ -122,7 +122,8 @@ def death_hidden(champ, names):
     """Submeshes League hides while <champ>_death plays: the death clip's SubmeshVisibilityEventData
     mHideSubmeshList in data/characters/<champ>/animations/skin0.bin (hashed submesh names). Aatrox hides his
     banner there; without it the banner stays rigged to joints the death clip never moves and stretches."""
-    path = WORKSPACE / "reference" / "league" / champ / "wad" / "data" / "characters" / champ / "animations" / "skin0.bin"
+    from champ_info import char_dir, wad_dir
+    path = wad_dir(champ) / char_dir(champ) / "animations" / "skin0.bin"
     try:
         import os
         os.environ.setdefault("CDTB_HASHES_DIR", str(WORKSPACE / "tools" / "cdtb" / "hashes" / "lol"))

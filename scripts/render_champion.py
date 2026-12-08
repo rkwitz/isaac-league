@@ -207,7 +207,8 @@ class Model:
     def __init__(self, champ):
         cfg = CHAMPS[champ]
         self.cfg = cfg
-        base = WORKSPACE / "reference" / "league" / champ / "wad" / cfg["base"]
+        from champ_info import wad_dir
+        base = wad_dir(champ) / cfg["base"]
         self.base = base
         skn = _skn.SKN()
         skn.read(str(base / cfg["skn"]))

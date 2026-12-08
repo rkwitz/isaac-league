@@ -116,6 +116,29 @@ static int l_draw(lua_State* L) {
     return 0;
 }
 
+// IsaacLeagueNative.drawExtra(model, id, x, y, yaw, anim, time, scale, flags, blend): another League model this
+// frame (a pet, clone or prop: "annie_tibbers" -> annie_tibbers.l3d), posed like draw's. id keeps its animation blend.
+static int l_draw_extra(lua_State* L) {
+    DrawRequest r;
+    const char* model = luaL_checklstring(L, 1, nullptr);
+    int id = (int)luaL_checknumber(L, 2);
+    r.x = (float)luaL_checknumber(L, 3);
+    r.y = (float)luaL_checknumber(L, 4);
+    r.yaw = (float)luaL_optnumber(L, 5, 0.0);
+    strncpy(r.anim, luaL_optlstring(L, 6, "", nullptr), sizeof(r.anim) - 1);
+    r.time = (float)luaL_optnumber(L, 7, 0.0);
+    r.scale = (float)luaL_optnumber(L, 8, 1.0);
+    int flags = (int)luaL_optnumber(L, 9, 0.0);
+    r.show_hidden = (flags & 1) != 0;
+    r.loop = (flags & 2) == 0;
+    r.snap = (flags & 4) != 0;
+    r.ghost = (flags & 8) != 0;
+    r.dying = (flags & 16) != 0;
+    r.blend = (float)luaL_optnumber(L, 10, 0.1);
+    renderer_add_extra(model, id, r);
+    return 0;
+}
+
 // the installed mod's folder (Documents\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league\), else next to this DLL
 static std::string mod_path(const std::string& rel) {
     char docs[MAX_PATH];
@@ -198,7 +221,7 @@ static int l_log(lua_State* L) {
 }
 
 static int l_version(lua_State* L) {
-    lua_pushstring(L, "isaac-league-native 0.7");
+    lua_pushstring(L, "isaac-league-native 0.8");
     return 1;
 }
 
@@ -269,6 +292,7 @@ static int l_hide_vanilla(lua_State* L) {
 static void register_native(lua_State* L) {
     lua_createtable(L, 0, 4);
     lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
+    lua_pushcclosure(L, l_draw_extra, 0); lua_setfield(L, -2, "drawExtra");
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
     lua_pushcclosure(L, l_camera, 0);  lua_setfield(L, -2, "camera");
@@ -314,6 +338,7 @@ static BOOL WINAPI hooked_swap(HDC dc) {
         cursor_hidden = want_hidden;
     }
     overlay_clear();
+    renderer_end_frame();
     return g_real_swap(dc);
 }
 

@@ -65,6 +65,10 @@ def main():
             sys.exit(f"{champ}: no character record (extract first)")
         if "model" in steps:
             run(SCRIPTS / "export_model.py", "--champ", champ)
+            from champ_info import PETS   # and the models its kit draws beside it (Annie's Tibbers)
+            for pet, (own, _) in PETS.items():
+                if own == champ:
+                    run(SCRIPTS / "export_model.py", "--champ", pet)
         if "hud" in steps:
             run(SCRIPTS / "export_hud.py", "--champ", champ)
         if "vfx" in steps:

@@ -31,8 +31,19 @@ def _hashes():
 _hashes()   # before anything imports cdtb, which reads it once on import
 
 
+# Extra models a champion's kit draws (pets, clones, props): name -> (the champion whose files hold it, its folder under
+# data/characters and assets/characters). export_model.py --champ annie_tibbers writes annie_tibbers.l3d.
+PETS = {
+    "annie_tibbers": ("annie", "annietibbers"),
+}
+
+
+def owner(champ):
+    return PETS[champ][0] if champ in PETS else champ
+
+
 def wad_dir(champ):
-    return REF / champ / "wad"
+    return REF / owner(champ) / "wad"
 
 
 @functools.lru_cache(None)
@@ -42,7 +53,7 @@ def bin_json(champ, rel):
     if not src.is_file():
         return {}
     import hashlib
-    cache = REF / champ / "data_json" / ("auto_" + pathlib.PurePosixPath(rel).stem[:40] + "_"
+    cache = REF / owner(champ) / "data_json" / ("auto_" + pathlib.PurePosixPath(rel).stem[:40] + "_"
                                           + hashlib.md5(rel.encode()).hexdigest()[:10] + ".json")
     if cache.is_file() and cache.stat().st_mtime >= src.stat().st_mtime:
         return json.loads(cache.read_text())
@@ -64,11 +75,11 @@ def entries(champ, rel):
 
 
 def char_dir(champ):
-    return f"data/characters/{champ}"
+    return f"data/characters/{PETS[champ][1] if champ in PETS else champ}"
 
 
 def champ_bin(champ):
-    return entries(champ, f"{char_dir(champ)}/{champ}.bin")
+    return entries(champ, f"{char_dir(champ)}/{PETS[champ][1] if champ in PETS else champ}.bin")
 
 
 def record(champ):

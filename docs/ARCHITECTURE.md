@@ -42,6 +42,9 @@ isaac-league/
 `GDI32!SwapBuffers` in the exe's import table. Each frame the mod calls `IsaacLeagueNative.draw(x, y, yaw, anim, time,
 scale)`; the hook then skins the `.l3d` model on the CPU, draws it with OpenGL into an 8x MSAA framebuffer and composites
 it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod falls back to the 2D sprites.
+Pets and other extra models (Annie's Tibbers) come through `IsaacLeagueNative.drawExtra(model, id, x, y, yaw, anim,
+time, scale, flags)`: `<model>.l3d` (`scripts/export_model.py --champ annie_tibbers`, see `PETS` in `champ_info.py`),
+each with its own animation blend, drawn back to front with the champion by screen y. The toolkit's `T.pet` runs them.
 `native/overlay.cpp` adds the League overlay: ability indicators and the green move-click arrows on the ground (drawn
 under the model), and the ability bar (with tooltips), League HP/XP, portrait, minimap and League cursor on top. Lua queues them each
 frame (`ground`, `marker`, `hud`, `slot`, `cursor`). Isaac points map to window pixels by a fit of the mouse position

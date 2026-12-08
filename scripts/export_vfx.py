@@ -125,6 +125,24 @@ def main():
             # the systems, and the skin's resolver when it lives in a linked bin (Mel)
             if isinstance(v, dict) and v.get("__type") in ("VfxSystemDefinitionData", "ResourceResolver"):
                 entries.setdefault(k, v)
+    # the champion's pets (Annie's Tibbers): their skins' systems and resolver go in the same pak
+    from champ_info import PETS
+    for pet, (own, folder) in PETS.items():
+        if own != champ:
+            continue
+        pskin = load_bin(data / "characters" / folder / "skins" / "skin0.bin")
+        entries.update({k: v for k, v in pskin.items() if isinstance(v, dict)})
+        for rel in pskin.get("__linked", []):
+            rel = rel.lower()
+            p = wad / rel
+            if not _is_file(p):
+                h = xxhash.xxh64(rel.encode()).hexdigest()
+                short = glob.glob(str(wad / pathlib.PurePosixPath(rel).parent / f"*.{h}.bin"))
+                p = pathlib.Path(short[0]) if short else wad / "unknown" / h
+            if _is_file(p):
+                for k, v in load_bin(p).items():
+                    if isinstance(v, dict) and v.get("__type") in ("VfxSystemDefinitionData", "ResourceResolver"):
+                        entries.setdefault(k, v)
     anim = load_bin(data / "characters" / champ / "animations" / "skin0.bin")
     character = load_bin(data / "characters" / champ / f"{champ}.bin")
 

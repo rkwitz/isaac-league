@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <map>
 
 #include "renderer.h"
 #include "overlay.h"
@@ -112,29 +113,29 @@ struct Model {
 static Model g_model;
 static float g_pitch_override = -1;   // degrees; < 0: the model file's (Lua: IsaacLeagueNative.camera(pitch))
 void renderer_set_pitch(float deg) { g_pitch_override = deg; }
-static std::vector<float> g_pose, g_from;   // last drawn pose / pose being faded from (see pose_for)
-static std::string g_pose_anim;
-static double g_blend_t0 = -1;
+// a model's last drawn pose / the pose being faded from (see pose_for), per drawn model
+struct PoseState { std::vector<float> pose, from; std::string anim; double t0 = -1; };
+static PoseState g_ps;   // the champion's
 static bool g_loaded = false, g_load_failed = false, g_gl_ok = false;
 static char g_status[256] = "native: idle";
 
 template <class T> static bool rd(FILE* f, T& out) { return fread(&out, sizeof(T), 1, f) == 1; }
 
-static bool load_model(const std::string& path) {
+static bool load_model(Model& M, const std::string& path) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) { nlog("model not found: %s", path.c_str()); return false; }
     char magic[4];
     unsigned ver, nv, ni, nj, ns, nt, na;
     bool ok = fread(magic, 1, 4, f) == 4 && memcmp(magic, "IL3D", 4) == 0 && rd(f, ver) && (ver == 1 || ver == 2);
     ok = ok && rd(f, nv) && rd(f, ni) && rd(f, nj) && rd(f, ns) && rd(f, nt) && rd(f, na);
-    ok = ok && rd(f, g_model.selfillum) && rd(f, g_model.pitch_deg) && rd(f, g_model.units_to_points);
+    ok = ok && rd(f, M.selfillum) && rd(f, M.pitch_deg) && rd(f, M.units_to_points);
     if (!ok) { nlog("bad model header: %s", path.c_str()); fclose(f); return false; }
-    g_model.joints = nj;
-    g_model.v.resize(nv);
-    g_model.idx.resize(ni);
-    ok = fread(g_model.v.data(), sizeof(Vtx), nv, f) == nv && fread(g_model.idx.data(), 2, ni, f) == ni;
-    g_model.sub.resize(ns);
-    for (auto& s : g_model.sub) {
+    M.joints = nj;
+    M.v.resize(nv);
+    M.idx.resize(ni);
+    ok = fread(M.v.data(), sizeof(Vtx), nv, f) == nv && fread(M.idx.data(), 2, ni, f) == ni;
+    M.sub.resize(ns);
+    for (auto& s : M.sub) {
         if (ver == 1) {   // older export: one cut-out texture per submesh
             unsigned tex = 0;
             ok = ok && rd(f, s.start) && rd(f, s.count) && rd(f, tex) && rd(f, s.hidden);
@@ -159,7 +160,7 @@ static bool load_model(const std::string& path) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-        g_model.tex.push_back(t);
+        M.tex.push_back(t);
     }
     for (unsigned i = 0; ok && i < na; i++) {
         Anim a;
@@ -169,12 +170,12 @@ static bool load_model(const std::string& path) {
         a.name = name;
         a.mats.resize((size_t)a.frames * nj * 12);
         ok = ok && fread(a.mats.data(), 4, a.mats.size(), f) == a.mats.size();
-        g_model.anims.push_back(std::move(a));
+        M.anims.push_back(std::move(a));
     }
     fclose(f);
     nlog("model %s: %s, %u verts, %u tris, %u joints, %u textures, %u anims", path.c_str(), ok ? "ok" : "TRUNCATED",
          nv, ni / 3, nj, nt, na);
-    for (auto& a : g_model.anims) nlog("  anim %s: %u frames @ %.1f fps", a.name.c_str(), a.frames, a.fps);
+    for (auto& a : M.anims) nlog("  anim %s: %u frames @ %.1f fps", a.name.c_str(), a.frames, a.fps);
     return ok;
 }
 
@@ -197,7 +198,7 @@ static void unload_model() {
     for (GLuint t : g_model.tex) glDeleteTextures(1, &t);
     g_model = Model();
     g_loaded = g_load_failed = false;
-    g_pose.clear(); g_from.clear(); g_pose_anim.clear(); g_blend_t0 = -1;
+    g_ps = PoseState();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -343,10 +344,11 @@ static void update_mapping(const DrawRequest& r, int w, int h) {
 // ------------------------------------------------------------------------------------------------
 static std::vector<float> g_pos, g_col, g_uv, g_shadow;
 
-static const Anim* find_anim(const char* name) {
-    for (auto& a : g_model.anims) if (a.name == name) return &a;
-    return g_model.anims.empty() ? nullptr : &g_model.anims[0];
+static const Anim* find_anim_in(const Model& M, const char* name) {
+    for (auto& a : M.anims) if (a.name == name) return &a;
+    return M.anims.empty() ? nullptr : &M.anims[0];
 }
+static const Anim* find_anim(const char* name) { return find_anim_in(g_model, name); }
 
 // Pose for this draw: the baked frames are interpolated (smooth at any frame rate), and a change of animation
 // cross-fades from the last drawn pose like League's animation graph (TimeBlendData, 0.1 s for Aatrox's
@@ -358,8 +360,8 @@ static double now_s() {
     LARGE_INTEGER c; QueryPerformanceCounter(&c);
     return (double)c.QuadPart / (double)f.QuadPart;
 }
-static const float* pose_for(const DrawRequest& r, const Anim* a) {
-    const size_t n = (size_t)g_model.joints * 12;
+static const float* pose_for(const Model& M, PoseState& S, const DrawRequest& r, const Anim* a) {
+    const size_t n = (size_t)M.joints * 12;
     float ft = std::max(0.0f, r.time * a->fps);
     unsigned i0 = (unsigned)ft, i1;
     float u = ft - (float)i0;
@@ -371,29 +373,29 @@ static const float* pose_for(const DrawRequest& r, const Anim* a) {
     std::vector<float> cur(n);
     for (size_t k = 0; k < n; k++) cur[k] = A[k] + (B[k] - A[k]) * u;
     double t = now_s();
-    if (g_pose_anim != a->name) {
-        if (!g_pose_anim.empty() && g_pose.size() == n && !r.snap) { g_from = g_pose; g_blend_t0 = t; }
-        else g_blend_t0 = -1;
-        g_pose_anim = a->name;
+    if (S.anim != a->name) {
+        if (!S.anim.empty() && S.pose.size() == n && !r.snap) { S.from = S.pose; S.t0 = t; }
+        else S.t0 = -1;
+        S.anim = a->name;
     }
-    if (g_blend_t0 >= 0) {
-        float w = (float)((t - g_blend_t0) / r.blend);
-        if (w >= 1 || g_from.size() != n) g_blend_t0 = -1;
-        else for (size_t k = 0; k < n; k++) cur[k] = g_from[k] + (cur[k] - g_from[k]) * w;
+    if (S.t0 >= 0) {
+        float w = (float)((t - S.t0) / r.blend);
+        if (w >= 1 || S.from.size() != n) S.t0 = -1;
+        else for (size_t k = 0; k < n; k++) cur[k] = S.from[k] + (cur[k] - S.from[k]) * w;
     }
-    g_pose.swap(cur);
-    return g_pose.data();
+    S.pose.swap(cur);
+    return S.pose.data();
 }
 
 // The skinned mesh in model space (League units, League's own left-handed axes), for this frame's pose. The
 // particle system reads it too (effects that ride the body), so it is computed once, before either draws.
 static std::vector<float> g_skin_p, g_skin_n;
-static void skin_model(const float* M) {
-    size_t nv = g_model.v.size();
-    g_skin_p.assign(nv * 3, 0); g_skin_n.assign(nv * 3, 0);
+static void skin_into(const Model& Mo, const float* M, std::vector<float>& P, std::vector<float>& N) {
+    size_t nv = Mo.v.size();
+    P.assign(nv * 3, 0); N.assign(nv * 3, 0);
     for (size_t i = 0; i < nv; i++) {
-        const Vtx& v = g_model.v[i];
-        float* p = &g_skin_p[i * 3]; float* n = &g_skin_n[i * 3];
+        const Vtx& v = Mo.v[i];
+        float* p = &P[i * 3]; float* n = &N[i * 3];
         for (int k4 = 0; k4 < 4; k4++) {
             float wgt = v.w[k4];
             if (wgt <= 0) continue;
@@ -406,27 +408,30 @@ static void skin_model(const float* M) {
     }
 }
 
-static void draw_model(const DrawRequest& r, int w, int h) {
-    if (g_skin_p.size() != g_model.v.size() * 3) return;
+static void skin_model(const float* M) { skin_into(g_model, M, g_skin_p, g_skin_n); }
+
+static void draw_model_of(const Model& M_, const std::vector<float>& skp, const std::vector<float>& skn,
+                          const DrawRequest& r, int w, int h) {
+    if (skp.size() != M_.v.size() * 3) return;
 
     float px_per_point = g_vmap.ay;
-    float k = g_model.units_to_points * px_per_point * r.scale;
+    float k = M_.units_to_points * px_per_point * r.scale;
     float ox = r.x * g_vmap.ax + g_vmap.bx, oy = r.y * g_vmap.ay + g_vmap.by;
     float cy = cosf(r.yaw), sy = sinf(r.yaw);
-    float pitch = (g_pitch_override >= 0 ? g_pitch_override : g_model.pitch_deg) * 3.14159265f / 180.0f;
+    float pitch = (g_pitch_override >= 0 ? g_pitch_override : M_.pitch_deg) * 3.14159265f / 180.0f;
     float cp = cosf(pitch), sp = sinf(pitch);
     // League's character shadow: the model flattened onto the ground along the light, falling down and to the right
     const float shx = 0.45f, shz = 0.35f;
     float lx = -0.4f, ly = 0.7f, lz = 0.6f, ll = sqrtf(lx * lx + ly * ly + lz * lz);
     lx /= ll; ly /= ll; lz /= ll;
 
-    size_t nv = g_model.v.size();
+    size_t nv = M_.v.size();
     g_pos.resize(nv * 3); g_col.resize(nv * 4); g_uv.resize(nv * 2); g_shadow.resize(nv * 3);
     for (size_t i = 0; i < nv; i++) {
-        const Vtx& v = g_model.v[i];
+        const Vtx& v = M_.v[i];
         // League's data is left-handed: mirror X so the champion is drawn as League draws him (weapon hand, part
         // layout), not as his mirror image. Triangle winding flips too, which is harmless with culling off.
-        const float* sp3 = &g_skin_p[i * 3]; const float* sn3 = &g_skin_n[i * 3];
+        const float* sp3 = &skp[i * 3]; const float* sn3 = &skn[i * 3];
         float p[3] = {-sp3[0], sp3[1], sp3[2]}, n[3] = {-sn3[0], sn3[1], sn3[2]};
         // yaw around Y, then pitch around X (same camera as render_champion.py)
         float x1 = cy * p[0] + sy * p[2], z1 = -sy * p[0] + cy * p[2], y1 = p[1];
@@ -436,7 +441,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         float nl = sqrtf(nx1 * nx1 + ny2 * ny2 + nz2 * nz2) + 1e-6f;
         float lam = std::max(0.0f, (nx1 * lx + ny2 * ly + nz2 * lz) / nl);
         float rim = powf(1.0f - std::max(0.0f, nz2 / nl), 3.0f) * 0.25f;
-        float shade = g_model.selfillum + (1 - g_model.selfillum) * lam + rim;
+        float shade = M_.selfillum + (1 - M_.selfillum) * lam + rim;
         g_pos[i * 3] = ox + x1 * k;
         g_pos[i * 3 + 1] = oy - y2 * k;
         g_pos[i * 3 + 2] = z2 * k;
@@ -477,7 +482,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     glDisableClientState(GL_NORMAL_ARRAY);
     glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
     auto visible = [&](const Submesh& s) { return !((s.hidden & 1) && !r.show_hidden) && !((s.hidden & 2) && r.dying); };
-    auto texture = [&](int t) { return t >= 0 && (size_t)t < g_model.tex.size(); };
+    auto texture = [&](int t) { return t >= 0 && (size_t)t < M_.tex.size(); };
 
     // ---- shadow (not while see-through): black at 35%, one depth so overlapping parts darken once
     if (!r.ghost && blendSep) {
@@ -487,10 +492,10 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         glEnable(GL_BLEND);
         blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glAlphaFunc(GL_GREATER, 0.1f);
-        for (auto& s : g_model.sub) {
+        for (auto& s : M_.sub) {
             if (!visible(s) || !s.casts_shadow || !texture(s.base_tex)) continue;
-            glBindTexture(GL_TEXTURE_2D, g_model.tex[s.base_tex]);
-            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+            glBindTexture(GL_TEXTURE_2D, M_.tex[s.base_tex]);
+            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, M_.idx.data() + s.start);
         }
         glClear(GL_DEPTH_BUFFER_BIT);
         glDisable(GL_BLEND);
@@ -505,10 +510,10 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         glEnable(GL_BLEND);
         blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     }
-    for (auto& s : g_model.sub) {
+    for (auto& s : M_.sub) {
         if (!visible(s) || !texture(s.base_tex)) continue;
-        glBindTexture(GL_TEXTURE_2D, g_model.tex[s.base_tex]);
-        glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+        glBindTexture(GL_TEXTURE_2D, M_.tex[s.base_tex]);
+        glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, M_.idx.data() + s.start);
     }
 
     // ---- League material layers: glow (additive) and see-through flames (alpha), each times a scrolling detail
@@ -520,7 +525,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
         glDepthMask(GL_FALSE);
         glDepthFunc(GL_LEQUAL);
         glEnable(GL_BLEND);
-        for (auto& s : g_model.sub) {
+        for (auto& s : M_.sub) {
             if (!visible(s) || !s.fx_blend || !texture(s.fx_tex)) continue;
             float pulse = 1.0f;
             if (s.pulse_rate > 0) pulse = 1 - s.pulse_max + s.pulse_max * (0.5f + 0.5f * (float)sin(now * s.pulse_rate));
@@ -528,12 +533,12 @@ static void draw_model(const DrawRequest& r, int w, int h) {
             else blendSep(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             glColor4f(pulse, pulse, pulse, 1);
             glActiveTexture_(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, g_model.tex[s.fx_tex]);
+            glBindTexture(GL_TEXTURE_2D, M_.tex[s.fx_tex]);
             bool detail = texture(s.fx_scroll_tex);
             if (detail) {
                 glActiveTexture_(GL_TEXTURE1);
                 glEnable(GL_TEXTURE_2D);
-                glBindTexture(GL_TEXTURE_2D, g_model.tex[s.fx_scroll_tex]);
+                glBindTexture(GL_TEXTURE_2D, M_.tex[s.fx_scroll_tex]);
                 glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
                 glMatrixMode(GL_TEXTURE); glLoadIdentity();
                 glTranslatef((float)fmod(now * s.scroll_u, 1.0), (float)fmod(now * s.scroll_v, 1.0), 0);
@@ -541,7 +546,7 @@ static void draw_model(const DrawRequest& r, int w, int h) {
                 glEnableClientState(GL_TEXTURE_COORD_ARRAY);
                 glTexCoordPointer(2, GL_FLOAT, 0, g_uv.data());
             }
-            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, g_model.idx.data() + s.start);
+            glDrawElements(GL_TRIANGLES, s.count, GL_UNSIGNED_SHORT, M_.idx.data() + s.start);
             if (detail) {
                 glDisableClientState(GL_TEXTURE_COORD_ARRAY);
                 clientActive(GL_TEXTURE0);
@@ -557,6 +562,8 @@ static void draw_model(const DrawRequest& r, int w, int h) {
     }
 }
 
+static void draw_model(const DrawRequest& r, int w, int h) { draw_model_of(g_model, g_skin_p, g_skin_n, r, w, h); }
+
 static void draw_marker(const DrawRequest& r, int w, int h) {
     float x = r.x * g_vmap.ax + g_vmap.bx, y = r.y * g_vmap.ay + g_vmap.by;
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
@@ -568,6 +575,45 @@ static void draw_marker(const DrawRequest& r, int w, int h) {
     glVertex2f(x - 20, y); glVertex2f(x + 20, y);
     glVertex2f(x, y - 20); glVertex2f(x, y + 20);
     glEnd();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Extra models (pets, clones, props: Annie's Tibbers): other .l3d files drawn like the champion, each with its own
+// pose. Lua asks for them every frame (IsaacLeagueNative.drawExtra); the list empties at every SwapBuffers.
+// ------------------------------------------------------------------------------------------------
+struct ExtraReq { std::string model; int id; DrawRequest req; };
+static std::vector<ExtraReq> g_xreqs;
+static std::map<std::string, Model*> g_xmodels;   // nullptr: the file failed to load
+static std::map<int, PoseState> g_xpose;
+static std::vector<float> g_xp, g_xn;
+void renderer_add_extra(const char* model, int id, const DrawRequest& req) {
+    if (model && *model && g_xreqs.size() < 32) g_xreqs.push_back({model, id, req});
+}
+void renderer_end_frame() { g_xreqs.clear(); }
+static void unload_extras() {
+    for (auto& kv : g_xmodels) {
+        if (!kv.second) continue;
+        for (GLuint t : kv.second->tex) glDeleteTextures(1, &t);
+        delete kv.second;
+    }
+    g_xmodels.clear();
+    g_xpose.clear();
+}
+static const Model* extra_model(const std::string& name, const char* dll_dir) {
+    auto it = g_xmodels.find(name);
+    if (it != g_xmodels.end()) return it->second;
+    Model* m = new Model();
+    if (!load_model(*m, model_path(dll_dir, name.c_str()))) { delete m; m = nullptr; }
+    g_xmodels[name] = m;
+    return m;
+}
+static void draw_extra(const ExtraReq& x, int w, int h, const char* dll_dir) {
+    const Model* m = extra_model(x.model, dll_dir);
+    if (!m) { draw_marker(x.req, w, h); return; }
+    const Anim* a = find_anim_in(*m, x.req.anim);
+    if (!a || a->frames == 0) return;
+    skin_into(*m, pose_for(*m, g_xpose[x.id], x.req, a), g_xp, g_xn);
+    draw_model_of(*m, g_xp, g_xn, x.req, w, h);
 }
 
 void map_point(float x, float y, float& px, float& py) { px = x * g_vmap.ax + g_vmap.bx; py = y * g_vmap.ay + g_vmap.by; }
@@ -646,12 +692,12 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
     glBindBuffer_(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     if (g_loaded_champ != g_champ) {
-        if (!g_loaded_champ.empty()) unload_model();
+        if (!g_loaded_champ.empty()) { unload_model(); unload_extras(); }
         g_loaded_champ = g_champ;
     }
     if (!g_loaded && !g_load_failed) {
         std::string mp = model_path(dll_dir, g_champ.c_str());
-        g_loaded = load_model(mp);
+        g_loaded = load_model(g_model, mp);
         g_load_failed = !g_loaded;
         overlay_load((mp.substr(0, mp.size() - 4) + "_hud.pak").c_str());   // aatrox.l3d -> aatrox_hud.pak
         vfx_clear();
@@ -669,13 +715,13 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
     float pitch_deg = g_pitch_override >= 0 ? g_pitch_override : g_model.pitch_deg;
     mf.pitch_rad = pitch_deg * 3.14159265f / 180.0f;
     if (anim && anim->frames > 0) {
-        skin_model(pose_for(req, anim));
+        skin_model(pose_for(g_model, g_ps, req, anim));
         mf.valid = true;
         mf.x_pt = req.x; mf.y_pt = req.y; mf.yaw = req.yaw; mf.scale = req.scale;
         mf.skin_scale = g_model.units_to_points / 0.13f;
         mf.anim = anim->name.c_str();
         mf.anim_time = req.time; mf.anim_len = anim->fps > 0 ? anim->frames / anim->fps : 0; mf.anim_loop = req.loop;
-        mf.joints = (int)g_model.joints; mf.pose = g_pose.data();
+        mf.joints = (int)g_model.joints; mf.pose = g_ps.pose.data();
         mf.verts = g_model.v.size(); mf.skin_pos = g_skin_p.data();
         static std::vector<float> uvs;
         if (uvs.size() != g_model.v.size() * 2) {
@@ -701,7 +747,20 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
         vfx_set_mapping(g_vmap.ax, g_vmap.bx, g_vmap.ay, g_vmap.by);
         overlay_ground(w, h);                       // indicators and move arrows, under the model
         vfx_draw(true, w, h);                       // League ground effects (decals, indicators)
-        if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
+        {   // the champion and the extra models, back to front by their ground point (Isaac's own draw order)
+            std::vector<const ExtraReq*> order;
+            for (auto& x : g_xreqs) order.push_back(&x);
+            std::stable_sort(order.begin(), order.end(), [](const ExtraReq* a, const ExtraReq* b) { return a->req.y < b->req.y; });
+            bool champ_done = false;
+            for (const ExtraReq* x : order) {
+                if (!champ_done && x->req.y >= req.y) {
+                    champ_done = true;
+                    if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
+                }
+                draw_extra(*x, w, h, dll_dir);
+            }
+            if (!champ_done) { if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h); }
+        }
         vfx_draw(false, w, h);                      // League particles, depth-tested against the model
         // ---- resolve, then composite over the game's back buffer
         glBindFramebuffer_(GL_READ_FRAMEBUFFER, g_ms_fb);
