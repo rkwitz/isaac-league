@@ -3854,6 +3854,7 @@ local function launch(ctx, o)
     return m
 end
 T.launch = launch
+T.KEYS = KEYS   -- for kits that read a held key (Pantheon's Comet Spear)
 
 local function updateMissiles(player)
     local list = A.K.missiles
