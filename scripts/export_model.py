@@ -227,6 +227,9 @@ def main():
         mats = np.stack([m.joint_matrices(a, f)[:, :3, :4] for f in range(frames)]).astype(np.float32)
         anims.append((name, frames, float(a.fps), mats))
         print(f"{name}: {frames} frames", flush=True)
+    if not anims:   # a prop with no clips (Bel'Veth's Void Coral): one frame of its bind pose, so it is drawn
+        anims.append(("bind", 1, 30.0, np.stack([m.joint_matrices(None, 0)[:, :3, :4]]).astype(np.float32)))
+        print("bind: 1 frame (no clips)", flush=True)
 
     with open(out, "wb") as f:
         f.write(b"IL3D" + struct.pack("<I", 2))

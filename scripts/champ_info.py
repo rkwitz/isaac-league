@@ -65,6 +65,7 @@ PETS = {
     "naafiri_packmate": ("naafiri", "naafiripackmate"),               # We Are More
     "kayn_slayer": ("kayn", "kayn"),                                  # Rhaast (Darkin form)
     "kayn_assassin": ("kayn", "kayn"),                                # Shadow Assassin
+    "belveth_coral": ("belveth", "belvethspore"),                     # Void Coral (Endless Banquet)
 }
 # Forms that are the owner's own mesh with other submeshes showing (League's GearData
 # mCharacterSubmeshesToShow / ToHide on the transformation): {model: (show, hide)}
