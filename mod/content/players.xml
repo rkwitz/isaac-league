@@ -68,4 +68,5 @@
 	<player name="JarvanIV" skin="league_blank.png" portrait="jarvaniv_portrait.png" bigportrait="jarvaniv_bigportrait.png" nameimage="jarvaniv_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Nautilus" skin="league_blank.png" portrait="nautilus_portrait.png" bigportrait="nautilus_bigportrait.png" nameimage="nautilus_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="LeeSin" skin="league_blank.png" portrait="leesin_portrait.png" bigportrait="leesin_bigportrait.png" nameimage="leesin_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Galio" skin="league_blank.png" portrait="galio_portrait.png" bigportrait="galio_bigportrait.png" nameimage="galio_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
