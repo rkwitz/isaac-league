@@ -179,6 +179,8 @@ def main():
     dead_hide = death_hidden(args.champ, [sm.name for sm in skn.submeshes])
     for sm in skn.submeshes:
         tname = cfg["textures"].get(sm.name, cfg["textures"]["Body"])
+        if not (m.base / tname).is_file() and sm.name in cfg["hidden"]:   # Senna's Cloak: hidden, its texture not shipped
+            tname = cfg["textures"]["Body"]
         mat = mats.get(sm.name, {})
         base = -1
         if "banner" not in mat:

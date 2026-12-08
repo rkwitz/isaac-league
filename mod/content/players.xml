@@ -113,4 +113,5 @@
 	<player name="Smolder" skin="league_blank.png" portrait="smolder_portrait.png" bigportrait="smolder_bigportrait.png" nameimage="smolder_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Zeri" skin="league_blank.png" portrait="zeri_portrait.png" bigportrait="zeri_bigportrait.png" nameimage="zeri_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Samira" skin="league_blank.png" portrait="samira_portrait.png" bigportrait="samira_bigportrait.png" nameimage="samira_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Senna" skin="league_blank.png" portrait="senna_portrait.png" bigportrait="senna_bigportrait.png" nameimage="senna_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
