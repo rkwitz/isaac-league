@@ -53,6 +53,8 @@ PETS = {
     "azir_ultsoldier": ("azir", "azirultsoldier"),                    # Emperor's Divide (R)
     "azir_sundisc": ("azir", "azirsundisc"),                          # Sun Disc (passive)
     "orianna_ball": ("orianna", "oriannaball"),                       # the Ball
+    "elise_spider": ("elise", "elisespider"),                         # Spider Form
+    "elise_spiderling": ("elise", "elisespiderling"),
 }
 
 

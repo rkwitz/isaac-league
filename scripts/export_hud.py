@@ -104,6 +104,13 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "cr": "nidalee_r2.dds"},
         "indicators": {}, "fx": [],
     },
+    # Elise: Spider Form shows the spider's abilities (hooks.icon picks icon_c<key>); one R icon for both
+    "elise": {
+        "portrait": "elise_circle.tex",
+        "icons": {"passive": "elisepassive.dds", "q": "elisehumanq.dds", "w": "elisehumanw.dds", "e": "elisehumane.dds",
+                  "r": "eliser.dds", "cq": "elisespiderq.dds", "cw": "elisespiderw.dds", "ce": "elisespidere.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",

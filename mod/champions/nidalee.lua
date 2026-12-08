@@ -439,7 +439,7 @@ local kit = T.define("nidalee", {
             local p = ND.p(T)
             for _, t in ipairs(p.traps) do T.vfxStop(t.fx) end
             p.traps, p.dots, p.hunted = {}, {}, {}
-            if p.cougar then p.cat = nil; ND.body(T) end
+            if p.cougar then ND.body(T) end   -- the cougar (a pet) comes along on its own
         end,
     },
 }) D = kit.def
