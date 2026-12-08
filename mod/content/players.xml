@@ -154,4 +154,5 @@
 	<player name="Fizz" skin="league_blank.png" portrait="fizz_portrait.png" bigportrait="fizz_bigportrait.png" nameimage="fizz_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Shaco" skin="league_blank.png" portrait="shaco_portrait.png" bigportrait="shaco_bigportrait.png" nameimage="shaco_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Nidalee" skin="league_blank.png" portrait="nidalee_portrait.png" bigportrait="nidalee_bigportrait.png" nameimage="nidalee_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Mordekaiser" skin="league_blank.png" portrait="mordekaiser_portrait.png" bigportrait="mordekaiser_bigportrait.png" nameimage="mordekaiser_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

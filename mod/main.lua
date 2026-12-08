@@ -165,6 +165,7 @@ end
 local function validTarget(e)
     if e == nil then return false end
     if e.isGrid then return e:Exists() end
+    if S.shunned and S.shunned[GetPtrHash(e)] then return false end   -- out of his reach (T.shun)
     return e:Exists() and not e:IsDead() and (e:IsVulnerableEnemy() or isFire(e))
 end
 
@@ -3675,6 +3676,7 @@ end
 
 -- Crowd control on Isaac's enemies (bosses shrug off what Isaac's own effects can't do to them)
 local function ref() return EntityRef(getPlayer()) end
+function T.shun(set) S.shunned = set end   -- enemies out of his reach, hash -> true (Mordekaiser's realm); nil clears it
 function T.stun(e, sec) if not e.isGrid and e:Exists() then e:AddFreeze(ref(), frames(sec)) end end
 T.root = T.stun   -- Isaac's monsters can't be held in place and still act: a freeze is the nearest
 -- a monster's current and max health in League HP (Fiddlesticks' Q takes % current health)
