@@ -4003,7 +4003,9 @@ end
 --   o.model, o.pos, o.seconds (life), o.ms (League units/s), o.range (attack range), o.as (attacks/s),
 --   o.anims = { idle, run, attacks = { anm, ... }, death, spawn }, o.runSpeed (the run clip's own speed), o.impact
 --   (seconds into an attack when it lands), o.lens = { [anm] = seconds }, o.scale, o.leash (how far it strays),
---   o.onHit(T, pet, e) (an attack landing), o.tick(T, pet) (every frame), o.onEnd(T, pet), o.snd (attack sound base)
+--   o.onHit(T, pet, e) (an attack landing), o.tick(T, pet) (every frame), o.onEnd(T, pet), o.snd (attack sound base),
+--   o.fixed (a structure: Heimerdinger's turrets never move, only shoot what's in range, and are gone on a new room),
+--   pet.dormant (set by the kit: it stands idle and doesn't attack)
 local PET_ID = 0
 function T.pet(o)
     local K_ = A.K
@@ -4083,12 +4085,16 @@ local function updatePets(player)
                     pet.swing = nil
                     if validTarget(t) and o.onHit then o.onHit(T, pet, t) end
                 end
+            elseif pet.dormant then
+                if not (pet.flags == 2 and pet.time < ((o.lens or {})[pet.anim] or 0.6)) then petPlay(pet, o.anims.dormant or o.anims.idle, true) end
             elseif not pet.dying then
                 -- the target: an order, else the nearest enemy within its leash, else back to Annie
                 local t = validTarget(pet.order) and pet.order or nil
+                if t and o.fixed and t.Position:Distance(pet.pos) > lu(o.range or 150) + (t.Size or 10) + 15 then t = nil end
                 if not t and not pet.goTo then
-                    local best, bd = nil, lu(o.leash or 700)
-                    for _, e in ipairs(enemiesNear(pet.pos, lu(o.leash or 700))) do
+                    local leash = o.fixed and lu(o.range or 150) + 40 or lu(o.leash or 700)
+                    local best, bd = nil, leash
+                    for _, e in ipairs(enemiesNear(pet.pos, leash)) do
                         local d = e.Position:Distance(pet.pos)
                         if not e.isGrid and validTarget(e) and d < bd then best, bd = e, d end
                     end
@@ -4110,15 +4116,17 @@ local function updatePets(player)
                         elseif not (pet.anim and pet.flags == 2 and pet.time < ((o.lens or {})[pet.anim] or 0.6)) then
                             petPlay(pet, o.anims.idle, true)
                         end
-                    else
+                    elseif not o.fixed then
                         petStep(pet, t.Position, speed)
                         petPlay(pet, o.anims.run, true)
                         pet.time = pet.time + (speed * FPS / LU / (o.runSpeed or 350) - 1) / FPS
+                    elseif not (pet.flags == 2 and pet.time < ((o.lens or {})[pet.anim] or 0.6)) then
+                        petPlay(pet, o.anims.idle, true)
                     end
                 else
                     local goal = pet.goTo or player.Position
                     local near = pet.goTo and 2 or lu(200)
-                    if goal:Distance(pet.pos) > near and petStep(pet, goal, speed) then
+                    if not o.fixed and goal:Distance(pet.pos) > near and petStep(pet, goal, speed) then
                         petPlay(pet, o.anims.run, true)
                         pet.time = pet.time + (speed * FPS / LU / (o.runSpeed or 350) - 1) / FPS
                     else
@@ -4132,7 +4140,16 @@ local function updatePets(player)
 end
 -- the room changed: pets come along, next to the champion
 local function petsNewRoom(player)
-    for _, pet in ipairs(T.pets()) do
+    local list = T.pets()
+    for i = #list, 1, -1 do   -- structures stay behind
+        local pet = list[i]
+        if pet.o.fixed then
+            pet.gone = true
+            for _, id in ipairs(pet.fx) do vfxStop(id) end
+            table.remove(list, i)
+        end
+    end
+    for _, pet in ipairs(list) do
         pet.pos = game:GetRoom():FindFreeTilePosition(player.Position + Vector(30, 0), 0)
         pet.order, pet.goTo, pet.swing = nil, nil, nil
     end
