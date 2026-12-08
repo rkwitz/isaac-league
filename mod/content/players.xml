@@ -50,4 +50,5 @@
 	<player name="Udyr" skin="league_blank.png" portrait="udyr_portrait.png" bigportrait="udyr_bigportrait.png" nameimage="udyr_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Gangplank" skin="league_blank.png" portrait="gangplank_portrait.png" bigportrait="gangplank_bigportrait.png" nameimage="gangplank_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Evelynn" skin="league_blank.png" portrait="evelynn_portrait.png" bigportrait="evelynn_bigportrait.png" nameimage="evelynn_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Ezreal" skin="league_blank.png" portrait="ezreal_portrait.png" bigportrait="ezreal_bigportrait.png" nameimage="ezreal_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
