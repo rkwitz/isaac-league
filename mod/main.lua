@@ -722,6 +722,8 @@ end
 -- run up to 17 s, so the check is the sound itself, not a timer.
 local function vo(name, chance, force)
     if chance and math.random() > chance then return end
+    local N = IsaacLeagueNative   -- a line this champion doesn't have (Lux has no Move2DLong): stay quiet
+    if N and N.soundhas and (N.soundhas(name) or 0) == 0 then return end
     local cur = S.voId
     if cur and S.sndPlaying(cur) then
         if not force and (S.voIs3D or not name:find("3D")) then return end
