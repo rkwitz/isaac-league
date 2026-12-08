@@ -35,6 +35,7 @@ _hashes()   # before anything imports cdtb, which reads it once on import
 # data/characters and assets/characters). export_model.py --champ annie_tibbers writes annie_tibbers.l3d.
 PETS = {
     "annie_tibbers": ("annie", "annietibbers"),
+    "malzahar_voidling": ("malzahar", "malzaharvoidling"),
 }
 
 
