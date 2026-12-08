@@ -155,7 +155,7 @@ local kit = T.define("warwick", {
             local dist = T.lu(T.calc(sp, "RangePerMs", r) * T.ms())
             local to = player.Position + ctx.dir * dist
             K.p.rDash = { t = 0 }
-            T.dash(ctx, to, T.calc(sp, "LeapSpeed", r), { width = 120, onEnd = function(_, c)
+            T.dash(ctx, to, T.calc(sp, "LeapSpeed", r), { width = 60, onEnd = function(_, c)
                 local e = K.p.rHit
                 K.p.rDash, K.p.rHit = nil, nil
                 if not (e and T.validTarget(e)) then

@@ -215,7 +215,7 @@ local kit = T.define("vi", {
     R = {
         name = "Cease and Desist", spell = "ViR",
         kind = "target",
-        cd = { 140, 140, 115, 90, 90, 90, 90 }, cost = 100, cast = 0.25, anim = "vi_spell4", range = 800, width = 100,
+        cd = { 140, 140, 115, 90, 90, 90, 90 }, cost = 100, cast = 0.25, anim = "vi_spell4", range = 800, width = 50,
         vfx = { cast = "Vi_R_Cas_start", hit = "Vi_R_DunkTarget_tar" },
         dv = { RBaseSpeed = 800, RStunDuration = 1.3, RBaseDamage = { 50, 150, 250, 350, 450, 550, 650 }, SecondaryTargetDamageMultiplier = 1, SecondaryTargetKnockbackDistance = 350, SecondaryTargetStunDuration = 0.75, SecondaryTargetKnockbackDuration = 0.25, RBonusADRatio = 0.9 },
         calc = {
@@ -236,7 +236,7 @@ local kit = T.define("vi", {
             T.playAction("vi_spell4_run", 1, ctx.dir, false)
             local side = { key = "R", sp = sp, rank = ctx.rank, player = player, dir = ctx.dir, hits = {} }
             p.rSide = side
-            T.dash(ctx, e.Position, sp.dv.RBaseSpeed, { target = e, hitPath = true, width = 160,
+            T.dash(ctx, e.Position, sp.dv.RBaseSpeed, { target = e, hitPath = true, width = 80,
                 spec = { dmg = { calc = "SecondaryTargetDamage", type = "physical" }, vfx = { hit = "Vi_R_Knockback_tar" },
                     snd = { hit = "sfx_Vi_ViRKnockback_OnBuffActivate" },
                     onHit = function(T, c, x)

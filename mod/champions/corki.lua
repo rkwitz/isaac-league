@@ -140,7 +140,7 @@ local kit = T.define("corki", {
     R = {
         name = "Missile Barrage", spell = "MissileBarrage",
         kind = "line",
-        cd = 2, cost = 35, cast = 0.175, anim = "corki_spell4", range = 1300, width = 80, speed = 2000,
+        cd = 2, cost = 35, cast = 0.175, anim = "corki_spell4", range = 1300, width = 40, speed = 2000,
         charges = 4, chargeCd = "AmmoRechargeTime",
         dv = { BaseDamage = { 10, 100, 190, 280, 370, 460, 550 }, ADRatio = 0.9, RBaseMissileRadius = 200, RBigOneMissileRadius = 300, RBigOneMultiplier = 2, CDReductionOnHit = 2, MaxAmmoTOOLTIP = 4, AmmoWhenLearned = 2, AmmoRechargeTime = 20, BigRange = 1500 },
         calc = {

@@ -181,7 +181,7 @@ local kit = T.define("lux", {
     R = {
         name = "Final Spark", spell = "LuxR",
         kind = "line",
-        cd = { 60, 60, 50, 40, 40, 40, 30 }, cost = 100, cast = 1.375, anim = "lux_spell4", range = 3400, width = 190,
+        cd = { 60, 60, 50, 40, 40, 40, 30 }, cost = 100, cast = 1.375, anim = "lux_spell4", range = 3400, width = 100,   -- wiki 200 edge to edge (the bin line is 190)
         vfx = { cast = "Lux_R_cas" },
         dv = { Damage = { 200, 300, 400, 500, 600, 700, 800 }, ResetPercent = { 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 }, ResetAssistWindow = 1.75 },
         calc = {

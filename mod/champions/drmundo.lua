@@ -249,7 +249,7 @@ local kit = T.define("drmundo", {
                 local ctx = { player = player, sp = sp, rank = r, key = "E", dir = dir, hits = { [GetPtrHash(t)] = true } }
                 T.vfx("DrMundo_E_Knockback_Tar", { pos = t.Position, height = T.midHeight(t) })
                 T.play("sfx_DrMundo_DrMundoEMissile_missilelaunch", 0.8)
-                local m = T.launch(ctx, { from = t.Position, dir = dir, range = sp.dv.MissileDistance, speed = sp.dv.SwatSpeed, width = 80, pierce = true,
+                local m = T.launch(ctx, { from = t.Position, dir = dir, range = sp.dv.MissileDistance, speed = sp.dv.SwatSpeed, width = 40, pierce = true,
                     vfx = "DrMundo_E_Knockback_Wave", height = 40,
                     spec = { dmg = function(T, rank) return T.totalAd() + T.calc(sp, "AdditionalDamage", rank) end, dmgType = "physical",
                         vfx = { hit = "DrMundo_E_Knockback_Tar" }, snd = { hit = "sfx_DrMundo_DrMundoEMissile_hit" } } })

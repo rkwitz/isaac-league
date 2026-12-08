@@ -89,7 +89,7 @@ local kit = T.define("twistedfate", {
     Q = {
         name = "Wild Cards", spell = "WildCards",
         kind = "line",
-        cd = { 6, 6, 5.75, 5.5, 5.25, 5, 5 }, cost = { 60, 70, 80, 90, 100, 110 }, cast = 0.25, anim = "twistedfate_2012_spell1", range = 1450, width = 80, speed = 1000,
+        cd = { 6, 6, 5.75, 5.5, 5.25, 5, 5 }, cost = { 60, 70, 80, 90, 100, 110 }, cast = 0.25, anim = "twistedfate_2012_spell1", range = 1450, width = 40, speed = 1000,
         dv = { BaseDamage = { 15, 60, 105, 150, 195, 240, 285 }, APRatio = 0.85, BonusADRatio = 0.5, Spread = 56 },
         calc = {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("BonusADRatio") * T.bonusAd() + v("APRatio") * T.ap() end,

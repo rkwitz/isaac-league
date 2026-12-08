@@ -122,7 +122,7 @@ local kit = T.define("leona", {
     E = {
         name = "Zenith Blade", spell = "LeonaZenithBlade",
         kind = "line",
-        cd = { 13, 12, 10.5, 9, 7.5, 6, 6 }, cost = { 40, 45, 50, 55, 60, 65 }, cast = 0.25, anim = "leona_spell3", range = 900, width = 140, speed = 2000,
+        cd = { 13, 12, 10.5, 9, 7.5, 6, 6 }, cost = { 40, 45, 50, 55, 60, 65 }, cast = 0.25, anim = "leona_spell3", range = 900, width = 70, speed = 2000,
         dv = { BaseDamage = { 10, 50, 90, 130, 170, 210, 250 }, RootDuration = 0.5, Effect1Amount = { 10, 50, 90, 130, 170, 210, 250 }, Effect2Amount = 0.5, DashSpeed = 2000 },
         calc = {
             TotalDamageTooltip = function(T, v, c) return v("BaseDamage") + 0.4 * T.ap() end,

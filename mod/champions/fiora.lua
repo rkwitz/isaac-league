@@ -11,7 +11,7 @@ FI.WARN, FI.LIFE = 1.75, 13.25           -- wiki: hittable after 1.75 s, then 13
 FI.TIMEOUT_WARN = 1.5                    -- guess: the timing-out look shows for the last 1.5 s
 FI.MS_DECAY = 1.85                       -- wiki: the speed decays over 1.85 s
 FI.Q_MIN, FI.Q_MAX, FI.Q_STAB = 50, 400, 420   -- wiki: lunge 50 to 400, stab within 420
-FI.W_RANGE, FI.W_SPEED, FI.W_WIDTH = 900, 3200, 140   -- wiki
+FI.W_RANGE, FI.W_SPEED, FI.W_WIDTH = 900, 3200, 70   -- wiki (140 edge to edge)
 FI.E_RANGE = 25                          -- wiki: +25 range
 FI.R_DELAY, FI.ZONE_R, FI.ZONE_TICK = 0.5, 600, 0.25  -- wiki: vitals after 0.5 s; zone 600, heals every 0.25 s
 -- the four quadrants as screen directions (Isaac's y points down)
@@ -155,7 +155,7 @@ local kit = T.define("fiora", {
     Q = {
         name = "Lunge", spell = "FioraQ",
         kind = "line",
-        cd = { 13, 13, 11.25, 9.5, 7.75, 6, 6 }, cost = 20, cast = 0, anim = "fiora_spell1", range = FI.Q_MAX, width = 100,
+        cd = { 13, 13, 11.25, 9.5, 7.75, 6, 6 }, cost = 20, cast = 0, anim = "fiora_spell1", range = FI.Q_MAX, width = 50,
         vfx = { cast = "Fiora_Q_Slash_Cas", hit = "Fiora_Q_Hit_Tar" },
         dv = { Damage = { 60, 70, 80, 90, 100, 110, 120 }, bADRatio = { 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15 }, CDRefundPercent = 0.5 },
         calc = {

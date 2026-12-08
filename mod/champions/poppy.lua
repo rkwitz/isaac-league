@@ -40,7 +40,7 @@ function PP.rRelease(player)
         T.play("sfx_Poppy_PoppyRSpellInstant_cast", 1)
         T.vo("vo_Poppy_PoppyRSpellInstant_cast3D", 0.5)
         local any
-        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(dv.SnapRange), T.lu(dv.Width))) do
+        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(dv.SnapRange), T.lu(dv.Width) / 2)) do
             if not e.isGrid then
                 any = true
                 T.damage(player, e, T.calc(sp, "HalfDamage", r), "physical")
@@ -81,7 +81,7 @@ function PP.rRelease(player)
                 end
             end
         end
-        m = T.launch(ctx, { range = range, speed = dv.MissileSpeed, width = dv.Width, pierce = true, vfx = "Poppy_R_mis", height = 20,
+        m = T.launch(ctx, { range = range, speed = dv.MissileSpeed, width = dv.Width / 2, pierce = true, vfx = "Poppy_R_mis", height = 20,
             spec = { dmg = { calc = "Damage", type = "physical" }, vfx = { hit = "Poppy_R_hit" },
                 onHit = function(T, c, e) if T.isChampion(e) then erupt(e.Position) else fling(e) end end } })
         m.onEnd = function(T, c, pos) erupt(pos) end

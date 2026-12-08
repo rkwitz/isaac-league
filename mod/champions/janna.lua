@@ -76,7 +76,7 @@ local kit = T.define("janna", {
     Q = {
         name = "Howling Gale", spell = "HowlingGale",
         kind = "custom", cdAfter = true,
-        cd = 14, cost = { 90, 95, 100, 105, 110, 110 }, anim = "janna_spell1", width = 240,
+        cd = 14, cost = { 90, 95, 100, 105, 110, 110 }, anim = "janna_spell1", width = 120,
         dv = { MissileTravelTime = 1.25, MinionMod = 1, BaseRange = 1100, MinDamage = { 20, 55, 90, 125, 160, 195, 230 }, MinimumRatio = 0.5, BonusDamage = { 5, 10, 15, 20, 25, 30, 35 }, BonusRatio = 0.1, ChargeDistancePercent = 20, BaseKnockup = 0.5, ChargeKnockup = 0.25, MaxDuration = 3 },
         calc = {
             MinimumDamage = function(T, v, c) return v("MinDamage") + v("MinimumRatio") * T.ap() end,

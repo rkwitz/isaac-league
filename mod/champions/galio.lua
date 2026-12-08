@@ -222,7 +222,7 @@ local kit = T.define("galio", {
                     break
                 end
             end
-            for _, e in ipairs(T.inLine(player.Position, ctx.dir, len + T.lu(sp.width) / 2, T.lu(sp.width))) do   -- or a champion
+            for _, e in ipairs(T.inLine(player.Position, ctx.dir, len + T.lu(sp.width), T.lu(sp.width))) do   -- or a champion
                 if not e.isGrid and T.isChampion(e) then
                     local along = (e.Position - player.Position):Dot(ctx.dir)
                     if along < len then len = math.max(0, along - e.Size - player.Size); ctx.wall = false end

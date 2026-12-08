@@ -87,7 +87,7 @@ local kit = T.define("kayle", {
                     T.vfx("Kayle_Q_hit", { pos = o, dir = d })
                     T.play("sfx_Kayle_KayleQMis_OnHit", 0.9)
                     blast(e)
-                    local lw, fb = T.lu(T.calc(sp, "ExplosionLeftRightWidth", r)), T.lu(T.calc(sp, "ExplosionForwardBackWidth", r))
+                    local lw, fb = T.lu(T.calc(sp, "ExplosionLeftRightWidth", r)) / 2, T.lu(T.calc(sp, "ExplosionForwardBackWidth", r)) / 2
                     local set = T.enemiesNear(o, T.lu(T.calc(sp, "ExplosionCenterAoERadius", r)))
                     for _, part in ipairs({
                         T.inLine(o, d, T.lu(T.calc(sp, "ExplosionForwardDist", r)), fb),
@@ -253,7 +253,7 @@ local kit = T.define("kayle", {
                 local d = (t.Position - player.Position)
                 d = d:Length() > 0.1 and d:Normalized() or Vector(1, 0)
                 local wctx = { player = player, rank = 1, sp = D.passive, key = "P", dir = d, hits = {} }
-                T.launch(wctx, { from = player.Position - d * T.lu(75), dir = d, range = 850, speed = 2800, width = 200,
+                T.launch(wctx, { from = player.Position - d * T.lu(75), dir = d, range = 850, speed = 2800, width = 100,
                     pierce = true, vfx = "Kayle_P_Enraged_Mis_2", height = 80,
                     spec = { dmg = function(T) return T.calc(D.passive, "PassiveWaveDamage", 1) end, dmgType = "magic",
                              vfx = { hit = "{0ccf045a}" }, snd = { hit = "sfx_Kayle_KayleEnrageConeMis_hit" } } })

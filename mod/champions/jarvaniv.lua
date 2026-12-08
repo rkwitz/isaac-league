@@ -5,7 +5,7 @@ local T = ...
 local D
 
 local J4 = {}
-J4.Q_WIDTH = 140              -- bin: 70 each side
+J4.Q_WIDTH = 70               -- bin: 70 each side
 J4.Q_FLAG_REACH = 180         -- bin: the lance's 180 collision radius finds the standard
 J4.Q_DASH_SPEED = 1800        -- guess: the wiki gives no speed
 J4.KNOCKUP, J4.KNOCK_WIDTH = 0.75, 180   -- wiki 0.75 s; bin EKnockUpAoE 180

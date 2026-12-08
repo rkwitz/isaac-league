@@ -11,7 +11,7 @@ CA.TRAP_IMMUNE = 3        -- wiki: a trapped target ignores traps for 3 s
 CA.ARM = 1                -- wiki: a trap arms after 1 s
 CA.R_CHANNEL = 1          -- wiki: Ace in the Hole channels 1 s; cancelling it leaves a 5 s cooldown
 CA.R_CANCEL_CD = 5
-CA.R_SPEED, CA.R_WIDTH = 3200, 80
+CA.R_SPEED, CA.R_WIDTH = 3200, 40
 CA.Q_WIDE = 180           -- wiki: the bolt opens from 120 to 180 wide after its first hit
 CA.E_RECOIL, CA.E_RECOIL_SPEED = 390, 1000
 
@@ -109,7 +109,7 @@ local kit = T.define("caitlyn", {
     Q = {
         name = "Piltover Peacemaker", spell = "CaitlynQ",
         kind = "line",
-        cd = { 11, 10, 9, 8, 7, 6, 6 }, cost = { 55, 60, 65, 70, 75, 80 }, cast = 0.625, anim = "spell1", range = 1300, width = 120, speed = 2200,
+        cd = { 11, 10, 9, 8, 7, 6, 6 }, cost = { 55, 60, 65, 70, 75, 80 }, cast = 0.625, anim = "spell1", range = 1300, width = 60, speed = 2200,
         vfx = { cast = "caitlyn_Q_cas", mis = "Caitlyn_Q_mis", hit = "Caitlyn_Q_tar" },
         dv = { BaseDamage = { 5, 50, 95, 140, 185, 230, 275 }, SecondaryMult = 0.6, tADRatio = { 1.05, 1.25, 1.45, 1.65, 1.85, 2.05, 2.25 } },
         calc = {
@@ -180,7 +180,7 @@ local kit = T.define("caitlyn", {
     E = {
         name = "90 Caliber Net", spell = "CaitlynE",
         kind = "line",
-        cd = { 18, 16, 14, 12, 10, 8, 6 }, cost = 75, cast = 0.15, anim = "spell3", range = 800, width = 140, speed = 1600,
+        cd = { 18, 16, 14, 12, 10, 8, 6 }, cost = 75, cast = 0.15, anim = "spell3", range = 800, width = 70, speed = 1600,
         vfx = { cast = "Caitlyn_E_cas", mis = "Caitlyn_E_mis" },
         dv = { Damage = { 30, 80, 130, 180, 230, 280, 330 }, SlowDuration = 1, SlowAmount = 50 },
         calc = {

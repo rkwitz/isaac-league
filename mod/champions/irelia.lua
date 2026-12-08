@@ -63,7 +63,7 @@ function IR.wRelease(player)
     T.vo("vo_Irelia_IreliaW2_cast3D", 0.4)
     local ctx = { key = "W", sp = sp, rank = r, player = player }
     local any
-    for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.Length), T.lu(sp.dv.Width))) do
+    for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.Length), T.lu(sp.dv.Width) / 2)) do
         if not e.isGrid then
             any = true
             T.damage(player, e, dmg, "physical")
@@ -87,7 +87,7 @@ function IR.converge(player, a, b, rank)
     T.play("sfx_Irelia_IreliaE_missile_stop", 0.8)
     local ctx = { key = "E", sp = sp, rank = rank, player = player }
     local champ, other
-    for _, e in ipairs(T.inLine(a, dir, math.max(1, len), T.lu(sp.dv.LineWidth))) do
+    for _, e in ipairs(T.inLine(a, dir, math.max(1, len), T.lu(sp.dv.LineWidth) / 2)) do
         if not e.isGrid then
             T.stun(e, sp.dv.StunDuration)
             T.damage(player, e, T.calc(sp, "TotalDamage", rank), "magic")

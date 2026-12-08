@@ -1441,7 +1441,7 @@ local PKD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 
     -- PykeQ: tap stabs (PykeQMelee), holding throws the harpoon (PykeQRange)
     Q = { base = { 50, 100, 150, 200, 250, 300, 350 }, ratio = 0.75, cd = { 10, 10, 9.5, 9, 8.5, 8, 7.5 },
           slow = 0.9, slowTime = 1.0, minCharge = 0.5, maxCharge = 3.0, selfSlow = 0.2, pull = 500,
-          minRange = 500, maxRange = 1100, growStart = 0.4, growTime = 0.6, stabRange = 400, stabWidth = 100,
+          minRange = 500, maxRange = 1100, growStart = 0.4, growTime = 0.6, stabRange = 400, stabWidth = 50,
           width = 70, speed = 2000 },
     W = { cd = { 14, 14, 13, 12, 11, 10, 10 }, ms = 0.45, decay = 5, duration = 5 },
     E = { base = { 100, 100, 150, 200, 250, 300, 350 }, ratio = 1.0, cd = { 15, 15, 14, 13, 12, 11, 11 }, stun = 1.25,
@@ -1521,6 +1521,7 @@ function PY.qRange(charge)
     return PKD.Q.minRange + (PKD.Q.maxRange - PKD.Q.minRange) * g
 end
 
+-- width is League's mLineWidth: the distance from the line's centre to its edge (half the wiki's width)
 local function firstInLine(from, dir, len, width)
     local best, bestD
     for _, e in ipairs(enemiesNear(from, len + 40)) do
@@ -1528,7 +1529,7 @@ local function firstInLine(from, dir, len, width)
             local rel = e.Position - from
             local along = rel:Dot(dir)
             local side = math.abs(rel.X * dir.Y - rel.Y * dir.X)
-            if along > -e.Size and along <= len + e.Size and side <= width / 2 + e.Size then
+            if along > -e.Size and along <= len + e.Size and side <= width + e.Size then
                 if isChampion(e) then along = along - 1000 end   -- "preferring champions"
                 if not bestD or along < bestD then best, bestD = e, along end
             end
@@ -2047,7 +2048,7 @@ function PY.indicators(player, pos, aim, dir, p, k, col, castCol)
     if P.Q.charge then
         local len = lu(PY.qRange(P.Q.charge))
         local w = P.Q.charge / FPS < PKD.Q.minCharge and PKD.Q.stabWidth or PKD.Q.width
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, lu(w) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, 2 * lu(w) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and P.E.cd == 0 then
         native.ground("arrow", p.X, p.Y, dir.X, dir.Y, lu(PKD.E.range) * k, 4 * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "R" and (P.R.cd == 0 or P.R.recast > 0) then
@@ -2630,9 +2631,9 @@ end
 function KG.indicators(player, pos, aim, dir, p, k, col, castCol)
     local K_ = A.KG
     if S.aiming == "Q" and K_.Q.cd == 0 then
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.Q.range) * k, lu(KGD.Q.width) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.Q.range) * k, 2 * lu(KGD.Q.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and K_.E.cd == 0 then
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.E.range) * k, lu(KGD.E.width) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.E.range) * k, 2 * lu(KGD.E.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "R" and K_.R.cd == 0 then
         native.ground("circle", p.X, p.Y, 0, 1, lu(at(KGD.R.range, rankR())) * k, 2, col[1], col[2], col[3], col[4])
         local c = Isaac.WorldToScreen(KG.rTarget(player, aim))
@@ -2671,7 +2672,7 @@ local XRD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 
     -- release a 0.5 s cast (Arcanopulse2 mCastTime), then a 145-wide beam hits everything in the line. Not releasing
     -- refunds half the mana (ManaRefundFail).
     Q = { base = { 30, 70, 110, 150, 190, 230, 270 }, ap = 0.9, cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = { 80, 90, 100, 110, 120 },
-          minRange = 750, maxRange = 1500, growTime = 1.5, hold = 3, width = 145, slowFrom = 0.2, slowStep = 0.1,
+          minRange = 750, maxRange = 1500, growTime = 1.5, hold = 3, width = 72.5, slowFrom = 0.2, slowStep = 0.1,
           slowEvery = 0.5, slowMax = 0.5, refund = 0.5, castTime = 0.5 },
     -- XerathArcaneBarrage2: 0.25 s cast, the blast lands 0.5 s after (DamageDelay); 250 radius (castRadiusSecondary),
     -- the 100 centre (castRadius) deals 1.667x and slows 55-85% decaying to the 25% over 2.5 s
@@ -3310,14 +3311,14 @@ end
 function XR.indicators(player, pos, aim, dir, p, k, col, castCol)
     local X = A.XR
     if X.Q.charge then
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XR.qRange(X.Q.charge)) * k, lu(XRD.Q.width) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XR.qRange(X.Q.charge)) * k, 2 * lu(XRD.Q.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "W" and X.W.cd == 0 then
         native.ground("circle", p.X, p.Y, 0, 1, lu(XRD.W.range) * k, 2, col[1], col[2], col[3], col[4])
         local c = Isaac.WorldToScreen(XR.wTarget(player, aim))
         native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.W.radius) * k, 3, col[1], col[2], col[3], col[4])
         native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.W.center) * k, 2, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and X.E.cd == 0 then
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XRD.E.range) * k, lu(XRD.E.aimWidth) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XRD.E.range) * k, 2 * lu(XRD.E.aimWidth) * k, col[1], col[2], col[3], col[4])
     end
     if X.R.active > 0 then   -- where the next shell will land
         local c = Isaac.WorldToScreen(XR.rTarget(player, aim))
@@ -3327,7 +3328,7 @@ function XR.indicators(player, pos, aim, dir, p, k, col, castCol)
     if X.Q.fire then
         local f = X.Q.fire
         local s = Isaac.WorldToScreen(f.from)
-        native.ground("line", s.X, s.Y, f.dir.X, f.dir.Y, f.len * k, lu(XRD.Q.width) * k, castCol[1], castCol[2], castCol[3], castCol[4])
+        native.ground("line", s.X, s.Y, f.dir.X, f.dir.Y, f.len * k, 2 * lu(XRD.Q.width) * k, castCol[1], castCol[2], castCol[3], castCol[4])
     end
     for _, z in ipairs(X.W.zones) do
         local c = Isaac.WorldToScreen(z.pos)
@@ -3441,7 +3442,8 @@ champion("xerath", {
 --   cd, cost             seconds / mana (numbers or bin arrays)
 --   cast                 cast time in seconds (the spell fires at its end; the champion can't move meanwhile)
 --   anim, animRate       the clip the cast plays
---   range, width, radius, angle (cone, degrees), speed (missiles, 0 = instant), delay (circle: seconds to land)
+--   range, width (centre to edge: League's mLineWidth, half the wiki's width), radius, angle (cone, degrees),
+--   speed (missiles, 0 = instant), delay (circle: seconds to land)
 --   pierce               line missiles go through everything (true) or that many enemies (a number); else the first
 --   dmg                  { base, ap, ad (total AD ratio), bonusAd, maxHp (fraction of the target's max health),
 --                          type = "magic" | "physical" | "true" }   (or function(T, rank, ctx, e) -> League damage,
@@ -3782,12 +3784,12 @@ function T.inCone(from, dir, range, angleDeg)
     end
     return out
 end
-function T.inLine(from, dir, len, width)
+function T.inLine(from, dir, len, width)   -- width: centre to edge, as League's mLineWidth
     local out = {}
     for _, e in ipairs(enemiesNear(from + dir * (len / 2), len / 2 + width + 40)) do
         local rel = e.Position - from
         local along = rel:Dot(dir)
-        if along > -e.Size and along <= len + e.Size and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= width / 2 + e.Size then
+        if along > -e.Size and along <= len + e.Size and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= width + e.Size then
             out[#out + 1] = e
         end
     end
@@ -3847,7 +3849,7 @@ end
 -- missiles: line skillshots (first enemy, or through everything) and missiles that home on a target
 local function launch(ctx, o)
     local m = { ctx = ctx, pos = o.from or ctx.player.Position, dir = o.dir or ctx.dir, target = o.target,
-                left = o.range and lu(o.range) or nil, speed = perFrame(o.speed), width = lu(o.width or 60),
+                left = o.range and lu(o.range) or nil, speed = perFrame(o.speed), width = lu(o.width or 30),
                 pierce = o.pierce, onArrive = o.onArrive, spec = o.spec }
     local key = o.vfx or (ctx.sp.vfx and ctx.sp.vfx.mis)
     if key then m.vfx = vfx(key, { pos = m.pos, dir = m.dir, height = o.height or 60, track = 1 }) end
@@ -3963,7 +3965,7 @@ function T.dash(ctx, to, speed, o)
     local len = d:Length()
     local K_ = A.K
     K_.dash = { ctx = ctx, dir = len > 0.01 and d * (1 / len) or ctx.dir, left = len, speed = perFrame(speed),
-                hitPath = o.hitPath, onEnd = o.onEnd, spec = o.spec, width = lu(o.width or 100), target = o.target,
+                hitPath = o.hitPath, onEnd = o.onEnd, spec = o.spec, width = lu(o.width or 50), target = o.target,
                 grid = player.GridCollisionClass, ent = player.EntityCollisionClass }
     S.moveTarget, S.path, S.swing = nil, nil, nil
 end
@@ -4011,8 +4013,8 @@ local function kindFire(ctx)
         if (sp.speed or 0) > 0 then
             launch(ctx, { range = sp.range, speed = sp.speed, width = sp.width, pierce = sp.pierce })
         else
-            local list = sp.pierce and T.inLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 60))
-                or { firstInLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 60)) }
+            local list = sp.pierce and T.inLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 30))
+                or { firstInLine(player.Position, ctx.dir, lu(sp.range), lu(sp.width or 30)) }
             for _, e in ipairs(list) do T.hit(ctx, e) end
         end
     elseif kind == "target" then
@@ -4293,7 +4295,7 @@ local function indicators(player, pos, aim, dir, p, k, col, castCol)
         local kind = sp.kind
         if kind == "line" or (kind == "dash" and not sp.toTarget) then
             local len = kind == "dash" and math.min(lu(sp.range), (aim - pos):Length()) or lu(sp.range)
-            native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, lu(sp.width or 80) * k, col[1], col[2], col[3], col[4])
+            native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, 2 * lu(sp.width or 40) * k, col[1], col[2], col[3], col[4])
         elseif kind == "circle" or kind == "blink" then
             native.ground("circle", p.X, p.Y, 0, 1, lu(sp.range) * k, 2, col[1], col[2], col[3], col[4])
             local c = Isaac.WorldToScreen(T.clamp(pos, aim, sp.range))
@@ -5060,7 +5062,7 @@ local function drawIndicators(player)
     elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
     elseif S.aiming == "W" and A.W.cd == 0 then
-        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(K.W.range) * k, lu(K.W.width) * k, col[1], col[2], col[3], col[4])
+        native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(K.W.range) * k, 2 * lu(K.W.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and A.E.cd == 0 then
         local dist = math.max(lu(K.E.minRange), math.min(lu(K.E.range), (aim - pos):Length()))
         native.ground("arrow", p.X, p.Y, dir.X, dir.Y, dist * k, 4 * k, col[1], col[2], col[3], col[4])

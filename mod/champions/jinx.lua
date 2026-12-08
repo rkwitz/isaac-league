@@ -8,7 +8,7 @@ local D
 local JX = {}
 JX.MINI_SPEED, JX.ROCKET_SPEED = 2750, 2000   -- JinxBasicAttack / JinxQAttack missiles
 JX.ROCKET_AOE, JX.ROCKET_MANA = 250, 20          -- RocketAoERadius; JinxQ's 20 mana, paid per rocket
-JX.W_RANGE, JX.W_SPEED, JX.W_WIDTH = 1500, 3300, 120   -- JinxWMissile; wiki width 120
+JX.W_RANGE, JX.W_SPEED, JX.W_WIDTH = 1500, 3300, 60    -- JinxWMissile; wiki width 120 edge to edge
 JX.E_LAND, JX.E_GAP = 0.4, 200                 -- wiki: land after 0.4 s; guess: chompers 200 apart in a row
 JX.E_TRIGGER, JX.E_BLAST = 115, 225            -- wiki: collision radius 115, explosion 225
 JX.R_SPEED, JX.R_FAST, JX.R_RAMP = 1700, 2200, 1   -- wiki 1700 then 2200; damage grows over the first second

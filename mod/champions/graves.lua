@@ -72,7 +72,7 @@ local kit = T.define("graves", {
     Q = {
         name = "End of the Line", spell = "GravesQLineSpell",
         kind = "line",
-        cd = { 13, 13, 11.25, 9.5, 7.75, 6, 6 }, cost = 80, cast = 0.25, anim = "graves_spell1", range = 800, width = 80, speed = 3000,
+        cd = { 13, 13, 11.25, 9.5, 7.75, 6, 6 }, cost = 80, cast = 0.25, anim = "graves_spell1", range = 800, width = 40, speed = 3000,
         vfx = { cast = "Graves_Q_cas", mis = "Graves_Q_Mis", hit = "Graves_Q_Tar" },
         snd = { cast = "sfx_Graves_GravesQLineSpell_OnCast", mis = false, hit = "sfx_Graves_GravesQLineMis_OnHit" },
         dv = { BaseDamage = { 25, 50, 75, 100, 125, 150, 175 }, FirstADRatio = 0.55, BaseDetonationDamage = { 35, 80, 125, 170, 215, 260, 305 }, bADDetonationRatio = { 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2 }, TerrainCollisionDelay = 0.2, Fuse = 1, BlastRadius = 250 },

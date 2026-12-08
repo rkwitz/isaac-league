@@ -104,7 +104,7 @@ local kit = T.define("lucian", {
     Q = {
         name = "Piercing Light", spell = "LucianQ",
         kind = "line",
-        cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = { 48, 56, 64, 72, 80, 90 }, cast = 0.35, anim = "lucian_spell1", range = 1000, width = 100,
+        cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = { 48, 56, 64, 72, 80, 90 }, cast = 0.35, anim = "lucian_spell1", range = 1000, width = 50,
         vfx = { hit = "Lucian_Q_tar" },
         dv = { BaseDamage = { 50, 90, 130, 170, 210, 250, 290 }, BonusADRatio = 1, Range = 1000, Width = 100, Effect4Amount = 0.41 },
         calc = {
@@ -115,7 +115,7 @@ local kit = T.define("lucian", {
         fire = function(T, ctx)
             local sp, player = ctx.sp, ctx.player
             T.vfx("Lucian_Q_laser", { pos = player.Position, dir = ctx.dir, height = 50 })
-            for _, e in ipairs(T.inLine(player.Position, ctx.dir, T.lu(sp.dv.Range), T.lu(sp.dv.Width))) do
+            for _, e in ipairs(T.inLine(player.Position, ctx.dir, T.lu(sp.dv.Range), T.lu(sp.dv.Width) / 2)) do
                 if not e.isGrid then T.hit(ctx, e) end
             end
         end,

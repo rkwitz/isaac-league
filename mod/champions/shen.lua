@@ -6,11 +6,11 @@ local D
 
 local SH = {}
 SH.LEASH = 2250              -- the blade blinks back within this of him (bin LeashPreferredResultDistance)
-SH.Q_WIDTH, SH.Q_SPEED, SH.Q_MAX, SH.Q_ACCEL = 160, 2000, 5000, 2000   -- wiki/bin: 2000 accelerating 2000/s to 5000
+SH.Q_WIDTH, SH.Q_SPEED, SH.Q_MAX, SH.Q_ACCEL = 80, 2000, 5000, 2000   -- wiki/bin: 2000 accelerating 2000/s to 5000
 SH.Q_RANGE = 75              -- wiki: empowered attacks gain 75 range
 SH.Q_AS = 0.5                -- wiki: +50% attack speed after a champion hit
 SH.W_RADIUS = 350
-SH.E_MIN, SH.E_MAX, SH.E_SPEED, SH.E_WIDTH = 300, 600, 800, 150   -- wiki: 300-600, 800 + move speed; 150 centred
+SH.E_MIN, SH.E_MAX, SH.E_SPEED, SH.E_WIDTH = 300, 600, 800, 75   -- wiki: 300-600, 800 + move speed; 150 edge to edge
 
 -- the Spirit Blade lies on the ground where it was last left
 function SH.placeBlade(T, pos)

@@ -223,7 +223,7 @@ local kit = T.define("missfortune", {
     R = {
         name = "Bullet Time", spell = "MissFortuneBulletTime",
         kind = "cone",
-        cd = { 130, 120, 110, 100, 90, 80, 70 }, cost = 100, cast = 0.001, anim = "missfortune_spell4_windup", range = 1450, radius = 210, width = 40, angle = 30, speed = 2000,
+        cd = { 130, 120, 110, 100, 90, 80, 70 }, cost = 100, cast = 0.001, anim = "missfortune_spell4_windup", range = 1450, radius = 210, width = 20, angle = 30, speed = 2000,
         vfx = { mis = "MissFortune_R_mis", cast = "MissFortune_R_cas" },
         dv = { BaseWaves = { 12, 14, 16, 18, 20, 22, 24 }, BaseDamage = { 10, 20, 30, 40, 50, 60, 70 }, tADRatio = 0.6, APRatio = 0.25, CritDamageMultiplier = 0.45, BaseChannelDuration = 3, FirstWave = 0.066, LastWave = 2.904, Streams = { -15, -9, -3, 3, 9, 15 } },
         calc = {

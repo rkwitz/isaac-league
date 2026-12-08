@@ -149,7 +149,7 @@ local kit = T.define("talon", {
     W = {
         name = "Rake", spell = "TalonW",
         kind = "cone",
-        cd = { 9, 9, 8.5, 8, 7.5, 7, 7 }, cost = { 50, 55, 60, 65, 70, 75 }, cast = 0.25, anim = "talon_spell2", range = 900, angle = 22, width = 150,
+        cd = { 9, 9, 8.5, 8, 7.5, 7, 7 }, cost = { 50, 55, 60, 65, 70, 75 }, cast = 0.25, anim = "talon_spell2", range = 900, angle = 22, width = 75,
         dv = { InitialBaseDamage = { 40, 50, 60, 70, 80, 90, 100 }, ReturnBaseDamage = { 30, 60, 90, 120, 150, 180, 210 }, MovespeedSlow = { 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65 }, SlowDuration = 1, ReturnDelay = 0.7, InitialBonusADRatio = 0.4, ReturnBonusADRatio = 0.9 },
         calc = {
             TotalInitialDamage = function(T, v, c) return v("InitialBaseDamage") + v("InitialBonusADRatio") * T.bonusAd() end,

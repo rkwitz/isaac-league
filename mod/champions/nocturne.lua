@@ -6,7 +6,7 @@ local T = ...
 local D
 
 local NO = {}
-NO.Q_WIDTH, NO.Q_PIECE = 120, 175           -- wiki width 120; a path piece every 175 units (guess)
+NO.Q_WIDTH, NO.Q_PIECE = 60, 175            -- wiki width 120 edge to edge; a path piece every 175 units (guess)
 NO.TRACK_EVERY = 0.15                        -- a champion's trail: a new segment every 0.15 s (guess)
 NO.R_DARK = 0.7                              -- how dark Paranoia makes the room (guess)
 
@@ -20,7 +20,7 @@ function NO.segDist(p, a, b)
 end
 
 function NO.onTrail(T, pos)
-    local w = T.lu(NO.Q_WIDTH) * 0.5 + 6
+    local w = T.lu(NO.Q_WIDTH) + 6
     for _, tr in ipairs(T.state().p.trails) do
         if NO.segDist(pos, tr.from, tr.to) <= w then return true end
     end

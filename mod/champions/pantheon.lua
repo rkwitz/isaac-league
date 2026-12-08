@@ -52,7 +52,7 @@ function PT.qRelease(player)
         T.play(q.emp and "sfx_Pantheon_PantheonQTap_cast_empowered_lua" or "sfx_Pantheon_PantheonQTap_cast_lua", 0.9)
         T.vo("vo_Pantheon_PantheonQTap_cast3D", 0.4)
         local any
-        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.TapRange), T.lu(sp.dv.TapWidth))) do
+        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.TapRange), T.lu(sp.dv.TapWidth) / 2)) do
             if not e.isGrid then
                 any = true
                 PT.qDamage(player, e, false, q.emp)
