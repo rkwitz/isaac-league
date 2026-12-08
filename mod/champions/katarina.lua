@@ -101,7 +101,7 @@ local kit = T.define("katarina", {
         name = "Voracity",
         dv = { ResetWindow = 3, ResetCDR = 15, DaggerRadius = 340, DaggerDuration = 4, BonusADRatio = 0.6 },
         calc = {
-            TotalDamage = function(T, v, c) return T.levelTable({ 0, 68.1846, 72.1385, 76.8615, 82.3538, 88.6154, 95.6462, 103.4462, 112.0154, 121.3538, 131.4615, 142.3385, 153.9846, 166.4, 179.5846, 193.5385, 208.2615, 223.7538 }) + v("BonusADRatio") * T.bonusAd() + (T.breakpoints(0.7, 0, { { 6, 0, 0.1 }, { 11, 0, 0.1 }, { 16, 0, 0.1 } })) * T.ap() end,
+            TotalDamage = function(T, v, c) return T.levelTable({ 68.1846, 72.1385, 76.8615, 82.3538, 88.6154, 95.6462, 103.4462, 112.0154, 121.3538, 131.4615, 142.3385, 153.9846, 166.4, 179.5846, 193.5385, 208.2615, 223.7538, 240.0154 }) + v("BonusADRatio") * T.bonusAd() + (T.breakpoints(0.7, 0, { { 6, 0, 0.1 }, { 11, 0, 0.1 }, { 16, 0, 0.1 } })) * T.ap() end,
         },
         tip = "League's tooltip text (taken out of the history)",
     },

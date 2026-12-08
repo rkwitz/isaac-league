@@ -123,8 +123,8 @@ local kit = T.define("nautilus", {
         name = "Staggering Blow",
         dv = { PerTargetCD = 6 },
         calc = {
-            BonusDamage = function(T, v, c) return T.levelTable({ 8, 14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110 }) end,
-            TotalDamageTooltip = function(T, v, c) return T.levelTable({ 8, 14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110 }) + 1 * T.totalAd() end,
+            BonusDamage = function(T, v, c) return T.levelTable({ 14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116 }) end,
+            TotalDamageTooltip = function(T, v, c) return T.levelTable({ 14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116 }) + 1 * T.totalAd() end,
             RootDuration = function(T, v, c) return T.breakpoints(0.75, 0, { { 6, 0, 0.25 }, { 11, 0, 0.25 }, { 16, 0, 0.25 }, { 21, 0, 0.25 }, { 26, 0, 0.25 } }) end,
         },
         tip = "League's tooltip text (taken out of the history)",

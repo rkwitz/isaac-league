@@ -58,7 +58,7 @@ local kit = T.define("graves", {
         name = "New Destiny",
         dv = { CritDamageRatio = 0.5, StructureDamageReduction = 0.25 },
         calc = {
-            SingleBulletDamage = function(T, v, c) return (T.levelTable({ 0, 0.7, 0.7113, 0.7234, 0.7363, 0.75, 0.7644, 0.7797, 0.7958, 0.8126, 0.8303, 0.8487, 0.8679, 0.888, 0.9088, 0.9304, 0.9528, 0.976 })) * T.totalAd() end,
+            SingleBulletDamage = function(T, v, c) return (T.levelTable({ 0.7, 0.7113, 0.7234, 0.7363, 0.75, 0.7644, 0.7797, 0.7958, 0.8126, 0.8303, 0.8487, 0.8679, 0.888, 0.9088, 0.9304, 0.9528, 0.976, 1.0001 })) * T.totalAd() end,
             MultiBulletDamage = function(T, v, c) return (c("SingleBulletDamage")) * (0.333) end,
             CritDamageMult = function(T, v, c) return (v("CritDamageRatio")) * ((-1 + 1 * (1 + T.critDamage()))) end,
         },

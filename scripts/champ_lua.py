@@ -73,8 +73,9 @@ def part_expr(p, unknown):
                         for b in p.get("mBreakpoints", []) or [])
         return f'T.breakpoints({num(p.get("mLevel1Value", 0))}, {num(p.get("mInitialBonusPerLevel", 0))}, {{ {bps} }})'
     if t == "ByCharLevelFormulaCalculationPart":   # one value per champion level
-        vals = p.get("values") or []
-        return "T.levelTable({ " + ", ".join(num(x) for x in vals[:18]) + " })"
+        vals = p.get("values") or []   # index 0 is level 0 (Katarina's and Graves' tables start at 0)
+        vals = vals[1:19] if len(vals) > 18 else vals
+        return "T.levelTable({ " + ", ".join(num(x) for x in vals) + " })"
     if t == "ProductOfSubPartsCalculationPart":
         return f'({part_expr(p.get("mPart1", {}), unknown)}) * ({part_expr(p.get("mPart2", {}), unknown)})'
     if t == "SumOfSubPartsCalculationPart":
@@ -89,7 +90,8 @@ def part_expr(p, unknown):
     if t == "CooldownMultiplierCalculationPart":
         return "1"   # ability haste is applied to the cooldown timers themselves
     if t == "ByCharLevelFormulaCalculationPart":
-        vals = p.get("mValues", [])
+        vals = p.get("mValues", [])   # index 0 is level 0
+        vals = vals[1:19] if len(vals) > 18 else vals
         return f"T.levelTable({lua_list(vals)})" if vals else "0"
     unknown.add(t)
     return f"0 --[[{t}]]"

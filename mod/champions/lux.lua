@@ -71,7 +71,7 @@ local kit = T.define("lux", {
         name = "Illumination",
         dv = { DebuffDuration = 6, APRatio = 0.35 },
         calc = {
-            TotalDamage = function(T, v, c) return T.levelTable({ 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190 }) + v("APRatio") * T.ap() end,
+            TotalDamage = function(T, v, c) return T.levelTable({ 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 }) + v("APRatio") * T.ap() end,
         },
         tip = "League's tooltip text (taken out of the history)",
     },

@@ -57,7 +57,7 @@ local kit = T.define("leona", {
         name = "Sunlight",
         dv = { MarkDuration = 2.5 },
         calc = {
-            TotalDamage = function(T, v, c) return T.levelTable({ 25, 32, 39, 46, 53, 60, 67, 74, 81, 88, 95, 102, 109, 116, 123, 130, 137, 144 }) end,
+            TotalDamage = function(T, v, c) return T.levelTable({ 32, 39, 46, 53, 60, 67, 74, 81, 88, 95, 102, 109, 116, 123, 130, 137, 144, 151 }) end,
         },
         tip = "League's tooltip text (taken out of the history)",
     },
