@@ -131,4 +131,5 @@
 	<player name="TahmKench" skin="league_blank.png" portrait="tahmkench_portrait.png" bigportrait="tahmkench_bigportrait.png" nameimage="tahmkench_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="RekSai" skin="league_blank.png" portrait="reksai_portrait.png" bigportrait="reksai_bigportrait.png" nameimage="reksai_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Anivia" skin="league_blank.png" portrait="anivia_portrait.png" bigportrait="anivia_bigportrait.png" nameimage="anivia_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Ambessa" skin="league_blank.png" portrait="ambessa_portrait.png" bigportrait="ambessa_bigportrait.png" nameimage="ambessa_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
