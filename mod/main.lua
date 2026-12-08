@@ -4039,6 +4039,7 @@ function T.petEnd(pet)
     if o.onEnd then o.onEnd(T, pet) end
 end
 local function petPlay(pet, anm, loop)
+    if type(anm) == "table" then anm = anm[1] end   -- a run played as a sequence of clips: pets loop its first
     if pet.anim ~= anm then pet.anim, pet.time = anm, 0 end
     pet.flags = loop and 0 or 2
 end
@@ -4977,6 +4978,15 @@ local function updateModel(player, moving)
         end
     else
         local anim, cycle = locomotion(moving, speed)
+        -- a run League plays as a sequence of clips (skin0.bin SequencerClipData: Aurelion Sol's Run_Base is four
+        -- clips, B C D A): play them in turn, carrying the leftover time into the next one
+        local seq = type(anim) == "table" and anim or nil
+        if seq then
+            if model.seq ~= seq or seq[model.seqI or 0] ~= model.anim then model.seq, model.seqI = seq, 1 end
+            anim = seq[model.seqI]
+        else
+            model.seq = nil
+        end
         local tr = not moving and TRANS[model.anim .. ">" .. anim]
         if tr and ANIM_LEN[tr] then
             playAction(tr, 1, nil, true)
@@ -4985,6 +4995,11 @@ local function updateModel(player, moving)
         end
         if anim ~= model.anim then model.anim, model.time = anim, 0 end
         model.time = model.time + (moving and speed / cycle or 1) / FPS
+        local len = seq and ANIM_LEN[model.anim]
+        if len and len > 0 and model.time >= len then
+            model.seqI = model.seqI % #seq + 1
+            model.anim, model.time = seq[model.seqI], model.time - len
+        end
         model.flags = 0
         if moving then model.goalYaw = yawOf(player.Velocity.X, player.Velocity.Y) end
     end

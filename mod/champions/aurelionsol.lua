@@ -253,7 +253,7 @@ local kit = T.define("aurelionsol", {
     base = { hp = 600, hpLvl = 90, regen = 5.5, regenLvl = 0.55, ad = 58, adLvl = 3.2, armor = 22, armorLvl = 4, mr = 30, mrLvl = 1.3, ms = 340, range = 550, as = 0.625, asLvl = 0.015, windupOffset = 0 },
     mana = { 530, 40, 1.6, 0.15 },   -- base, per level, regen/s, regen/s per level
     anims = {
-        idle = "aurelionsol_idle1", run = "aurelionsol_run2a", death = "aurelionsol_death", runSpeed = 208.8,   -- the run clip's own speed (feet) x skin scale
+        idle = "aurelionsol_idle1", run = { "aurelionsol_runb", "aurelionsol_runc", "aurelionsol_rund", "aurelionsol_runa" }, death = "aurelionsol_death", runSpeed = 340,   -- League plays these clips in turn (skin0.bin SequencerClipData), 1x at base speed
         spawn = "aurelionsol_respawn",   -- played in the recall arrival beam
         len = {
             aurelionsol_attack1 = 4, aurelionsol_attack2 = 4, aurelionsol_channel = 1.03, aurelionsol_channel_windup = 1.37,

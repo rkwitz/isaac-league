@@ -217,7 +217,7 @@ local kit = T.define("yuumi", {
     base = { hp = 500, hpLvl = 69, regen = 0, regenLvl = 0.55, ad = 49, adLvl = 3.1, armor = 25, armorLvl = 4.2, mr = 25, mrLvl = 1.1, ms = 330, range = 425, as = 0.625, asLvl = 0.01, windupOffset = 0 },
     mana = { 440, 45, 2, 0.08 },   -- base, per level, regen/s, regen/s per level
     anims = {
-        idle = "yuumi_idle01", run = "yuumi_run01", death = "yuumi_death01", runSpeed = 330,   -- no feet in the bins: base move speed
+        idle = "yuumi_idle01", run = { "yuumi_run01", "yuumi_run01_var03", "yuumi_run01_var03", "yuumi_run01_var02" }, death = "yuumi_death01", runSpeed = 330,   -- League plays these clips in turn (skin0.bin SequencerClipData), 1x at base speed
         spawn = "yuumi_respawn01",   -- played in the recall arrival beam
         len = {
             yuumi_attack01 = 2.7, yuumi_channel_in = 1.03, yuumi_channel_loop = 1.03, yuumi_crit01 = 2.13,

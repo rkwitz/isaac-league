@@ -371,7 +371,7 @@ local kit = T.define("nunu", {
     base = { hp = 610, hpLvl = 90, regen = 0, regenLvl = 0.8, ad = 61, adLvl = 3, armor = 29, armorLvl = 4.2, mr = 32, mrLvl = 2.05, ms = 345, range = 125, as = 0.625, asLvl = 0.0225, windupOffset = -0.1064 },
     mana = { 280, 42, 1.4, 0.1 },   -- base, per level, regen/s, regen/s per level
     anims = {
-        idle = "nunu_idle01", run = "nunu_run01", death = "nunu_death01", runSpeed = 345,   -- Willump's feet don't read from the clip: base MS
+        idle = "nunu_idle01", run = { "nunu_run01", "nunu_run01", "nunu_run01", "nunu_run01_var02" }, death = "nunu_death01", runSpeed = 345,   -- League plays these clips in turn (skin0.bin SequencerClipData), 1x at base speed
         spawn = "nunu_respawn01",   -- played in the recall arrival beam
         len = {
             nunu_attack01 = 3.33, nunu_attack01_toidle = 1.03, nunu_attack02 = 3.33, nunu_attack02_toidle = 1.03,

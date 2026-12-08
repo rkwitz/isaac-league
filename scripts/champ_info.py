@@ -199,6 +199,58 @@ def anim_clips(champ):
     return out
 
 
+def run_sequence(champ, ms):
+    """The clips League plays, in order, for the champion's "Run" at move speed ms, from animations/skin0.bin: a
+    SequencerClipData is several clips in turn (Aurelion Sol's Run_Base: Run1B, Run1C, Run1D, Run1A), a selector its
+    likeliest clip, a speed condition the clip for ms, a homeguard/buff condition its false (plain) branch. None when
+    the tree has something else. Only a sequence of two or more different clips that isn't a lead-in + loop matters
+    to champ_lua.py (the Lua plays it as a list); a lead-in + loop ("run_in", "run") is played as its loop."""
+    m = {}
+    for v in entries(champ, f"{char_dir(champ)}/animations/skin0.bin").values():
+        m.update(v.get("mClipDataMap") or {})
+
+    def resolve(name, depth=0):
+        c = m.get(name)
+        if not isinstance(c, dict) or depth > 8:
+            return None
+        t = c.get("__type")
+        path = (c.get("mAnimationResourceData") or {}).get("mAnimationFilePath")
+        if path:
+            return [pathlib.PurePosixPath(path.lower()).stem]
+        if t == "SequencerClipData":
+            out = []
+            for n in c.get("mClipNameList") or []:
+                r = resolve(n, depth + 1)
+                if r is None:
+                    return None
+                out += r
+            return out or None
+        if t == "SelectorClipData":
+            lst = c.get("mSelectorPairDataList") or []
+            return resolve(max(lst, key=lambda p: p.get("mProbability", 0)).get("mClipName"), depth + 1) if lst else None
+        if t == "ConditionFloatClipData":
+            lst = c.get("mConditionFloatPairDataList") or []
+            pick = None
+            for p in lst:   # the last threshold ms reaches (the first entry has none: the default)
+                if p.get("mValue", 0) <= ms:
+                    pick = p
+            pick = pick or (lst[0] if lst else None)
+            return resolve(pick.get("mClipName"), depth + 1) if pick else None
+        if t == "ParametricClipData":
+            lst = c.get("mParametricPairDataList") or []
+            return resolve(min(lst, key=lambda p: abs(p.get("mValue", 0) - ms)).get("mClipName"), depth + 1) if lst else None
+        if t == "ConditionBoolClipData":
+            return resolve(c.get("mFalseConditionClipName"), depth + 1)
+        return None
+
+    seq = resolve("Run") or resolve("Run_Base")
+    if not seq or len(set(seq)) < 2:
+        return None
+    if len(seq) == 2 and re.search(r"(_in|leadin|_intro)$", seq[0]):
+        return None
+    return seq
+
+
 def fv(x, default=0.0):
     """A ModifiableFloat or plain number."""
     if isinstance(x, dict):

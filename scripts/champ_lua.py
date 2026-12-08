@@ -412,7 +412,11 @@ def generate(champ):
     if best:
         run = best[0]
     rs = best[1] if best else None
-    lines.append(f'        idle = "{idle}", run = "{run}", death = "{death}", runSpeed = {num(rs or st["ms"])},'
+    seq = ci.run_sequence(champ, st["ms"])   # a run League plays as several clips in turn: the Lua plays the list
+    if seq:   # its clips' strides differ (Nunu's long variation, Aurelion Sol floats): play them at 1x at base speed
+        rs = None
+    run_lua = "{ " + ", ".join(f'"{a}"' for a in seq) + " }" if seq else f'"{run}"'
+    lines.append(f'        idle = "{idle}", run = {run_lua}, death = "{death}", runSpeed = {num(rs or st["ms"])},'
                  + ("   -- the run clip's own speed (feet) x skin scale" if rs else "   -- TODO runSpeed: feet not found, base MS used"))
     # the spawn-in (recall arrival) clip: League's respawn, else the recall wind-down, else none (just the beam)
     spawn = cl.get("respawn") or cl.get("recall_winddown") or next(
