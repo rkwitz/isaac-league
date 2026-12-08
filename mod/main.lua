@@ -1260,6 +1260,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     if k.onDamage then k.onDamage(player, dmg - fromShield) end
     LI.afterDamage(player)
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
+    if k.minHp then H.hp = math.max(H.hp, k.minHp(player) or 0) end   -- e.g. Tryndamere's Undying Rage
     if H.hp <= 0 and k.onLethal then   -- Kog'Maw runs on for 4 s and explodes before Isaac's death
         H.hp = 0
         if k.onLethal(player) then return false end
@@ -3415,7 +3416,8 @@ champion("xerath", {
 --   Q W E R              spells (below)
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
---                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), haste(key) -> extra AH,
+--                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), haste(key) -> extra AH, critBonus() -> crit chance,
+--                        resource() -> cur, max (a bar other than mana), minHp(player) -> League HP floor,
 --                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 -- spell:
@@ -3509,7 +3511,10 @@ function T.bonusArmor() return LI.stat("armor") + buffSumLate("armor") end
 function T.bonusMr() return LI.stat("mr") + buffSumLate("mr") end
 function T.armor() local b = D().base; return (b.armor or 30) + (b.armorLvl or 4) * (charLevel() - 1) + T.bonusArmor() end
 function T.mr() local b = D().base; return (b.mr or 30) + (b.mrLvl or 1.3) * (charLevel() - 1) + T.bonusMr() end
-function T.crit() return math.min(1, LI.stat("crit")) end
+function T.crit()
+    local hooks = D().hooks or {}
+    return math.min(1, LI.stat("crit") + (hooks.critBonus and hooks.critBonus(T) or 0))
+end
 function T.critDamage() return 0.75 + LI.stat("critDmg") end
 function T.bonusAs() return LI.stat("as") + buffSumLate("as") end
 function T.ms() return D().base.ms * (1 + T.bonusMs()) end
@@ -4403,6 +4408,7 @@ function T.define(key, def)
             return dmg
         end,
         mana = function()
+            if hooks.resource then return hooks.resource(T) end   -- a bar of its own (Tryndamere's Fury)
             if not def.mana then return 0, 0 end
             return A.K and A.K.mana or T.maxMana(), T.maxMana()
         end,
@@ -4419,7 +4425,7 @@ function T.define(key, def)
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
-    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "flying", "modelFlags", "modelScale", "grey" }) do
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey" }) do
         if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
     end
     return champion(key, k)
@@ -5636,7 +5642,8 @@ do
     ------------------------------------------------------------------------------------------------
     -- the auto attack's own damage (Isaac units), after a crit roll: League crits deal 175% (+ Infinity Edge)
     function LI.autoDamage(player, t, dmg)
-        local crit = math.min(1, LI.stat("crit"))
+        local k = kit()
+        local crit = math.min(1, LI.stat("crit") + (k.critBonus and k.critBonus(player) or 0))
         L.lastCrit = crit > 0 and math.random() < crit
         if L.lastCrit then dmg = dmg * (1.75 + LI.stat("critDmg")) end
         return dmg
