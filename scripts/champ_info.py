@@ -35,12 +35,19 @@ _hashes()   # before anything imports cdtb, which reads it once on import
 # Extra models a champion's kit draws (pets, clones, props): name -> (the champion whose files hold it, its folder under
 # data/characters and assets/characters). export_model.py --champ annie_tibbers writes annie_tibbers.l3d.
 # Spells a kit casts with another champion's League effects, sounds and icon (scripts/borrow_assets.py copies them
-# into its packs): Sylas's Hijack steals these ultimates.
+# into its packs): Sylas's Hijack steals these ultimates, Viego possesses these champions.
 BORROW = {
     "sylas": {**{c: ["R"] for c in ("garen", "ezreal", "lux", "malphite", "veigar", "sona", "ashe", "jinx",
                                     "darius", "leona", "ziggs")},
               "amumu": ["R", "Amumu_P_Shred_Maintain"]},
+    # Viego possesses these: their basic abilities, attacks and the passive their upkeep runs (models: their own .l3d)
+    "viego": {c: ["Q", "W", "E", "attack", "passive"] for c in (
+        "garen", "darius", "malphite", "amumu", "leona", "nasus", "xinzhao", "olaf", "trundle", "warwick", "jax", "poppy")},
 }
+# sounds their upkeep plays outside the spell blocks
+BORROW["viego"]["malphite"] += ["sfx_Malphite_MalphiteShieldEffect_OnBuffActivate"]
+BORROW["viego"]["xinzhao"] += ["sfx_XinZhao_XinZhaoRLastTargetAttacked_passivemark_buffactivate"]
+BORROW_TEX = {"viego": 128}   # the borrowed textures' size cap (256 unless named): twelve whole kits in one pack
 
 PETS = {
     "annie_tibbers": ("annie", "annietibbers"),

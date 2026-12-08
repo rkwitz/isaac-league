@@ -3,7 +3,8 @@ hijacks with their own League effects, and the DLL loads one champion's packs at
 
     python scripts/borrow_assets.py --champ sylas
 
-champ_info.BORROW[champ] names, for each source champion, the spell keys borrowed ("R"), and any other effect or
+champ_info.BORROW[champ] names, for each source champion, the spell keys borrowed ("R"; "attack" for its basic attacks,
+"passive" for its passive), and any other effect or
 sound names the spell's code plays (Amumu's curse). From the source's packs
 (built by export_vfx.py, extract_sounds.py and export_hud.py) it takes:
   * effects: every effect key the source kit (mod/champions/<source>.lua) names inside that spell's block, every
@@ -22,7 +23,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render_champion import REPO  # noqa: E402
-from champ_info import BORROW  # noqa: E402
+from champ_info import BORROW, BORROW_TEX  # noqa: E402
 
 GEN = REPO / "mod" / "resources" / "gfx" / "generated"
 KITS = REPO / "mod" / "champions"
@@ -182,6 +183,8 @@ def main():
     ap.add_argument("--champ", required=True)
     args = ap.parse_args()
     champ = args.champ
+    global MAX_TEX
+    MAX_TEX = BORROW_TEX.get(champ, MAX_TEX)
     plan = BORROW.get(champ)
     if not plan:
         sys.exit(f"{champ}: nothing to borrow (champ_info.BORROW)")
@@ -194,14 +197,16 @@ def main():
         sdoc, stex, smesh = read_vfx(GEN / f"{src}_vfx.pak")
         ssfx = read_sfx(GEN / f"{src}_sfx.pak")
         shud = dict(read_hud(GEN / f"{src}_hud.pak"))
-        prefix = sdoc["resolver"] and next(iter(sdoc["resolver"])).split("_", 1)[0]
         nfx = nsnd = 0
-        extra = {k for k in keys if k not in ("Q", "W", "E", "R")}   # effect or sound names the spell's code borrows
-        for key in (k for k in keys if k in ("Q", "W", "E", "R")):
+        extra = {k for k in keys if k not in ("Q", "W", "E", "R", "attack", "passive")}   # effect or sound names the spell's code borrows
+        for key in (k for k in keys if k in ("Q", "W", "E", "R", "attack", "passive")):
             blk, spell = spell_block(src, key)
+            tag = {"passive": "P", "attack": "BA"}.get(key, key)   # Garen_P_Heal, Garen_BA_...
+            if key == "passive":
+                spell = "Passive"
             lits = set(re.findall(r'"([^"\n]+)"', blk)) | extra
             # effects: named in the block, or <Source>_<Key>_...
-            want = {k for k in sdoc["resolver"] if k in lits or re.match(rf"{re.escape(prefix)}_(Base_)?{key}(_|$)", k)}
+            want = {k for k in sdoc["resolver"] if k in lits or re.match(rf"[A-Za-z]+_(Base_)?{tag}(_|$)", k)}
             # the systems they resolve to, and the systems those name
             todo = [sdoc["resolver"][k] for k in want]
             seen = set()
@@ -230,7 +235,8 @@ def main():
             for t in seen:
                 vdoc["systems"][t] = remap(sdoc["systems"][t], tmap, mmap)
             for k in want:
-                if k not in vdoc["resolver"] and sdoc["resolver"][k] in vdoc["systems"]:
+                tgt = sdoc["resolver"][k]   # (a key the source pack can't draw either stays as it is there)
+                if k not in vdoc["resolver"] and (tgt in vdoc["systems"] or tgt not in sdoc["systems"]):
                     vdoc["resolver"][k] = sdoc["resolver"][k]
                     nfx += 1
             vdoc["textures"] = vdoc.get("textures", []) + [sdoc["textures"][i] for i in sorted(tmap, key=tmap.get)]
@@ -239,10 +245,12 @@ def main():
             for name, oggs in ssfx:
                 if name in have_snd:
                     continue
-                if name in lits or (spell and re.search(rf"_{re.escape(spell)}(_|R?_|$)", name)):
+                if name in lits or any(name.startswith(x + "_") for x in lits if x.startswith("sfx_")) or (spell and re.search(rf"_[A-Za-z]*{re.escape(spell)}", name)):
                     sfx.append((name, oggs))
                     have_snd.add(name)
                     nsnd += 1
+            if key in ("attack", "passive"):
+                continue
             icon = f"icon_{key.lower()}"
             new = f"{icon}_{src}"
             if icon in shud and new not in have_img:
