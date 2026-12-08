@@ -178,6 +178,10 @@ local function enemyAt(pos)
     end
     for _, e in ipairs(Isaac.FindInRadius(pos, C.clickEnemyRadius + 40, EntityPartition.ENEMY)) do consider(e) end
     for _, e in ipairs(Isaac.FindByType(EntityType.ENTITY_FIREPLACE, -1, -1, false, false)) do consider(e) end
+    -- a kit's own attackable things (Gangplank's Powder Kegs): hooks.clickTarget(_, pos) gives an isGrid-style table
+    local kd = KITS[CHAMP]
+    local ct = kd and kd.def and kd.def.hooks and kd.def.hooks.clickTarget
+    if ct then local k = ct(nil, pos); if k then consider(k) end end
     if best then return best end
     -- poop and TNT can be attacked like in Isaac (tears break them)
     local room = game:GetRoom()

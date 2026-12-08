@@ -48,4 +48,5 @@
 	<player name="Corki" skin="league_blank.png" portrait="corki_portrait.png" bigportrait="corki_bigportrait.png" nameimage="corki_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Katarina" skin="league_blank.png" portrait="katarina_portrait.png" bigportrait="katarina_bigportrait.png" nameimage="katarina_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Udyr" skin="league_blank.png" portrait="udyr_portrait.png" bigportrait="udyr_bigportrait.png" nameimage="udyr_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Gangplank" skin="league_blank.png" portrait="gangplank_portrait.png" bigportrait="gangplank_bigportrait.png" nameimage="gangplank_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
