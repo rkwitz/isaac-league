@@ -4130,6 +4130,13 @@ function T.cast(key, player, aim)
     log(CHAMP, key, "rank", rank)
     return true
 end
+-- seconds between autos right now (tears, items, level, buffs, the kit's attackInterval): Zeri's Burst Fire cooldown
+function T.attackSeconds(player)
+    local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear / (1 + LI.stat("as"))))
+    local k = kit()
+    if k.attackInterval then interval = k.attackInterval(interval) end
+    return interval / FPS
+end
 function T.resetAttack() S.attackCooldown = 0 end   -- League's attack reset from a recast (Riven's Broken Wings)
 function T.startCd(key)
     local sp, st = D()[key], A.K.s[key]
