@@ -20,7 +20,7 @@ SMOKE = REPO / "scripts" / "smoke"
 
 # charged or multi-press spells: how long to hold each key, how many recasts (champion key -> {key: frames})
 HOLD = {"xerath": {"Q": 40}, "pyke": {"Q": 30}}
-RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}, "renekton": {"E": 1}, "riven": {"Q": 2, "R": 1}}
+RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}, "renekton": {"E": 1}, "riven": {"Q": 2, "R": 1}, "jarvaniv": {"R": 1}}
 
 
 GEN = REPO / "mod" / "resources" / "gfx" / "generated"
