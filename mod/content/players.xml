@@ -105,4 +105,5 @@
 	<player name="Camille" skin="league_blank.png" portrait="camille_portrait.png" bigportrait="camille_bigportrait.png" nameimage="camille_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Rakan" skin="league_blank.png" portrait="rakan_portrait.png" bigportrait="rakan_bigportrait.png" nameimage="rakan_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Velkoz" skin="league_blank.png" portrait="velkoz_portrait.png" bigportrait="velkoz_bigportrait.png" nameimage="velkoz_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Lillia" skin="league_blank.png" portrait="lillia_portrait.png" bigportrait="lillia_bigportrait.png" nameimage="lillia_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
