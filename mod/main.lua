@@ -4115,6 +4115,7 @@ function T.cast(key, player, aim)
     log(CHAMP, key, "rank", rank)
     return true
 end
+function T.resetAttack() S.attackCooldown = 0 end   -- League's attack reset from a recast (Riven's Broken Wings)
 function T.startCd(key)
     local sp, st = D()[key], A.K.s[key]
     st.cd = frames(val(sp.cd, A.rank[key]))
