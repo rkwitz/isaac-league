@@ -272,7 +272,6 @@ local kit = T.define("volibear", {
             if not q then return 1 end
             return 1 + T.val(T.state().p.chasing and D.Q.dv.MaxSpeed or D.Q.dv.MinSpeed, q.rank)
         end,
-        ghost = function(T) return T.state().p.q ~= nil or T.state().p.leaping == true end,
         modelScale = function(T) return T.hasBuff("R") and 1 + VB.R_GROW or 1 end,
         range = function(T, player, r)
             if T.hasBuff("R") then r = r + D.R.dv.BonusAttackRange end

@@ -160,7 +160,6 @@ local kit = T.define("alistar", {
     },
     hooks = {
         reset = function(T, K) K.p = { roar = 0, roarCd = 0, stacks = 0, later = {}, trample = 0 } end,
-        ghost = function(T) return (T.state().p.trample or 0) > 0 end,
         mitigate = function(T, player, dmg)
             if T.hasBuff("R") then return dmg * (1 - (T.state().p.rCut or 0)) end
             return dmg

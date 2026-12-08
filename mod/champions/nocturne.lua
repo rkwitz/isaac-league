@@ -268,7 +268,6 @@ local kit = T.define("nocturne", {
             if p.haste then m = m * (1 + D.E.dv.TooltipFearMS) end
             return m
         end,
-        ghost = function(T) local K = T.state(); return K ~= nil and K.p.onTrail ~= nil end,
         ignoreHit = function(T)
             local p = T.state().p
             if p.wShield <= 0 then return false end

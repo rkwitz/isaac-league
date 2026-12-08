@@ -186,7 +186,6 @@ local kit = T.define("janna", {
     },
     hooks = {
         reset = function(T, K) K.p = {} end,
-        ghost = function(T) return T.rank("W") > 0 end,
         onCast = function(T, ctx)
             local ch = T.state().channel
             if ch and ch.key == "R" and ctx.key ~= "R" then T.endChannel("cast") end

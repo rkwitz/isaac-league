@@ -316,7 +316,6 @@ local kit = T.define("braum", {
         locomotion = function(T, moving)
             if T.state().p.eDir then return moving and "braum_spell3_run0" or "braum_spell3_idle0", D.anims.runSpeed end
         end,
-        ghost = function(T) local K = T.state(); return K ~= nil and K.p.eDir ~= nil end,
         -- Unbreakable: the first hit from the front is nothing, the rest are cut
         ignoreHit = function(T, player, amount, flags, source)
             local p = T.state().p

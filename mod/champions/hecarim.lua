@@ -187,7 +187,6 @@ local kit = T.define("hecarim", {
     hooks = {
         reset = function(T, K) K.p = { qStacks = 0, qLeft = 0, msSeen = 0 } end,
         adBonus = function(T) return HE.ratio(T) * HE.bonusMs(T) end,
-        ghost = function(T) return T.state().p.e ~= nil end,
         speedMult = function(T) return 1 + HE.eMs(T) end,
         range = function(T, player, r)
             if not T.state().p.e then return r end
