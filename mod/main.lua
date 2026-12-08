@@ -3433,7 +3433,7 @@ champion("xerath", {
 --                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 --                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
---                        autoMissile(sw) -> the auto's missile effect
+--                        autoMissile(sw) -> the auto's missile effect, launchAuto(player, sw) -> fires the attack itself
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
 --   kind                 "line" (skillshot), "target" (an enemy near the cursor), "circle" (ground area at the
@@ -4146,6 +4146,7 @@ local function autoLands(player, t, crit, sw)
     local key = (hooks.autoHitVfx and hooks.autoHitVfx(T, c)) or (c and at_.critHit) or at_.hit
     if key and not t.isGrid then vfx(key, { follow = t, pos = t.Position, height = midHeight(t), dir = sw and sw.dir }) end
 end
+T.autoLands = autoLands   -- autoLands(player, target, crit, swing): one attack landing, with on-hit and its effect
 local function launchAuto(player, sw)
     local at_ = D().attack
     local ms = at_.missile
@@ -4380,6 +4381,7 @@ function T.define(key, def)
         tick = tick, keys = keys, slots = slots, tooltips = tooltips, indicators = indicators,
         -- hooks.ranged: a kit whose attacks turn ranged and back (Kayle from level 6); it still gives attack.missile
         launch = ranged and function(player, sw)
+            if hooks.launchAuto then return hooks.launchAuto(T, player, sw) end   -- an attack of its own (Graves's shotgun)
             if hooks.ranged and not hooks.ranged(T) then
                 playKnown(sw.snd .. "_OnHit")
                 autoLands(player, sw.target, false, sw)

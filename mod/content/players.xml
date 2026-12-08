@@ -54,4 +54,5 @@
 	<player name="XinZhao" skin="league_blank.png" portrait="xinzhao_portrait.png" bigportrait="xinzhao_bigportrait.png" nameimage="xinzhao_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Kennen" skin="league_blank.png" portrait="kennen_portrait.png" bigportrait="kennen_bigportrait.png" nameimage="kennen_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Pantheon" skin="league_blank.png" portrait="pantheon_portrait.png" bigportrait="pantheon_bigportrait.png" nameimage="pantheon_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Graves" skin="league_blank.png" portrait="graves_portrait.png" bigportrait="graves_bigportrait.png" nameimage="graves_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
