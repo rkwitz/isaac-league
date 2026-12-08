@@ -3417,7 +3417,8 @@ champion("xerath", {
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
 --                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), haste(key) -> extra AH, critBonus() -> crit chance,
---                        resource() -> cur, max (a bar other than mana), minHp(player) -> League HP floor,
+--                        resource() -> cur, max (a bar other than mana), minHp(player) -> League HP floor, freeCast() -> no costs,
+--                        onLethal(player) -> true holds off death (then T.finishDeath), ignoreHit(player, ...),
 --                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 -- spell:
@@ -3472,6 +3473,13 @@ function T.room() return game:GetRoom() end
 function T.frame() return game:GetFrameCount() end
 function T.hasVfx() return hasVfx() end
 function T.state() return A.K end
+-- Isaac's own death, after a kit held it off (onLethal): the last half heart goes with an unblockable hit. The kit's
+-- onLethal and ignoreHit must let this one through.
+function T.finishDeath(player)
+    player:AddSoulHearts(-player:GetSoulHearts())
+    player:AddHearts(-(player:GetHearts() - 1))
+    player:TakeDamage(1, DamageFlag.DAMAGE_INVINCIBLE, EntityRef(player), 0)
+end
 function T.stopMoving() S.moveTarget, S.path = nil, nil end   -- drop the right-click destination (after a teleport)
 function T.moveVfx(id, pos, dir)
     local v = id and VFX[id]
@@ -3535,6 +3543,8 @@ function T.mana() return A.K and A.K.mana or 0 end
 function T.spend(amount)
     local K_ = A.K
     if not D().mana or amount <= 0 then return true end
+    local hooks = D().hooks or {}
+    if hooks.freeCast and hooks.freeCast(T) then return true end   -- e.g. Karthus's Death Defied
     if (K_.mana or 0) < amount then
         logOnce(CHAMP .. "mana" .. amount, CHAMP, "not enough mana for a", amount, "mana ability")
         return false

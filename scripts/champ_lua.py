@@ -443,11 +443,17 @@ def generate(champ):
             if (n_ in (champ.lower() + "passive", champ.lower() + "p")
                     or (n_.startswith(champ.lower()) and n_.endswith("passive"))) and isinstance(v, dict) and (v.get("mSpell") or {}).get("DataValues"):
                 pas_obj = v
-    if not pas_obj and pas_name:   # else the spell carrying the passive's name (Darius: DariusHemoMarker)
+    if not pas_obj and lua_name and " " in lua_name:   # a display name as the lua name (Karthus: "Death Defied")
+        want = (champ + lua_name.replace(" ", "")).lower()
+        for k, v in cb.items():
+            if k.split("/")[-1].lower() == want and isinstance(v, dict) and v.get("mSpell"):
+                pas_obj = v
+    names = {n for n in (pas_name, lua_name) if n}
+    if not pas_obj and names:   # else the spell carrying the passive's name (Darius: DariusHemoMarker)
         for k, v in cb.items():
             sp_ = v.get("mSpell") if isinstance(v, dict) else None
             keys_ = ((sp_ or {}).get("mClientData") or {}).get("mTooltipData", {}).get("mLocKeys", {})
-            if sp_ and sp_.get("DataValues") and ci.text(keys_.get("keyName", "")) == pas_name:
+            if sp_ and sp_.get("DataValues") and ci.text(keys_.get("keyName", "")) in names:
                 pas_obj = v
                 break
     lines.append("    passive = {")
