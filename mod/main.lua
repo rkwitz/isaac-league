@@ -1251,7 +1251,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     local k = kit()
     if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end   -- e.g. Kog'Maw already dead
     local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
-    if k.mitigate then dmg = k.mitigate(player, dmg, flags) end   -- the kit's damage reduction (Garen's Courage)
+    if k.mitigate then dmg = k.mitigate(player, dmg, flags, source) end   -- the kit's damage reduction (Garen's Courage)
     local fromShield = math.min(H.shield, dmg)
     H.shield = H.shield - fromShield
     H.hp = H.hp - (dmg - fromShield)
@@ -3415,7 +3415,8 @@ champion("xerath", {
 --   Q W E R              spells (below)
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
---                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), range(player), reset(), newRoom(player),
+--                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), haste(key) -> extra AH,
+--                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
@@ -4123,9 +4124,11 @@ local function tick(player)
         K_.maxMana = mx
         K_.mana = math.min(mx, K_.mana + (def.mana[3] + def.mana[4] * (charLevel() - 1)) / FPS)
     end
-    local haste = LI.haste()
+    local haste0 = LI.haste()
+    local hooks0 = def.hooks or {}
     for _, k in ipairs(KEYS4) do
         local st = K_.s[k]
+        local haste = hooks0.haste and haste0 + (hooks0.haste(T, k) or 0) / 100 or haste0   -- kit ability haste (Sona)
         if st.cd > 0 then st.cd = math.max(0, st.cd - haste) end
         local sp = def[k]
         if sp and sp.charges then
@@ -4385,7 +4388,7 @@ function T.define(key, def)
         extraHp = function() return A.K and A.K.buffs and buffSum("hp") or 0 end,
         onKill = function(player, npc) if hooks.onKill then hooks.onKill(T, player, npc) end end,
         onDamage = function(player, dmg) if hooks.onDamage then hooks.onDamage(T, player, dmg) end end,
-        mitigate = function(player, dmg, flags)   -- damage reduction buffs (dr: a fraction), then the kit's own
+        mitigate = function(player, dmg, flags, source)   -- damage reduction buffs (dr: a fraction), then the kit's own
             local dr = math.min(0.9, buffSum("dr"))
             dmg = dmg * (1 - dr)
             -- armor / magic resist from buffs, like the items' (League's 100 / (100 + resist), relative to his own)
@@ -4396,7 +4399,7 @@ function T.define(key, def)
                 local total = stat == "mr" and T.mr() or T.armor()
                 dmg = dmg * (100 + total - extra) / (100 + total)
             end
-            if hooks.mitigate then dmg = hooks.mitigate(T, player, dmg, flags) or dmg end
+            if hooks.mitigate then dmg = hooks.mitigate(T, player, dmg, flags, source) or dmg end
             return dmg
         end,
         mana = function()
