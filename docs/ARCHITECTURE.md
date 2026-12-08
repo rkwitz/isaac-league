@@ -57,8 +57,16 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   (`ui_bosshealthbar.png`) and drawn League-style at the top of the screen (`native.bossbar`).
 - **Movement**: right-click runs A* over the room grid (8-way, no corner cutting), flying during R ignores rocks and pits.
 - **Saves**: `Isaac.SaveModData` / `LoadModData` for per-run state (cooldowns aren't saved, R state is).
-- **Audio**: League events (e.g. `sfx_Aatrox_AatroxQ1_OnCast_all`) are Isaac sounds made by `scripts/extract_sounds.py`;
-  main.lua plays them by name (`Isaac.GetSoundIdByName`). Voice lines play one at a time with League-like chances.
+- **Audio**: each champion's League events (e.g. `sfx_Aatrox_AatroxQ1_OnCast_all`) are Ogg Vorbis in `<champ>_sfx.pak`
+  (`scripts/extract_sounds.py`), loaded by the native layer only for the running champion (`native/audio.cpp`:
+  stb_vorbis decode, a software mixer on waveOut, Isaac's SFXVolume from options.ini). Isaac's sounds.xml is loaded
+  whole at startup, so it keeps only League's shared sounds (level-up, death, recall). main.lua's `play(name)` asks
+  the native layer first and falls back to Isaac's sounds. Voice lines play one at a time with League-like chances.
+- **Champion registry**: each champion's section registers its kit with `champion(key, kit)`; the shared code asks the
+  running champion's `kit()` for hooks (keys, tick, launch, range, mana, slots, tooltips, indicators, pose,
+  locomotion, speedMult, adBonus, onKill, onDamage, ...) instead of checking names. Aatrox's kit is the default path.
+- **Smoke test**: `python scripts/smoke_test.py [champ...]` runs main.lua against a mock of the AB+ API
+  (`scripts/smoke/`) and plays each champion through a scripted fight, reporting Lua errors and damage per input.
 - **Effects (Aatrox)**: League's own particle systems. `scripts/export_vfx.py` writes every `VfxSystemDefinitionData`
   the skin names (in the bin's field layout), their textures and meshes, the bind pose and each animation's
   `ParticleEventData` into `<champ>_vfx.pak`. `native/vfx.cpp` simulates them with the client's rules (emission,

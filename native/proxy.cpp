@@ -18,6 +18,8 @@
 #include "renderer.h"
 #include "overlay.h"
 #include "vfx.h"
+#include "audio.h"
+#include <shlobj.h>
 
 // ------------------------------------------------------------------------------------------------
 // Minimal Lua 5.3 declarations (calls go through our own thunks to Lua5.3.3f.dll)
@@ -110,8 +112,24 @@ static int l_draw(lua_State* L) {
     return 0;
 }
 
-static int l_model(lua_State* L) {   // model("pyke"): draw this champion (and its HUD) from now on
-    renderer_set_champion(luaL_optlstring(L, 1, "aatrox", nullptr));
+// where the mod's generated assets are: the installed mod's resources/gfx/generated, else next to this DLL
+static std::string asset_path(const std::string& file) {
+    char docs[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathA(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
+        std::string p = std::string(docs) +
+                        "\My Games\Binding of Isaac Afterbirth+ Mods\isaac-league\resources\gfx\generated\\" + file;
+        if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
+    }
+    return std::string(g_dir) + file;
+}
+
+static int l_model(lua_State* L) {   // model("pyke"): draw this champion (and its HUD, effects, sounds) from now on
+    const char* champ = luaL_optlstring(L, 1, "aatrox", nullptr);
+    renderer_set_champion(champ);
+    static std::string last;   // Lua calls this every frame
+    if (last == champ) return 0;
+    last = champ;
+    audio_set_pak(asset_path(std::string(champ) + "_sfx.pak").c_str());
     return 0;
 }
 
@@ -206,6 +224,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");
     overlay_register(L);
     vfx_register(L);
+    audio_register(L);
     lua_setglobal(L, "IsaacLeagueNative");
     nlog("registered IsaacLeagueNative in lua_State %p", (void*)L);
 }

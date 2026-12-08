@@ -73,21 +73,31 @@ local C = {
 -- State
 ----------------------------------------------------------------------------------------------------
 -- Custom characters get ids after the vanilla ones; anything else means content/players.xml didn't load.
-local AATROX, PYKE, KOGMAW, XERATH = -1, -1, -1, -1
-local function resolveAatrox()
-    local id = Isaac.GetPlayerTypeByName("Aatrox")
-    AATROX = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
-    local p = Isaac.GetPlayerTypeByName("Pyke")
-    PYKE = (p ~= nil and p >= PlayerType.NUM_PLAYER_TYPES) and p or -1
-    local k = Isaac.GetPlayerTypeByName("KogMaw")
-    KOGMAW = (k ~= nil and k >= PlayerType.NUM_PLAYER_TYPES) and k or -1
-    local x = Isaac.GetPlayerTypeByName("Xerath")
-    XERATH = (x ~= nil and x >= PlayerType.NUM_PLAYER_TYPES) and x or -1
-    return id
+-- Champions. Each one registers its kit in KITS (champion(key, kit), in its own section below) and the shared code asks
+-- the running champion's kit, kit(), instead of checking names. A kit is a table of optional hooks (see the "Champion
+-- kits" notes before the Aatrox section); Aatrox's kit is the shared code's own default path.
+local KITS, ROSTER = {}, {}
+local AATROX = -1
+local function champion(key, k)
+    k.key, k.ptype = key, -1
+    k.name = k.name or (key:sub(1, 1):upper() .. key:sub(2))   -- players.xml name (Kog'Maw is "KogMaw")
+    k.event = k.event or k.name                                 -- the champion's name in League's sound events
+    KITS[key] = k
+    ROSTER[#ROSTER + 1] = key
+    return k
 end
-log("main.lua loaded; GetPlayerTypeByName('Aatrox') at load =", resolveAatrox())
-local forceChamp = nil                                -- "aatrox" / "pyke": set by the `aatrox` / `pyke` console commands
+local function resolveAatrox()
+    for _, key in ipairs(ROSTER) do
+        local k = KITS[key]
+        local id = Isaac.GetPlayerTypeByName(k.name)
+        k.ptype = (id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES) and id or -1
+    end
+    AATROX = KITS.aatrox and KITS.aatrox.ptype or -1
+    return AATROX
+end
+local forceChamp = nil                                -- a champion key: set by the console command of its name
 local CHAMP = "aatrox"                                 -- whose kit is running
+local function kit() return KITS[CHAMP] or {} end
 
 local S = {
     moveTarget = nil,     -- Vector, world position to walk to
@@ -117,14 +127,13 @@ local function isAatrox(player)
     if player == nil then return false end
     local t = player:GetPlayerType()
     if forceChamp then CHAMP = forceChamp; return true end
-    if PYKE >= 0 and t == PYKE then CHAMP = "pyke"; return true end
-    if KOGMAW >= 0 and t == KOGMAW then CHAMP = "kogmaw"; return true end
-    if XERATH >= 0 and t == XERATH then CHAMP = "xerath"; return true end
-    if AATROX >= 0 and t == AATROX then CHAMP = "aatrox"; return true end
+    if t < PlayerType.NUM_PLAYER_TYPES then return false end
+    for _, key in ipairs(ROSTER) do
+        if KITS[key].ptype == t then CHAMP = key; return true end
+    end
     return false
 end
-local CNAME = { aatrox = "Aatrox", pyke = "Pyke", kogmaw = "KogMaw", xerath = "Xerath" }
-local function cname() return CNAME[CHAMP] or "Aatrox" end   -- as in League's sound event names
+local function cname() return kit().event or "Aatrox" end   -- as in League's sound event names
 
 ----------------------------------------------------------------------------------------------------
 -- Helpers
@@ -522,9 +531,9 @@ local function resetKit()
     A.hops = {}           -- knocked-up enemies: { e, frames, total, offset }
     A.champ = CHAMP
     BLOOD_WELL_HP = BASE[CHAMP].hp / 6
-    if PY.reset then PY.reset() end
-    if KG.reset then KG.reset() end
-    if XR.reset then XR.reset() end
+    A.PK, A.KG, A.XR, A.K = nil, nil, nil, nil   -- the champion kits' own state (A.K for kits built on the toolkit)
+    local k = KITS[CHAMP]
+    if k and k.reset then k.reset() end
     FXL = {}
 end
 resetKit()
@@ -567,8 +576,9 @@ local function maxHp(player)
     -- base + per level (Aatrox 650 + 114); Isaac heart containers past the starting 3 add BLOOD_WELL_HP per half
     -- heart, except for Pyke, whose passive turns extra health into AD
     local b = BASE[CHAMP]
-    local bonus = (player and CHAMP ~= "pyke") and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
-    if CHAMP ~= "pyke" then bonus = bonus + LI.itemHp() end   -- League items (Pyke's become AD)
+    local hpToAd = kit().hpToAd
+    local bonus = (player and not hpToAd) and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
+    if not hpToAd then bonus = bonus + LI.itemHp() end   -- League items (Pyke's become AD)
     return math.max(100, b.hp + b.hpLvl * (A.level - 1) + bonus)
 end
 
@@ -679,15 +689,32 @@ local function pick(name)
     return g[math.random(#g)]
 end
 local SNDLOG = 0   -- the first plays of each session go to the log with their sound ids (sound diagnosis)
+-- Champion sounds come from the native layer (native/audio.cpp plays <champ>_sfx.pak, loaded only for the running
+-- champion: Isaac's sounds.xml is loaded whole at startup and can't hold every champion). Its voice ids are returned
+-- negated so sndPlaying/sndStop know which side a sound is on; Isaac's sounds.xml keeps League's shared sounds.
 local function play(name, vol)
+    local N = IsaacLeagueNative
+    if N and N.sound then
+        local v = N.sound(name, vol or 1)
+        if v and v > 0 then return -v end
+    end
     local id = pick(name)
     if id then SFX:Play(id, vol or 1, 0, false, 1) end
     if SNDLOG < 25 then
         SNDLOG = SNDLOG + 1
-        log("sound", name, "id", id, "playing", id and SFX:IsPlaying(id), "| vanilla sounds end at",
+        log("sound", name, "id", id, "playing", id and S.sndPlaying(id), "| vanilla sounds end at",
             SoundEffect.NUM_SOUND_EFFECTS)
     end
     return id
+end
+function S.sndPlaying(id)
+    if not id then return false end
+    if id < 0 then return IsaacLeagueNative.soundplaying(-id) end
+    return SFX:IsPlaying(id)
+end
+function S.sndStop(id)
+    if not id then return end
+    if id < 0 then IsaacLeagueNative.soundstop(-id) else SFX:Stop(id) end
 end
 -- Voice lines, one at a time like League. "2D" lines (move/attack chatter, only you hear them) never talk over
 -- another line; "3D" lines (abilities, kills, death) cut off chatter but not each other. Aatrox's long move lines
@@ -695,9 +722,9 @@ end
 local function vo(name, chance, force)
     if chance and math.random() > chance then return end
     local cur = S.voId
-    if cur and SFX:IsPlaying(cur) then
+    if cur and S.sndPlaying(cur) then
         if not force and (S.voIs3D or not name:find("3D")) then return end
-        SFX:Stop(cur)
+        S.sndStop(cur)
     end
     local id = play(name, 1.0)
     if id then S.voId, S.voIs3D, S.voCount = id, name:find("3D") ~= nil, (S.voCount or 0) + 1 end
@@ -736,7 +763,7 @@ end
 -- Returns an id for vfxStop, or nil when the native layer can't draw them.
 local VFX = {}                -- live world-placed effects Lua keeps in place: id -> { pos, follow, dir, target, left }
 local VFX_MODEL = { scale = C.modelScale }   -- the model's draw scale (set each render)
-local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and (CHAMP == "aatrox" or CHAMP == "pyke" or CHAMP == "kogmaw" or CHAMP == "xerath") end
+local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and KITS[CHAMP] ~= nil end
 local function vfxYaw(d) return d and math.atan(d.X, d.Y) or 0 end   -- 0 faces the camera, pi/2 faces right
 local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a target's middle, in League units
 function vfx(key, o)
@@ -1131,26 +1158,16 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
     if flag == CacheFlag.CACHE_DAMAGE then
         -- League: the champion's AD growth per level (Aatrox +5, Pyke +2), then R's AD amp. Pyke's passive adds AD
         -- for his extra max health (14 HP : 1 AD).
-        local extra = b.ad + b.adLvl * (A.level - 1) + (CHAMP == "pyke" and PY.heartAd(player) or 0) + LI.bonusAd()
-        if CHAMP == "pyke" then extra = extra + LI.itemHp() / PY.D.hpPerAd end   -- his passive takes item health too
-        player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * adMult()
+        local k = kit()
+        local extra = b.ad + b.adLvl * (A.level - 1) + LI.bonusAd() + (k.adBonus and k.adBonus(player) or 0)
+        player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * (k.adMult and k.adMult(player) or adMult())
     end
     -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0): Pyke's 330 is 4% slower
     if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms * LI.msMult(b.ms) end
-    if CHAMP == "kogmaw" then   -- Icathian Surprise: 10% -> 40% move speed while he runs on after death
-        if flag == CacheFlag.CACHE_SPEED and A.KG then player.MoveSpeed = player.MoveSpeed * (1 + KG.speedBonus()) end
-        return
-    end
-    if CHAMP == "xerath" then   -- Arcanopulse: charging slows him 20%, +10% every 0.5 s, up to 50%
-        if flag == CacheFlag.CACHE_SPEED and A.XR then player.MoveSpeed = player.MoveSpeed * (1 - XR.selfSlow()) end
-        return
-    end
-    if CHAMP == "pyke" then
-        if flag == CacheFlag.CACHE_SPEED and A.PK then   -- W's decaying burst; charging Q slows him 20%
-            local m = 1 + PY.wSpeed()
-            if A.PK.Q.charge then m = m * (1 - PY.D.Q.selfSlow) end
-            player.MoveSpeed = player.MoveSpeed * m
-        end
+    if CHAMP ~= "aatrox" then
+        local k = kit()
+        if flag == CacheFlag.CACHE_SPEED and k.speedMult then player.MoveSpeed = player.MoveSpeed * k.speedMult(player) end
+        if flag == CacheFlag.CACHE_FLYING and k.flying and k.flying(player) then player.CanFly = true end
         return
     end
     if A.R.active <= 0 then return end
@@ -1163,9 +1180,10 @@ if ModCallbacks.MC_POST_NPC_DEATH then
     addCallback(ModCallbacks.MC_POST_NPC_DEATH, function(_, npc)
         local player = getPlayer()
         if not isAatrox(player) then return end
-        if npc:IsBoss() then vo(CHAMP == "xerath" and "vo_Xerath_Kill3DAscended" or "vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
+        local k = kit()
+        if npc:IsBoss() then vo(k.killVo or "vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
         LI.onDeath(npc)   -- Death's Dance
-        if CHAMP == "xerath" and npc:IsEnemy() then XR.onKill() end   -- Mana Surge: kills cut its cooldown
+        if k.onKill and npc:IsEnemy() then k.onKill(player, npc) end   -- e.g. Xerath's Mana Surge cooldown
         if CHAMP == "aatrox" and A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
@@ -1206,9 +1224,8 @@ local function passiveHit(player, e)
 end
 
 function autoReach(player, t)
-    if CHAMP == "pyke" then return lu(PY.D.autoRange) + t.Size + player.Size end
-    if CHAMP == "kogmaw" then return lu(KG.range()) + t.Size + player.Size end
-    if CHAMP == "xerath" then return lu(XR.range()) + t.Size + player.Size end
+    local k = kit()
+    if k.range then return lu(k.range(player)) + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
@@ -1228,19 +1245,20 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     local player = ent:ToPlayer()
     if not player or not isAatrox(player) or H.dead then return nil end
     S.hurtFrame = Isaac.GetFrameCount()   -- onRender keeps drawing through the blink that follows a hit
-    if CHAMP == "kogmaw" and KG.zombie() then return false end   -- already dead: Icathian Surprise
+    local k = kit()
+    if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end   -- e.g. Kog'Maw already dead
     local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
     local fromShield = math.min(H.shield, dmg)
     H.shield = H.shield - fromShield
     H.hp = H.hp - (dmg - fromShield)
     A.combat = frames(5)
     log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
-    if CHAMP == "pyke" then PY.onDamage(player, dmg - fromShield) end
+    if k.onDamage then k.onDamage(player, dmg - fromShield) end
     LI.afterDamage(player)
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
-    if H.hp <= 0 and CHAMP == "kogmaw" then   -- Kog'Maw runs on for 4 s and explodes before Isaac's death
+    if H.hp <= 0 and k.onLethal then   -- Kog'Maw runs on for 4 s and explodes before Isaac's death
         H.hp = 0
-        if KG.startZombie(player) then return false end
+        if k.onLethal(player) then return false end
     end
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
@@ -1353,14 +1371,9 @@ end
 local function tooltips(player)
     local adNow = ad(player)
     local t = {}
-    if CHAMP == "pyke" then
-        PY.tooltips(player, t, fmt, rankLine)
-        t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
-        t[6] = { "Card / Pill", "Press F to use your card or pill." }
-        return t
-    end
-    if CHAMP == "kogmaw" or CHAMP == "xerath" then
-        if CHAMP == "kogmaw" then KG.tooltips(player, t, fmt, rankLine) else XR.tooltips(player, t, fmt, rankLine) end
+    local k = kit()
+    if k.tooltips then
+        k.tooltips(player, t, fmt, rankLine)
         t[5] = { "Bomb", "Press D to place a bomb. You have " .. player:GetNumBombs() .. "." }
         t[6] = { "Card / Pill", "Press F to use your card or pill." }
         return t
@@ -2849,7 +2862,7 @@ local function qStopCharge(player)
     Q.charge = nil
     for _, id in pairs(Q.fx or {}) do vfxStop(id) end
     Q.fx = nil
-    if Q.hum then SFX:Stop(Q.hum); Q.hum = nil end
+    if Q.hum then S.sndStop(Q.hum); Q.hum = nil end
     if player then speedCache(player) end
 end
 
@@ -3311,12 +3324,77 @@ end
 end   -- Xerath
 
 ----------------------------------------------------------------------------------------------------
+-- The first four champions' kits in the registry (their sections above predate it)
+----------------------------------------------------------------------------------------------------
+champion("aatrox", { greet = "vo_Aatrox_FirstEncounter3DGeneral" })   -- the shared code's default path is his kit
+champion("pyke", {
+    greet = "vo_Pyke_Move2DFirst", hpToAd = true, windup = PY.D.windup, noTickVfx = true, newRoomLate = true,
+    reset = PY.reset, busy = PY.busy, locked = PY.locked, tick = PY.tick, keys = PY.keys, locomotion = PY.locomotion,
+    slots = PY.slots, tooltips = PY.tooltips, indicators = PY.indicators, newRoom = PY.newRoom, onDamage = PY.onDamage,
+    ghost = PY.camo, noAutoAcquire = PY.camo,
+    range = function() return PY.D.autoRange end,
+    dashing = function() return A.PK ~= nil and A.PK.E.dash > 0 end,
+    -- his passive: extra max health (hearts and League items) becomes AD, 14 HP : 1 AD
+    adBonus = function(player) return PY.heartAd(player) + LI.itemHp() / PY.D.hpPerAd end,
+    speedMult = function()   -- W's decaying burst; charging Q slows him 20%
+        if not A.PK then return 1 end
+        local m = 1 + PY.wSpeed()
+        if A.PK.Q.charge then m = m * (1 - PY.D.Q.selfSlow) end
+        return m
+    end,
+    attackAnim = function(n, player)
+        PY.breakCamo(player)   -- attacking reveals him
+        if n == 0 then return "pyke_attack1", "sfx_Pyke_PykeBasicAttack" end
+        return "pyke_attack2", "sfx_Pyke_PykeBasicAttack2"
+    end,
+    meleeHit = function(player, t) vfx("Pyke_BA_Hit_Tar", { follow = t, height = midHeight(t) }) end,
+    pose = function(player, dt, moving)   -- winding up Bone Skewer: his charge pose, facing the cursor
+        local charge = A.PK and A.PK.Q.charge
+        if not charge then return nil end
+        return moving and "pyke_spell1_long_move" or "pyke_spell1_long_nomove", math.min(3.0, charge / FPS), 2,
+            mouseWorld() - player.Position
+    end,
+    mana = function() if A.PK then return A.PK.mana or 0, PY.maxMana() end return 0, 0 end,
+    refill = function(f) if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * f) end end,
+    grey = function() return A.PK and A.PK.grey or 0 end,
+    cds = function() if A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end return 0, 0, 0, 0 end,
+})
+champion("kogmaw", {
+    name = "KogMaw", greet = "vo_KogMaw_Laugh3DGeneral", ranged = true, windup = KG.D.windup,
+    reset = KG.reset, busy = KG.busy, locked = KG.locked, tick = KG.tick, keys = KG.keys, launch = KG.launch,
+    attackInterval = KG.attackInterval, attackAnim = KG.attackAnim, range = KG.range, locomotion = KG.locomotion,
+    slots = KG.slots, tooltips = KG.tooltips, indicators = KG.indicators, newRoom = KG.newRoom,
+    ghost = function() return A.KG ~= nil and KG.zombie() end,
+    ignoreHit = function() return A.KG ~= nil and KG.zombie() end,   -- already dead: Icathian Surprise
+    onLethal = KG.startZombie,
+    speedMult = function() return A.KG and 1 + KG.speedBonus() or 1 end,   -- 10% -> 40% while he runs on after death
+    mana = function() if A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end return 0, 0 end,
+    refill = function(f) if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * f) end end,
+    cds = function()
+        local G = A.KG
+        if not G then return 0, 0, 0, 0 end
+        return G.Q and G.Q.cd or 0, G.W and G.W.cd or 0, G.E and G.E.cd or 0, G.R and G.R.cd or 0
+    end,
+})
+champion("xerath", {
+    greet = "vo_Xerath_Move2DStandard", killVo = "vo_Xerath_Kill3DAscended", ranged = true, windup = XR.D.windup,
+    reset = XR.reset, busy = XR.busy, locked = XR.locked, tick = XR.tick, keys = XR.keys, launch = XR.launch,
+    attackInterval = XR.attackInterval, attackAnim = XR.attackAnim, range = XR.range, locomotion = XR.locomotion,
+    slots = XR.slots, tooltips = XR.tooltips, indicators = XR.indicators, newRoom = XR.newRoom, pose = XR.pose,
+    onKill = function() XR.onKill() end,   -- Mana Surge: kills cut its cooldown
+    speedMult = function() return A.XR and 1 - XR.selfSlow() or 1 end,   -- Arcanopulse's charging self slow
+    mana = function() if A.XR then return A.XR.mana or XR.maxMana(), XR.maxMana() end return 0, 0 end,
+    refill = function(f) if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * f) end end,
+    cds = function() if A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end return 0, 0, 0, 0 end,
+})
+log("main.lua loaded; champion ids:", resolveAatrox())
+
+----------------------------------------------------------------------------------------------------
 -- Per-frame logic
 ----------------------------------------------------------------------------------------------------
 local function busy()
-    if CHAMP == "pyke" then return PY.busy() end
-    if CHAMP == "kogmaw" then return KG.busy() end
-    if CHAMP == "xerath" then return XR.busy() end
+    local k = kit()
+    if k.busy then return k.busy() end
     return A.Q.windup > 0 or A.E.dash > 0 or A.R.cast > 0
 end
 -- each attack clip's spell and its hit effect: BasicAttack / BasicAttack3 / RAttack2 -> AA_Hit_Tar01,
@@ -3326,7 +3404,11 @@ local AA_HIT = {
     aatrox_ult_attack1 = "{58532cde}", aatrox_ult_attack2 = "{57532b4b}", aatrox_passive_attack = "Aatrox_P_Hit_Tar",
     aatrox_crit = "Aatrox_AA_Crit_Hit_Tar",
 }
-local function dashing() return A.E.dash > 0 or (CHAMP == "pyke" and A.PK.E.dash > 0) end
+local function dashing()
+    local k = kit()
+    if k.dashing then return k.dashing() end
+    return A.E.dash > 0
+end
 local landSwing
 
 -- League's basic attack: a wind-up (20% of the attack time: 0.3 base + Aatrox's -0.1 offset), then the damage lands
@@ -3335,8 +3417,8 @@ local landSwing
 function landSwing(player, sw)
     local t = sw.target
     if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
-    if CHAMP == "kogmaw" then KG.launch(player, sw); return end   -- ranged: the spit flies, damage on arrival
-    if CHAMP == "xerath" then XR.launch(player, sw); return end   -- ranged: the arcane bolt flies
+    local k = kit()
+    if k.launch then k.launch(player, sw); return end   -- ranged: the missile flies, damage on arrival
     local dealt = LI.autoDamage(player, t, ad(player) * C.autoDamageMult)   -- crits
     bladeHit(player, t, dealt, false)
     LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)   -- League items' on-hit effects
@@ -3344,10 +3426,7 @@ function landSwing(player, sw)
     local id = play(sw.snd .. "_OnHit")
     logOnce("aahit", "auto attack landed:", math.floor(ad(player) * C.autoDamageMult * C.damageScale * 10) / 10, "damage, sound",
         sw.snd .. "_OnHit", "id", id)
-    if CHAMP == "pyke" then
-        vfx("Pyke_BA_Hit_Tar", { follow = t, height = midHeight(t) })
-        return
-    end
+    if k.meleeHit then k.meleeHit(player, t, sw, dealt); return end
     -- the hit effect League's attack spell names (aatrox.bin mHitEffectKey)
     vfx(AA_HIT[sw.anim] or "{57532b4b}", { follow = (not t.isGrid) and t or nil, pos = t.Position, height = midHeight(t), dir = sw.dir })
 end
@@ -3370,19 +3449,13 @@ local function autoAttack(player)
     if not validTarget(t) or busy() then return end
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear / (1 + LI.stat("as"))))
-    if CHAMP == "kogmaw" then interval = KG.attackInterval(interval) end   -- level and Caustic Spittle attack speed
-    if CHAMP == "xerath" then interval = XR.attackInterval(interval) end    -- level attack speed
-    local windup = math.max(2, math.floor(interval * ((CHAMP == "pyke" and PY.D.windup) or (CHAMP == "kogmaw" and KG.D.windup) or (CHAMP == "xerath" and XR.D.windup) or 0.2) + 0.5))
+    local k = kit()
+    if k.attackInterval then interval = k.attackInterval(interval) end   -- level and kit attack speed
+    local windup = math.max(2, math.floor(interval * (k.windup or 0.2) + 0.5))
     local anim, sndName
     local n = A.P.attacks % 2
-    if CHAMP == "pyke" then
-        anim = n == 0 and "pyke_attack1" or "pyke_attack2"
-        sndName = n == 0 and "sfx_Pyke_PykeBasicAttack" or "sfx_Pyke_PykeBasicAttack2"
-        PY.breakCamo(player)   -- attacking reveals him
-    elseif CHAMP == "kogmaw" then
-        anim, sndName = KG.attackAnim(n)
-    elseif CHAMP == "xerath" then
-        anim, sndName = XR.attackAnim(n)
+    if k.attackAnim then
+        anim, sndName = k.attackAnim(n, player, t)
     elseif A.R.active > 0 then
         anim = n == 0 and "aatrox_ult_attack1" or "aatrox_ult_attack2"
         sndName = n == 0 and "sfx_Aatrox_AatroxRAttack1" or "sfx_Aatrox_AatroxRAttack2"
@@ -3450,9 +3523,8 @@ local function updateKit(player)
         return true
     end
     S.rankDown = {}
-    if CHAMP == "pyke" then PY.keys(player, ci, aim); return false end
-    if CHAMP == "kogmaw" then KG.keys(player, ci, aim); return false end
-    if CHAMP == "xerath" then XR.keys(player, ci, aim); return false end
+    local k = kit()
+    if k.keys then k.keys(player, ci, aim); return false end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
         if down and not S.keyDown[k] then S.aiming = k end
@@ -3470,27 +3542,13 @@ local function updateKit(player)
 end
 
 local function tickKit(player)
-    if CHAMP == "xerath" then
-        XR.tick(player)
+    local k = kit()
+    if k.tick then
+        k.tick(player)
         tickFx()
-        tickVfx()
+        if not k.noTickVfx then tickVfx() end
         if A.combat > 0 then A.combat = A.combat - 1 end
-        S.moveLocked = XR.locked()
-        return
-    end
-    if CHAMP == "kogmaw" then
-        KG.tick(player)
-        tickFx()
-        tickVfx()
-        if A.combat > 0 then A.combat = A.combat - 1 end
-        S.moveLocked = KG.locked()
-        return
-    end
-    if CHAMP == "pyke" then
-        PY.tick(player)
-        tickFx()
-        if A.combat > 0 then A.combat = A.combat - 1 end
-        S.moveLocked = PY.locked()
+        S.moveLocked = k.locked and k.locked() or false
         return
     end
     updateQ(player)
@@ -3544,9 +3602,8 @@ end
 
 -- Standing/running animation for his current state, and the League units/s its run cycle covers at 1x.
 local function locomotion(moving, speed)
-    if CHAMP == "pyke" then return PY.locomotion(moving, speed) end
-    if CHAMP == "kogmaw" then return KG.locomotion(moving, speed) end
-    if CHAMP == "xerath" then return XR.locomotion(moving, speed) end
+    local k = kit()
+    if k.locomotion then return k.locomotion(moving, speed) end
     if A.R.active > 0 then return moving and "aatrox_ult_run" or "aatrox_ult_idle", 300 end
     if passiveReady() then return moving and "aatrox_passive_run" or "aatrox_passive_idle", 259.7 end
     if A.combat > 0 then return moving and "aatrox_unsheath_run01" or "aatrox_unsheath_idle1", 419.8 end
@@ -3583,17 +3640,12 @@ local function updateModel(player, moving)
     local speed = player.Velocity:Length() * FPS / LU
     local act = S.action
     if act and act.interruptible and moving and not dashing() then S.action, act = nil, nil end
-    local charge = CHAMP == "pyke" and A.PK.Q.charge
+    local k = kit()
     local xAnim, xTime, xFlags, xFace
-    if CHAMP == "xerath" and not act then xAnim, xTime, xFlags, xFace = XR.pose(player, 1 / FPS) end
-    if xAnim then   -- Xerath charging Arcanopulse or channelling the rite: his channel poses
+    if k.pose and not act then xAnim, xTime, xFlags, xFace = k.pose(player, 1 / FPS, moving) end
+    if xAnim then   -- a kit's own held pose: Xerath's channels, Pyke charging Bone Skewer
         model.anim, model.time, model.flags = xAnim, xTime, xFlags
         if xFace and xFace:Length() > 0.01 then model.goalYaw = yawOf(xFace.X, xFace.Y) end
-    elseif charge and not act then   -- Pyke winding up Bone Skewer: his charge pose, facing the cursor
-        model.anim = moving and "pyke_spell1_long_move" or "pyke_spell1_long_nomove"
-        model.time, model.flags = math.min(3.0, charge / FPS), 2
-        local d = mouseWorld() - player.Position
-        if d:Length() > 1 then model.goalYaw = yawOf(d.X, d.Y) end
     elseif act then
         model.anim, model.time, model.flags = act.anim, act.t, 2
         if act.dir then model.goalYaw = yawOf(act.dir.X, act.dir.Y) end
@@ -3616,9 +3668,9 @@ local function updateModel(player, moving)
         if moving then model.goalYaw = yawOf(player.Velocity.X, player.Velocity.Y) end
     end
     if A.R.active > 0 or A.R.cast > 0 then model.flags = model.flags | 1 end   -- wings out
-    if PY.camo() then model.flags = model.flags | 8 end                          -- Pyke camouflaged: ghostly
-    if CHAMP == "kogmaw" and KG.zombie() then model.flags = model.flags | 8 end  -- Kog'Maw after death: ghostly
-    local goalScale = A.R.active > 0 and K.R.scale or 1
+    if k.ghost and k.ghost() then model.flags = model.flags | 8 end   -- Pyke camouflaged, Kog'Maw after death: ghostly
+    if k.modelFlags then model.flags = model.flags | k.modelFlags() end
+    local goalScale = k.modelScale and k.modelScale() or (A.R.active > 0 and K.R.scale or 1)
     model.scale = model.scale + (goalScale - model.scale) * 0.15
     model.yaw = turnToward(model.yaw, model.goalYaw, 0.5)   -- League turns fast; ~6 updates for a half turn
 end
@@ -3735,7 +3787,7 @@ local function onPlayerUpdate(_, player)
         log("champion:", CHAMP)
     end
     local mh = player:GetMaxHearts()
-    if CHAMP == "pyke" and mh ~= S.maxHearts then   -- Pyke's passive: max health becomes AD
+    if kit().hpToAd and mh ~= S.maxHearts then   -- Pyke's passive: max health becomes AD
         player:AddCacheFlags(CacheFlag.CACHE_DAMAGE)
         player:EvaluateItems()
     end
@@ -3808,7 +3860,7 @@ local function onPlayerUpdate(_, player)
         S.attackTarget = nil   -- holding: no chasing
     end
     if not validTarget(S.attackTarget) and (S.moveTarget == nil or S.attackMove) and not S.aiming and not S.dying
-        and not busy() and not (CHAMP == "pyke" and PY.camo()) then
+        and not busy() and not (kit().noAutoAcquire and kit().noAutoAcquire()) then
         local e = nearestEnemy(player, player.Position)
         if e then S.attackTarget, S.moveTarget, S.attackMove = e, nil, nil end
     end
@@ -3884,12 +3936,8 @@ local function drawIndicators(player)
     local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
     local dir = dirTo(pos, aim)
     local col = AIM_COLOR
-    if CHAMP == "pyke" then
-        PY.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
-    elseif CHAMP == "kogmaw" then
-        KG.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
-    elseif CHAMP == "xerath" then
-        XR.indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
+    if kit().indicators then
+        kit().indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
     elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
     elseif S.aiming == "W" and A.W.cd == 0 then
@@ -3985,9 +4033,8 @@ end
 -- the champion's resource (mana, max), or 0, 0 for one without a resource (Aatrox). Drives the HUD's resource bar
 -- (native.hud args 8-9) and the strip under the overhead health bar (native.unitbar arg 10).
 champMana = function()
-    if CHAMP == "pyke" and A.PK then return A.PK.mana or 0, PY.maxMana() end
-    if CHAMP == "kogmaw" and A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end
-    if CHAMP == "xerath" and A.XR then return A.XR.mana or XR.maxMana(), XR.maxMana() end
+    local k = kit()
+    if k.mana then return k.mana() end
     return 0, 0
 end
 
@@ -3998,15 +4045,14 @@ do
     local FOUNTAIN = 0.021 * 4 / 30   -- fraction of max mana per update (30 per second)
     addCallback(ModCallbacks.MC_POST_UPDATE, function()
         if not game:GetRoom():IsClear() then return end
-        if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * FOUNTAIN) end
-        if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * FOUNTAIN) end
-        if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * FOUNTAIN) end
+        local k = kit()
+        if k.refill then k.refill(FOUNTAIN) end
     end, "fountainMana")
 end
 
 local function drawHud(player)
     local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
-    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), CHAMP == "pyke" and A.PK.grey or 0,
+    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), kit().grey and kit().grey() or 0,
         champMana())
     local function flags(k, extra)
         local f = extra or 0
@@ -4014,9 +4060,7 @@ local function drawHud(player)
         if canRankUp(k) then f = f | 4 end
         return f
     end
-    if CHAMP == "pyke" then PY.slots(player, native.slot, cdSec, flags)
-    elseif CHAMP == "kogmaw" then KG.slots(player, native.slot, cdSec, flags)
-    elseif CHAMP == "xerath" then XR.slots(player, native.slot, cdSec, flags) else
+    if kit().slots then kit().slots(player, native.slot, cdSec, flags) else
     native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
     native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
@@ -4435,7 +4479,7 @@ do
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
     function LI.haste() return 1 + LI.stat("ah") / 100 end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
     function L.baseAd() return 60 + BASE[CHAMP].ad + BASE[CHAMP].adLvl * (A.level - 1) end
-    function L.melee() return CHAMP ~= "kogmaw" and CHAMP ~= "xerath" end
+    function L.melee() return not kit().ranged end
     -- bonus AD in League units for the damage cache: items, Sterak's 50% base AD
     function LI.bonusAd() return LI.stat("ad") + (L.has(3053) and 0.5 * L.baseAd() or 0) end
     function L.bonusAdNow(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - L.baseAd()) end
@@ -4502,7 +4546,7 @@ do
         L.gold = L.gold - cost
         LI.changed = true
         -- League: new max health comes with the same current health (Pyke's turns into AD instead)
-        if CHAMP ~= "pyke" and LI.itemHp() > hpBefore then H.hp = H.hp + LI.itemHp() - hpBefore end
+        if not kit().hpToAd and LI.itemHp() > hpBefore then H.hp = H.hp + LI.itemHp() - hpBefore end
         log("bought", it.name, "for", cost, "| gold", math.floor(L.gold))
         return 0
     end
@@ -4620,7 +4664,7 @@ do
     function LI.mitigate(player, dmg, flags)
         L.lastHurt = game:GetFrameCount()
         if #L.inv == 0 then return dmg end
-        local r = L.RES[CHAMP] or L.RES.aatrox
+        local r = kit().res or L.RES[CHAMP] or L.RES.aatrox
         local magic = (flags or 0) & L.MAGIC_FLAGS ~= 0
         local base = magic and (r[3] + r[4] * (A.level - 1)) or (r[1] + r[2] * (A.level - 1))
         local bonus = LI.stat(magic and "mr" or "armor")
@@ -4675,9 +4719,8 @@ do
 
     -- ability casts: any of the champion's cooldowns starting counts (Spellblade)
     function L.abilityCds()
-        if CHAMP == "pyke" and A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end
-        if CHAMP == "kogmaw" and A.KG then return A.KG.Q and A.KG.Q.cd or 0, A.KG.W and A.KG.W.cd or 0, A.KG.E and A.KG.E.cd or 0, A.KG.R and A.KG.R.cd or 0 end
-        if CHAMP == "xerath" and A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end
+        local k = kit()
+        if k.cds then return k.cds() end
         return A.Q.cd, A.W.cd, A.E.cd, A.R.cd
     end
 
@@ -4990,7 +5033,7 @@ local function onRender()
     if on ~= lastAatroxState then
         lastAatroxState = on
         log("League controls", on and "ON" or "OFF", "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
-            "| Aatrox id =", AATROX, "| Pyke id =", PYKE, "| forced =", forceChamp)
+            "| Aatrox id =", AATROX, "| forced =", forceChamp)
     end
     if native and on then
         if game:IsPaused() then return end
@@ -5039,7 +5082,7 @@ local function onRender()
         LI.draw(player)   -- item stands, inventory, gold
         return
     end
-    Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", Pyke id " .. PYKE .. ", you are type " .. player:GetPlayerType()
+    Isaac.RenderText("IsaacLeague: Aatrox id " .. AATROX .. ", you are type " .. player:GetPlayerType()
         .. (on and " [Aatrox controls]" or ""), 50, 30, 1, 1, 1, 0.6)
     Isaac.RenderText(native and native.status() or "native layer not installed (sprites)", 50, 42, 1, 1, 1, 0.6)
     if not on then return end
@@ -5109,14 +5152,14 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     -- fresh level 1 kit before loadRun reads it: only save once the run has started.
     if runStarted and isAatrox(getPlayer()) then saveRun() end
     A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
-    if A.KG then KG.newRoom(getPlayer()) end
-    if A.XR then XR.newRoom(getPlayer()) end
+    local k = KITS[CHAMP]
+    if k and k.newRoom and not k.newRoomLate then k.newRoom(getPlayer()) end
     S.inTransition = false
     LI.newRoom()   -- League gold on boss clears
     S.action, S.swing = nil, nil
     FXL = {}
     clearVfx()
-    if A.PK then PY.newRoom(getPlayer()) end   -- after the clear: it remakes camouflage's look
+    if k and k.newRoom and k.newRoomLate then k.newRoom(getPlayer()) end   -- after the clear: Pyke remakes camouflage's look
     A.P.readyFx, A.P.activateFx, A.R.speedFx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
 end, "newRoom")
 addCallback(ModCallbacks.MC_POST_NEW_LEVEL, function() S.levelFade = true end, "newLevel")   -- see onRender
@@ -5133,7 +5176,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     LI.start(continued, continued and readSave() or nil)
     runStarted = true
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
-        "| Aatrox id used =", AATROX, "| Pyke id =", PYKE, "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
+        "| Aatrox id used =", AATROX, "| champions =", #ROSTER, "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
         "| autoaatrox =", autoAatrox)
     if AATROX < 0 then
         log("Aatrox character not registered: content/players.xml was not loaded or was rejected")
@@ -5161,8 +5204,7 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
         S.greet = S.greet - 1
         if S.greet <= 0 then
             S.greet = nil
-            local greet = { pyke = "vo_Pyke_Move2DFirst", kogmaw = "vo_KogMaw_Laugh3DGeneral", xerath = "vo_Xerath_Move2DStandard" }
-            if isAatrox(getPlayer()) then vo(greet[CHAMP] or "vo_Aatrox_FirstEncounter3DGeneral") end
+            if isAatrox(getPlayer()) then vo(kit().greet or ("vo_" .. cname() .. "_FirstEncounter3DGeneral")) end
         end
     end
     if pendingRestart then
@@ -5177,14 +5219,14 @@ addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
     -- wrong stack slot and crashes (isaac-ng.exe RVA 0x1dc73d). print() shows it in the console instead.
     local function say(msg) print(msg); log(msg) end
     log("console command:", cmd, params)
-    if cmd == "aatrox" or cmd == "pyke" or cmd == "kogmaw" or cmd == "xerath" then
+    if KITS[cmd] then
         forceChamp = forceChamp ~= cmd and cmd or nil
         reset()
         say(cmd .. " controls " .. (forceChamp and "on" or "off"))
     elseif cmd == "sndtest" then   -- sndtest <League sound name>: play it and report its id
         local name = params ~= "" and params or "sfx_Aatrox_AatroxQ1_OnCast_all"
         local id = play(name)
-        say(name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and SFX:IsPlaying(id)))
+        say(name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and S.sndPlaying(id)))
     elseif cmd == "campitch" then   -- tune the model camera's elevation live: campitch 56 (no number: back to default)
         if native and native.camera then native.camera(tonumber(params)) end
         say("model camera pitch " .. (tonumber(params) and params or "default"))

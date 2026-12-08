@@ -1,15 +1,17 @@
-"""Pull a champion's League sound effects and voice lines into the mod as Isaac sounds.
+"""Pull a champion's League sound effects and voice lines into the mod.
 
 Reads your own extracted League files (scripts/extract_league.py, plus the champion's <locale> voice WAD, which this
-script extracts if needed) and writes, all git-ignored:
-  * mod/resources/sfx/generated/<champ>/<event>_<n>.wav   16-bit PCM, one file per variation
-  * mod/resources/sfx/generated/<champ>/sounds.part.xml   this champion's <sound> entries
-  * mod/content/sounds.xml                                 every generated/*/sounds.part.xml joined into one file
+script extracts if needed) and writes, git-ignored:
+  * mod/resources/gfx/generated/<champ>_sfx.pak   every event's variations as Ogg Vorbis, played by the native layer
+                                                  (native/audio.cpp) only while that champion runs
 
---shared does the same for League's shared HUD/gameplay sounds (level-up, skill level-up click, death, respawn) from
-Maps/Shipping/Common.wad.client, into generated/shared/.
+Isaac loads every sound in content/sounds.xml at startup (32-bit, so a few hundred MB at most), which can't hold 170
+champions; the pak is loaded only for the champion being played. Only --shared still writes Isaac sounds:
+  * mod/resources/sfx/generated/shared/<event>_<n>.wav + sounds.part.xml, joined into mod/content/sounds.xml
+League's shared HUD/gameplay sounds (level-up, skill level-up click, death, respawn) from Common.wad.client.
 
-In Lua: Isaac.GetSoundIdByName("sfx_Aatrox_AatroxQ1_OnCast_all") (the League event name without "Play_").
+In Lua: play("sfx_Aatrox_AatroxQ1_OnCast_all") (the League event name without "Play_"); main.lua asks the native
+layer first and falls back to Isaac's sounds.xml.
 
 How League's audio is laid out (Wwise):
   * <champ>_base_sfx_events.bnk / _vo_events.bnk : HIRC objects. Event -> Action(s) -> Sound or a container of
@@ -330,6 +332,36 @@ def main_shared(args):
     print(f"{done} shared sounds written to {out_dir} ({failed} variations failed)")
 
 
+def write_pak(jobs, path):
+    """jobs: [(event name, [(wem id, bytes)])] -> <champ>_sfx.pak (format in native/audio.cpp)."""
+    from wem2ogg import wem_to_ogg
+    events, failed = [], 0
+    for name, wems in jobs:
+        oggs = []
+        for wid, data in wems[:MAX_VARIATIONS]:
+            try:
+                oggs.append(wem_to_ogg(data))
+            except Exception as e:   # noqa: BLE001  (Opus or unusual wems: skip that variation)
+                failed += 1
+                print("  could not convert", name, wid, type(e).__name__, e)
+        if oggs:
+            events.append((name[len("Play_"):], oggs))
+    head = bytearray(b"LSFX" + struct.pack("<II", 1, len(events)))
+    for name, oggs in events:
+        nb = name.encode()
+        head += struct.pack("<H", len(nb)) + nb + struct.pack("<H", len(oggs)) + bytes(8 * len(oggs))
+    blob, off, pos = bytearray(), len(head), 12
+    for name, oggs in events:
+        pos += 2 + len(name.encode()) + 2
+        for o in oggs:
+            struct.pack_into("<II", head, pos, off + len(blob), len(o))
+            blob += o
+            pos += 8
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(head) + bytes(blob))
+    return len(events), failed
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", default="aatrox")
@@ -362,10 +394,6 @@ def main():
         banks.append((hirc(vo["events.bnk"].read_bytes()), wpk_media(vo["audio.wpk"].read_bytes())))
 
     names = event_names(champ_dir, champ)
-    out_dir = REPO / "mod" / "resources" / "sfx" / "generated" / champ
-    if not args.list:
-        shutil.rmtree(out_dir, ignore_errors=True)
-        out_dir.mkdir(parents=True, exist_ok=True)
     jobs = []
     for name in names:
         eid = fnv1(name)
@@ -375,12 +403,18 @@ def main():
                 if wems:
                     jobs.append((name, wems))
                 break
-    xml, done, failed = convert(jobs, out_dir, args.list)
     if args.list:
+        for name, wems in jobs:
+            print(f"{name[len('Play_'):]}: {len(wems)}")
         return
-    (out_dir / "sounds.part.xml").write_text("\n".join(xml) + "\n")
-    write_sounds_xml()
-    print(f"{done} sounds written to {out_dir} ({failed} variations failed)")
+    pak = REPO / "mod" / "resources" / "gfx" / "generated" / f"{champ}_sfx.pak"
+    done, failed = write_pak(jobs, pak)
+    # the old Isaac-sound output for this champion, if an earlier version of this script made it
+    old = REPO / "mod" / "resources" / "sfx" / "generated" / champ
+    if old.is_dir():
+        shutil.rmtree(old)
+        write_sounds_xml()
+    print(f"{done} sounds written to {pak} ({pak.stat().st_size / 1e6:.1f} MB, {failed} variations failed)")
 
 
 if __name__ == "__main__":
