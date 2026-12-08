@@ -185,6 +185,8 @@ def spell_block(key, slot_obj, clips, resolver, unknown, champ):
     if ct:
         fields.append(f"cast = {num(ct)}")
     anm = clip_anm(clips, sp.get("mAnimationName"))
+    if anm and anm not in anim_lengths(champ):   # Blitzcrank's Spell3 clip names an .anm that isn't shipped
+        anm = None
     if anm:
         fields.append(f'anim = "{anm}"')
     for src, dst in (("castRange", "range"), ("castRadius", "radius"), ("mLineWidth", "width"), ("castConeAngle", "angle")):
