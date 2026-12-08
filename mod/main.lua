@@ -1239,7 +1239,7 @@ end
 
 function autoReach(player, t)
     local k = kit()
-    if k.range then return lu(k.range(player)) + t.Size + player.Size end
+    if k.range then return lu(k.range(player, t)) + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
     return r + t.Size + player.Size
@@ -3430,7 +3430,7 @@ champion("xerath", {
 --                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, maxMana(base), haste(key) -> extra AH, critBonus() -> crit chance,
 --                        resource() -> cur, max (a bar other than mana), minHp(player) -> League HP floor, freeCast() -> no costs,
 --                        onLethal(player) -> true holds off death (then T.finishDeath), ignoreHit(player, ...),
---                        mitigate(player, dmg, flags, source) -> dmg, range(player), reset(), newRoom(player),
+--                        mitigate(player, dmg, flags, source) -> dmg, range(player, r, target), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 --                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
 --                        autoMissile(sw) -> the auto's missile effect, launchAuto(player, sw) -> fires the attack itself
@@ -4409,10 +4409,10 @@ function T.define(key, def)
             if em and em.anim then return em.anim, em.snd or (at_.snd or {})[1] end
             return list[i] or (def.anims and def.anims.idle), (at_.snd or {})[i] or ("sfx_" .. (def.event or key) .. "_BasicAttack")
         end,
-        range = function(player)
+        range = function(player, t)
             local r = b.range
             if A.K and A.K.empower and A.K.empower.spec.range then r = r + val(A.K.empower.spec.range, A.K.empower.ctx.rank) end
-            if hooks.range then r = hooks.range(T, player, r) or r end
+            if hooks.range then r = hooks.range(T, player, r, t) or r end
             return r
         end,
         locomotion = function(moving)
