@@ -305,7 +305,7 @@ def stats(champ):
 def idle_anim(champ):
     """The .anm the champion stands in (Idle1 clip; some name it RAW_Idle1 or Idle_Base)."""
     clips = {k.lower(): v for k, v in anim_clips(champ).items()}
-    for k in ("idle1", "raw_idle1", "idle_base", "idle1_base", "idlebase", "idle", "idlevariant1"):   # Dr. Mundo: IdleVariant1, Xin Zhao: IdleBase
+    for k in ("idle1", "raw_idle1", "idle_base", "idle1_base", "idlebase", "idle", "idlevariant1", "idle_loop"):   # Dr. Mundo: IdleVariant1, Xin Zhao: IdleBase, Swain: Idle_Loop
         if k in clips:
             return clips[k]
     anims = model_dir(champ) / "animations"
