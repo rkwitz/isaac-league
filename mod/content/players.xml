@@ -121,4 +121,5 @@
 	<player name="Nunu" skin="league_blank.png" portrait="nunu_portrait.png" bigportrait="nunu_bigportrait.png" nameimage="nunu_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Ornn" skin="league_blank.png" portrait="ornn_portrait.png" bigportrait="ornn_bigportrait.png" nameimage="ornn_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Rell" skin="league_blank.png" portrait="rell_portrait.png" bigportrait="rell_bigportrait.png" nameimage="rell_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Qiyana" skin="league_blank.png" portrait="qiyana_portrait.png" bigportrait="qiyana_bigportrait.png" nameimage="qiyana_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
