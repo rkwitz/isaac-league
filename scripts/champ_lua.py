@@ -260,7 +260,8 @@ def attack_block(champ, clips, resolver):
     rec, cb = ci.record(champ), ci.champ_bin(champ)
     ev = champ_event(champ)
     names = [(rec.get("basicAttack") or {}).get("mAttackName") or f"{ev}BasicAttack"]
-    names += [a.get("mAttackName") for a in rec.get("extraAttacks", []) or [] if a.get("mAttackName")]
+    names += [a.get("mAttackName") for a in rec.get("extraAttacks", []) or [] if a.get("mAttackName")
+              and "tower" not in a.get("mAttackName").lower()]   # turret-only attacks (Jax's AttackTower)
     crits = [a.get("mAttackName") for a in rec.get("critAttacks", []) or [] if a.get("mAttackName")]
     by_name = {}
     for k, v in cb.items():
