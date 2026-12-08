@@ -20,7 +20,7 @@ SMOKE = REPO / "scripts" / "smoke"
 
 # charged or multi-press spells: how long to hold each key, how many recasts (champion key -> {key: frames})
 HOLD = {"xerath": {"Q": 40}, "pyke": {"Q": 30}, "vi": {"Q": 30}, "sion": {"Q": 40}}
-RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}, "renekton": {"E": 1}, "riven": {"Q": 2, "R": 1}, "jarvaniv": {"R": 1}, "leesin": {"Q": 1, "W": 1, "E": 1}, "galio": {"W": 1}, "nocturne": {"R": 1}, "ahri": {"R": 2}, "lucian": {"R": 1}, "lissandra": {"E": 2}, "viktor": {"R": 1}, "akali": {"E": 1, "R": 1}, "swain": {"E": 1, "R": 1}, "urgot": {"W": 1}, "ziggs": {"W": 1}, "sion": {"R": 1}, "draven": {"R": 1}, "jhin": {"R": 4}}
+RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}, "renekton": {"E": 1}, "riven": {"Q": 2, "R": 1}, "jarvaniv": {"R": 1}, "leesin": {"Q": 1, "W": 1, "E": 1}, "galio": {"W": 1}, "nocturne": {"R": 1}, "ahri": {"R": 2}, "lucian": {"R": 1}, "lissandra": {"E": 2}, "viktor": {"R": 1}, "akali": {"E": 1, "R": 1}, "swain": {"E": 1, "R": 1}, "urgot": {"W": 1}, "ziggs": {"W": 1}, "sion": {"R": 1}, "draven": {"R": 1}, "jhin": {"R": 4}, "thresh": {"Q": 1}}
 
 
 GEN = REPO / "mod" / "resources" / "gfx" / "generated"

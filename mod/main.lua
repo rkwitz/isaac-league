@@ -3506,6 +3506,10 @@ function T.moveVfx(id, pos, dir)
     local v = id and VFX[id]
     if v then v.pos, v.left = pos, frames(1); if dir then v.dir = dir end end
 end
+function T.aimVfx(id, pos)   -- moves a beam's far end (a hook's rope following its head); keep calling each frame
+    local v = id and VFX[id]
+    if v then v.targetPos, v.left = pos, frames(1) end
+end
 function T.keepVfx(id, sec)   -- a world effect Lua keeps on its spot this much longer
     local v = id and VFX[id]
     if v then v.left = math.max(v.left, frames(sec)) end
