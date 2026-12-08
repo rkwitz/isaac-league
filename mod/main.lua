@@ -3645,6 +3645,11 @@ end
 local function ref() return EntityRef(getPlayer()) end
 function T.stun(e, sec) if not e.isGrid and e:Exists() then e:AddFreeze(ref(), frames(sec)) end end
 T.root = T.stun   -- Isaac's monsters can't be held in place and still act: a freeze is the nearest
+-- a monster's current and max health in League HP (Fiddlesticks' Q takes % current health)
+function T.leagueHp(e)
+    local hpUnit = DMG_PER_LEAGUE * C.damageScale
+    return e.HitPoints / hpUnit, e.MaxHitPoints / hpUnit
+end
 -- frac of the target's missing health (Kayle's E); cap in League damage against everything but champions
 function T.missingHpDamage(player, e, frac, kind, cap)
     if e.isGrid or not e:Exists() then return 0 end

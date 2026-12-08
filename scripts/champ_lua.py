@@ -390,7 +390,7 @@ def generate(champ):
     death = cl.get("death")
     lines.append("    anims = {")
     # League blends between run clips by move speed (ParametricClipData); pick the one made for the base speed
-    runs = [a for a in lens if re.search(r"_run(_[a-z]+)?$", a) and "haste" not in a and "slow" not in a]
+    runs = [a for a in lens if re.search(r"_run(_[a-z]+)?$", a) and "to_run" not in a and "haste" not in a and "slow" not in a]
     best = None
     for r in ([run] if run else []) + [a for a in runs if a != run]:
         v = run_speed(champ, r)
