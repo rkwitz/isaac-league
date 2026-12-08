@@ -3475,6 +3475,8 @@ T.log, T.logOnce, T.fx, T.vfxStop, T.vfxKill, T.vo = log, logOnce, fx, vfxStop, 
 T.enemiesNear, T.validTarget, T.isChampion, T.midHeight, T.isFire = enemiesNear, validTarget, isChampion, midHeight, isFire
 T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knockUp, heal, playAction, speedCache
 T.H, T.S, T.A = H, S, A
+T.mod = mod   -- for a kit that needs one of Isaac's own callbacks (Zoe: active items count as summoner spells)
+function T.champ() return CHAMP end
 function T.airborne(e)   -- the knock-up an enemy is in (Yasuo's Last Breath), or nil
     local h0 = GetPtrHash(e)
     for _, h in ipairs(A.hops) do if h.left > 0 and h.e:Exists() and GetPtrHash(h.e) == h0 then return h end end
