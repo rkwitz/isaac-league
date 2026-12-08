@@ -135,4 +135,5 @@
 	<player name="Aphelios" skin="league_blank.png" portrait="aphelios_portrait.png" bigportrait="aphelios_bigportrait.png" nameimage="aphelios_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="AurelionSol" skin="league_blank.png" portrait="aurelionsol_portrait.png" bigportrait="aurelionsol_bigportrait.png" nameimage="aurelionsol_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Aurora" skin="league_blank.png" portrait="aurora_portrait.png" bigportrait="aurora_bigportrait.png" nameimage="aurora_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Hwei" skin="league_blank.png" portrait="hwei_portrait.png" bigportrait="hwei_bigportrait.png" nameimage="hwei_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

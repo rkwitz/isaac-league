@@ -72,8 +72,9 @@ spawnWave()
 
 local hold = DRIVE_HOLD or {}       -- per key: frames to hold (charged spells)
 local recast = DRIVE_RECAST or {}   -- per key: extra presses after the first (multi-cast spells)
+local seq = DRIVE_SEQ or { "Q", "W", "E", "R" }   -- per kit: another key order (forced tests)
 for round = 1, 3 do
-    for _, k in ipairs({ "Q", "W", "E", "R" }) do
+    for _, k in ipairs(seq) do
         local t = target()
         PLAYER.Position = t.Position + Vector(-50, 0)   -- in reach, so melee kits and self-centred spells land too
         MOCK.mousePos = t.Position

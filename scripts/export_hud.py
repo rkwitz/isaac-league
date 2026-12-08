@@ -96,6 +96,13 @@ CHAMP_HUD = Derived(hud_cfg, {
                   **{f"e_{g}": f"{g}_l.dds" for g in ("calibrum", "severum", "gravitum", "infernum", "crescendum")}},
         "indicators": {}, "fx": [],
     },
+    # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
+    "hwei": {
+        "portrait": "hwei_circle_0.tex",
+        "icons": {"passive": "hweipassive.dds", **{k: f"hwei{k}.dds" for k in ("q", "w", "e", "r", "washbrush",
+                  "qq", "qw", "qe", "wq", "ww", "we", "eq", "ew", "ee")}},
+        "indicators": {}, "fx": [],
+    },
 })
 
 FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",
