@@ -87,6 +87,15 @@ CHAMP_HUD = Derived(hud_cfg, {
         # the beam runs left-right in League; turned so its length runs along v like the others
         "rotate": ["q_beam", "q_beamenergy"],
     },
+    # Aphelios: Q shows the main-hand weapon's ability, E the off-hand weapon (hooks.icon picks them)
+    "aphelios": {
+        "portrait": "aphelios_circle_0.tex",
+        "icons": {"passive": "apheliosp.dds", "q": "q_calibrum.dds", "w": "apheliosw.dds", "e": "severum_l.dds",
+                  "r": "apheliosr.dds",
+                  **{f"q_{g}": f"q_{g}.dds" for g in ("calibrum", "severum", "gravitum", "infernum", "crescendum")},
+                  **{f"e_{g}": f"{g}_l.dds" for g in ("calibrum", "severum", "gravitum", "infernum", "crescendum")}},
+        "indicators": {}, "fx": [],
+    },
 })
 
 FX = ["q_ground_crack_01", "q_ground_crack_03", "q_ground_marks2", "q_impact_swipe", "q_cone_hit", "q_hit_burst",

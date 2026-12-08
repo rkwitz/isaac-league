@@ -4091,7 +4091,8 @@ function T.cast(key, player, aim)
     local K_ = A.K
     local st = K_.s[key]
     local rank = A.rank[key]
-    if not sp or rank == 0 or T.locked() then return false end
+    -- def.ranks.free: keys castable before their first rank (Aphelios ranks stats, not abilities)
+    if not sp or (rank == 0 and not (def.ranks and def.ranks.free and def.ranks.free[key])) or T.locked() then return false end
     if sp.recast and st.recast then return sp.recast(T, st.recast, player, aim) end
     if st.cd > 0 then return false end
     if sp.charges and (st.charges or 0) <= 0 then return false end
@@ -5201,7 +5202,7 @@ local function drawHud(player)
         champMana())
     local function flags(k, extra)
         local f = extra or 0
-        if A.rank[k] == 0 then f = f | 2 end
+        if A.rank[k] == 0 and not (KITS[CHAMP] and KITS[CHAMP].def and KITS[CHAMP].def.ranks and (KITS[CHAMP].def.ranks.free or {})[k]) then f = f | 2 end
         if canRankUp(k) then f = f | 4 end
         return f
     end
