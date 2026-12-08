@@ -65,6 +65,9 @@ def part_expr(p, unknown):
                                             num(b.get("mAdditionalBonusAtThisLevel", 0)))
                         for b in p.get("mBreakpoints", []) or [])
         return f'T.breakpoints({num(p.get("mLevel1Value", 0))}, {num(p.get("mInitialBonusPerLevel", 0))}, {{ {bps} }})'
+    if t == "ByCharLevelFormulaCalculationPart":   # one value per champion level
+        vals = p.get("values") or []
+        return "T.levelTable({ " + ", ".join(num(x) for x in vals[:18]) + " })"
     if t == "ProductOfSubPartsCalculationPart":
         return f'({part_expr(p.get("mPart1", {}), unknown)}) * ({part_expr(p.get("mPart2", {}), unknown)})'
     if t == "SumOfSubPartsCalculationPart":
@@ -430,7 +433,9 @@ def generate(champ):
             pas_obj = v
     if not pas_obj:   # no passiveLuaName (e.g. Master Yi): the spell named <Champ>Passive
         for k, v in cb.items():
-            if k.split("/")[-1].lower() in (champ.lower() + "passive", champ.lower() + "p") and isinstance(v, dict) and v.get("mSpell"):
+            n_ = k.split("/")[-1].lower()
+            if (n_ in (champ.lower() + "passive", champ.lower() + "p")
+                    or (n_.startswith(champ.lower()) and n_.endswith("passive"))) and isinstance(v, dict) and (v.get("mSpell") or {}).get("DataValues"):
                 pas_obj = v
     if not pas_obj and pas_name:   # else the spell carrying the passive's name (Darius: DariusHemoMarker)
         for k, v in cb.items():

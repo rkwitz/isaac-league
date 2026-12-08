@@ -4074,7 +4074,7 @@ local function launchAuto(player, sw)
     local at_ = D().attack
     local ms = at_.missile
     local hooks = D().hooks or {}
-    play(sw.snd .. "_OnMissileLaunch", 0.8)
+    playKnown(sw.snd .. "_OnMissileLaunch", 0.8)
     local ctx = { player = player, rank = 0, sp = {}, key = "A" }
     local key = hooks.autoMissile and hooks.autoMissile(T, sw) or ms.vfx
     launch(ctx, { target = sw.target, speed = ms.speed or 1500, vfx = key, height = ms.height or 70,
