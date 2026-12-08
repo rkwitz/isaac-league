@@ -318,6 +318,9 @@ def select_cfg(champ):
     if not sq:
         c = sorted(hud.glob(f"{champ}_square*.tex"))
         sq = c[0].name if c else None
+    if not sq:   # named after the champion's title instead (Zilean: chronokeeper_square.tex)
+        c = sorted(hud.glob("*_square.tex")) or sorted(hud.glob("*_square*.tex"))
+        sq = c[0].name if c else None
     r = record(champ)
     pas_name = text(r.get("passiveName", "")) or "Passive"
     idle = idle_anim(champ)
