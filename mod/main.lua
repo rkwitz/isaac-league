@@ -3480,6 +3480,7 @@ T.firstInLine, T.knockUp, T.heal, T.playAction, T.speedCache = firstInLine, knoc
 T.H, T.S, T.A = H, S, A
 T.mod = mod   -- for a kit that needs one of Isaac's own callbacks (Zoe: active items count as summoner spells)
 function T.champ() return CHAMP end
+function T.kitDef(key) local k = KITS[key]; return k and k.def end   -- another champion's kit (Sylas casts their ultimates)
 function T.airborne(e)   -- the knock-up an enemy is in (Yasuo's Last Breath), or nil
     local h0 = GetPtrHash(e)
     for _, h in ipairs(A.hops) do if h.left > 0 and h.e:Exists() and GetPtrHash(h.e) == h0 then return h end end

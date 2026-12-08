@@ -34,6 +34,14 @@ _hashes()   # before anything imports cdtb, which reads it once on import
 
 # Extra models a champion's kit draws (pets, clones, props): name -> (the champion whose files hold it, its folder under
 # data/characters and assets/characters). export_model.py --champ annie_tibbers writes annie_tibbers.l3d.
+# Spells a kit casts with another champion's League effects, sounds and icon (scripts/borrow_assets.py copies them
+# into its packs): Sylas's Hijack steals these ultimates.
+BORROW = {
+    "sylas": {**{c: ["R"] for c in ("garen", "ezreal", "lux", "malphite", "veigar", "sona", "ashe", "jinx",
+                                    "darius", "leona", "ziggs")},
+              "amumu": ["R", "Amumu_P_Shred_Maintain"]},
+}
+
 PETS = {
     "annie_tibbers": ("annie", "annietibbers"),
     "kindred_wolf": ("kindred", "kindredwolf"),
@@ -370,6 +378,7 @@ def idle_anim(champ):
     found = found or (sorted(p.stem for p in anims.glob("*idle_passive.anm")) if anims.is_dir() else [])   # Lee Sin (hashed clip names)
     found = found or (sorted(p.stem for p in anims.glob("*idle[0-9].anm")) if anims.is_dir() else [])   # Seraphine: no idle1, idle2 is the base
     found = found or ([p.stem for p in anims.glob("idle.anm")] if anims.is_dir() else [])   # Samira: hashed clip names, plain idle.anm
+    found = found or ([p.stem for p in anims.glob(f"{champ}_idle.anm")] if anims.is_dir() else [])   # Sylas: sylas_idle.anm
     return found[0] if found else f"{champ}_idle1"
 
 

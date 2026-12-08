@@ -25,7 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from champ_info import PLAYERS, REF, record, roster, select_cfg  # noqa: E402
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent
-STEPS = ["extract", "model", "hud", "vfx", "sounds", "players", "select"]
+STEPS = ["extract", "model", "hud", "vfx", "sounds", "borrow", "players", "select"]
 
 
 def run(*cmd):
@@ -75,6 +75,10 @@ def main():
             run(SCRIPTS / "export_vfx.py", "--champ", champ)
         if "sounds" in steps:
             run(SCRIPTS / "extract_sounds.py", "--champ", champ, "--league", args.league)
+        if "borrow" in steps:   # other champions' effects and sounds its kit casts (Sylas: champ_info.BORROW)
+            from champ_info import BORROW
+            if champ in BORROW:
+                run(SCRIPTS / "borrow_assets.py", "--champ", champ)
         if "players" in steps:
             add_player(champ)
     if "select" in steps:
