@@ -18,10 +18,10 @@ REPO = ci.REPO
 OUT = REPO / "mod" / "champions"
 
 # GameCalculation stats (mStat): what Isaac has of each. Bonus forms (mStatFormula 2) where they differ.
-STAT = {0: "T.ap()", 2: "T.totalAd()", 12: "T.maxHp()", 11: "T.maxHp()", 8: "T.crit()", 9: "T.critDamage()",
-        3: "T.bonusAs()", 6: "T.ms()"}
-BONUS = {0: "T.ap()", 2: "T.bonusAd()", 12: "T.bonusHp()", 11: "T.bonusHp()", 8: "T.crit()", 9: "T.critDamage()",
-         3: "T.bonusAs()", 6: "T.bonusMs()"}
+STAT = {0: "T.ap()", 1: "T.armor()", 2: "T.totalAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 5: "T.mr()", 6: "T.ms()",
+        8: "T.crit()", 9: "T.critDamage()", 11: "T.maxHp()", 12: "T.maxHp()"}
+BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 5: "T.bonusMr()",
+         6: "T.bonusMs()", 8: "T.crit()", 9: "T.critDamage()", 11: "T.bonusHp()", 12: "T.bonusHp()"}
 
 
 def num(x):

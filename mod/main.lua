@@ -3496,6 +3496,11 @@ function T.totalAd(player) return ad(player or getPlayer()) / DMG_PER_LEAGUE end
 function T.bonusAd(player) return math.max(0, T.totalAd(player) - T.baseAd()) end
 function T.ap(player) return T.bonusAd(player) end   -- no ability power in Isaac
 function T.maxHp(player) return maxHp(player or getPlayer()) end
+-- armor and magic resist: the champion's own by level (Isaac's balance is tuned to it) plus items and buffs
+function T.bonusArmor() return LI.stat("armor") + buffSumLate("armor") end
+function T.bonusMr() return LI.stat("mr") + buffSumLate("mr") end
+function T.armor() local b = D().base; return (b.armor or 30) + (b.armorLvl or 4) * (charLevel() - 1) + T.bonusArmor() end
+function T.mr() local b = D().base; return (b.mr or 30) + (b.mrLvl or 1.3) * (charLevel() - 1) + T.bonusMr() end
 function T.crit() return math.min(1, LI.stat("crit")) end
 function T.critDamage() return 0.75 + LI.stat("critDmg") end
 function T.bonusAs() return LI.stat("as") + buffSumLate("as") end
@@ -3637,7 +3642,7 @@ local function recache()
     player:EvaluateItems()
 end
 T.recache = recache
-function T.buff(name, b)
+function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr (flat), seconds, decay, onEnd }
     local K_ = A.K
     b.total = frames(b.seconds or 1)
     b.left = b.total
@@ -4346,6 +4351,14 @@ function T.define(key, def)
         mitigate = function(player, dmg, flags)   -- damage reduction buffs (dr: a fraction), then the kit's own
             local dr = math.min(0.9, buffSum("dr"))
             dmg = dmg * (1 - dr)
+            -- armor / magic resist from buffs, like the items' (League's 100 / (100 + resist), relative to his own)
+            local magicFlags = (DamageFlag.DAMAGE_LASER or 0) | (DamageFlag.DAMAGE_EXPLOSION or 0) | (DamageFlag.DAMAGE_FIRE or 0)
+            local stat = ((flags or 0) & magicFlags ~= 0) and "mr" or "armor"
+            local extra = buffSum(stat)
+            if extra > 0 then
+                local total = stat == "mr" and T.mr() or T.armor()
+                dmg = dmg * (100 + total - extra) / (100 + total)
+            end
             if hooks.mitigate then dmg = hooks.mitigate(T, player, dmg, flags) or dmg end
             return dmg
         end,

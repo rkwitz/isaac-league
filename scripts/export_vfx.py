@@ -173,8 +173,8 @@ def main():
     def tex(asset):
         if asset in tex_index:
             return tex_index[asset]
-        p = wad_path(wad, asset)
-        if p is None:
+        p = wad_path(wad, asset) if asset else None   # an empty texture name: the emitter draws without one
+        if p is None or not p.is_file():
             absent.add(asset)
             return -1
         try:
