@@ -73,7 +73,7 @@ Difficulty = enum(); LevelCurse = enum(); RoomShape = enum(); ActionTriggers = e
 ---------------------------------------------------------------------------------------------- entities
 local nextIndex = 1
 local ENTS = {}
-local E = {}
+local E = { SpawnerEntity = false }   -- nothing spawned the mock entities
 E.__index = function(t, k)
     local v = rawget(E, k)
     if v ~= nil then return v end
