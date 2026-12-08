@@ -61,6 +61,7 @@ PETS = {
     "lulu_critter": ("lulu", "lulupolymorphcritter"),                 # Whimsy's polymorph
     "illaoi_tentacle": ("illaoi", "illaoiminion"),                    # the tentacles
     "maokai_sapling": ("maokai", "maokaisproutling"),                 # Sapling Toss
+    "ivern_daisy": ("ivern", "ivernminion"),                          # Daisy!
 }
 
 
