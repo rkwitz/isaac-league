@@ -142,7 +142,13 @@ def clip_anm(clips, name):
     if not name:
         return None
     c = {k.lower(): v for k, v in clips.items()}
-    return c.get(name.lower())
+    if name.lower() in c:
+        return c[name.lower()]
+    # clip names this patch's hash list doesn't know show up as {hash}: fall back to the .anm file named like the clip
+    # (Attack1 -> <champ>_2013_attack1.anm), if exactly one base-skin file ends that way
+    want = "_" + name.lower()
+    files = sorted({v for v in clips.values() if v.lower().endswith(want)})
+    return files[0] if len(files) == 1 else None
 
 
 def damage_guess(tip, calcs):
@@ -166,6 +172,8 @@ def spell_block(key, slot_obj, clips, resolver, unknown, champ):
     fields = []
     if "cooldownTime" in sp:
         fields.append(f"cd = {flat(sp['cooldownTime'])}")
+    else:
+        fields.append("cd = 10")   # not set in the bin: SpellDataResource's default (Meditate's live cooldown is 10)
     if "mana" in sp:
         fields.append(f"cost = {flat(sp['mana'])}")
     ct = sp.get("mCastTime", sp.get("spellCastTime"))
@@ -382,7 +390,8 @@ def generate(champ):
     lines.append(f'        idle = "{idle}", run = "{run}", death = "{death}", runSpeed = {num(rs or st["ms"])},'
                  + ("   -- the run clip's own speed (feet) x skin scale" if rs else "   -- TODO runSpeed: feet not found, base MS used"))
     # the spawn-in (recall arrival) clip: League's respawn, else the recall wind-down, else none (just the beam)
-    spawn = next((a for suf in ("_respawn", "_recall_winddown", "_recall_leadout") for a in lens if a.endswith(suf)), None)
+    spawn = cl.get("respawn") or cl.get("recall_winddown") or next(
+        (a for suf in ("_respawn", "_recall_winddown", "_recall_leadout") for a in lens if a.endswith(suf)), None)
     if spawn:
         lines.append(f'        spawn = "{spawn}",   -- played in the recall arrival beam')
     lines.append("        len = {")
@@ -418,6 +427,10 @@ def generate(champ):
     for k, v in cb.items():
         if lua_name and k.split("/")[-1] == lua_name and v.get("mSpell"):
             pas_obj = v
+    if not pas_obj:   # no passiveLuaName (e.g. Master Yi): the spell named <Champ>Passive
+        for k, v in cb.items():
+            if k.split("/")[-1].lower() == champ.lower() + "passive" and isinstance(v, dict) and v.get("mSpell"):
+                pas_obj = v
     lines.append("    passive = {")
     name_at = len(lines)
     if pas_obj:
