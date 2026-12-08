@@ -3651,7 +3651,13 @@ function T.buff(name, b)   -- b: { ms, as, ad, dr, armor, mr, hp (flat), seconds
     recache()
 end
 function T.hasBuff(name) return A.K and A.K.buffs[name] ~= nil end
-function T.endBuff(name) if A.K and A.K.buffs[name] then A.K.buffs[name] = nil; recache() end end
+function T.endBuff(name)   -- ends it now, with its onEnd
+    local b = A.K and A.K.buffs[name]
+    if not b then return end
+    A.K.buffs[name] = nil
+    recache()
+    if b.onEnd then b.onEnd(T, b) end
+end
 function buffSum(field)
     local s = 0
     for _, b in pairs(A.K and A.K.buffs or {}) do

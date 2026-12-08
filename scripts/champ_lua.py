@@ -430,7 +430,7 @@ def generate(champ):
             pas_obj = v
     if not pas_obj:   # no passiveLuaName (e.g. Master Yi): the spell named <Champ>Passive
         for k, v in cb.items():
-            if k.split("/")[-1].lower() == champ.lower() + "passive" and isinstance(v, dict) and v.get("mSpell"):
+            if k.split("/")[-1].lower() in (champ.lower() + "passive", champ.lower() + "p") and isinstance(v, dict) and v.get("mSpell"):
                 pas_obj = v
     lines.append("    passive = {")
     name_at = len(lines)
