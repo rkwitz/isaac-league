@@ -49,6 +49,9 @@ PETS = {
     "zyra_grasp": ("zyra", "zyragraspingplant"),                      # Vine Lasher (E)
     "zyra_seed": ("zyra", "zyraseed"),
     "kalista_sentinel": ("kalista", "kalistaspawn"),                  # Sentinel (W)
+    "azir_soldier": ("azir", "azirsoldier"),                          # Sand Soldier (W)
+    "azir_ultsoldier": ("azir", "azirultsoldier"),                    # Emperor's Divide (R)
+    "azir_sundisc": ("azir", "azirsundisc"),                          # Sun Disc (passive)
 }
 
 

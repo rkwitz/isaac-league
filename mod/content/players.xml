@@ -156,4 +156,5 @@
 	<player name="Nidalee" skin="league_blank.png" portrait="nidalee_portrait.png" bigportrait="nidalee_bigportrait.png" nameimage="nidalee_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Mordekaiser" skin="league_blank.png" portrait="mordekaiser_portrait.png" bigportrait="mordekaiser_bigportrait.png" nameimage="mordekaiser_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Zed" skin="league_blank.png" portrait="zed_portrait.png" bigportrait="zed_bigportrait.png" nameimage="zed_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Azir" skin="league_blank.png" portrait="azir_portrait.png" bigportrait="azir_bigportrait.png" nameimage="azir_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
