@@ -123,4 +123,5 @@
 	<player name="Rell" skin="league_blank.png" portrait="rell_portrait.png" bigportrait="rell_bigportrait.png" nameimage="rell_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Qiyana" skin="league_blank.png" portrait="qiyana_portrait.png" bigportrait="qiyana_bigportrait.png" nameimage="qiyana_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Skarner" skin="league_blank.png" portrait="skarner_portrait.png" bigportrait="skarner_bigportrait.png" nameimage="skarner_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Milio" skin="league_blank.png" portrait="milio_portrait.png" bigportrait="milio_bigportrait.png" nameimage="milio_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
