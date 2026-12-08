@@ -296,11 +296,12 @@ def stats(champ):
 def idle_anim(champ):
     """The .anm the champion stands in (Idle1 clip; some name it RAW_Idle1 or Idle_Base)."""
     clips = {k.lower(): v for k, v in anim_clips(champ).items()}
-    for k in ("idle1", "raw_idle1", "idle_base", "idle1_base", "idle"):
+    for k in ("idle1", "raw_idle1", "idle_base", "idle1_base", "idle", "idlevariant1"):   # Dr. Mundo: IdleVariant1
         if k in clips:
             return clips[k]
     anims = model_dir(champ) / "animations"
     found = sorted(p.stem for p in anims.glob("*idle1*.anm")) if anims.is_dir() else []
+    found = found or (sorted(p.stem for p in anims.glob("*idle01*.anm")) if anims.is_dir() else [])
     return found[0] if found else f"{champ}_idle1"
 
 
