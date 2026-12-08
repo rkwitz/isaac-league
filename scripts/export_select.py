@@ -34,7 +34,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from export_hud import load  # noqa: E402
 from render_champion import REPO  # noqa: E402
-from champ_info import Derived, roster, select_cfg, tally  # noqa: E402
+from champ_info import SELECT_PLAYER, Derived, roster, select_cfg, tally  # noqa: E402
 
 WORKSPACE = REPO.parent
 SQUARE = Derived(lambda c: select_cfg(c)["square"], {"aatrox": "aatrox_square.tex", "pyke": "pyke_square_0.tex", "kogmaw": "kogmaw_square_0.tex",
@@ -137,7 +137,7 @@ def ink_text(text, w, h, size, left=False):
     return im.resize((w, h), Image.LANCZOS)
 
 
-MENU_SHEET = (4096, 2048)   # Isaac's 480x752 menu page top-left; one 432x48 row of cells per champion around it
+MENU_SHEET = (512, 1024)   # Isaac's 480x752 menu page top-left; one 432x48 row of cells per entry under it
 COL_W, ROW_H = 448, 52
 ROWS_UNDER_PAGE = (MENU_SHEET[1] - ROW0) // ROW_H
 
@@ -184,8 +184,12 @@ def anm2(layers, anims, default):
     return "\n".join(out) + "\n"
 
 
-def menu_files(champs, arts):
-    """The three anm2 files the select screen needs, and their sheet."""
+def menu_files(entries):
+    """The three anm2 files the select screen needs, and their sheet. entries: dicts with title (the players.xml
+    name), name (shown on the page), art (square image), icon (passive icon image), item (passive name) and stats.
+    AB+ reads each of these files into a fixed table of 64 animations without a bounds check (isaac-ng.exe RVA 0xb6a0)
+    and crashes past it, so the wheel holds only Champion Select (native/proxy.cpp) and these files only its page."""
+    assert len(entries) <= 64, "AB+ crashes on a select-screen .anm2 with more than 64 animations"
     ref = WORKSPACE / "reference" / "isaac" / "resources" / "gfx" / "ui"
     page = ref / "main menu" / "charactermenu.png"
     vanilla_menu = (ref / "main menu" / "charactermenu.anm2").read_text(encoding="utf-8-sig")
@@ -194,18 +198,16 @@ def menu_files(champs, arts):
     isaac = re.search(r'<Animation Name="01_Isaac".*?</Animation>', vanilla_menu, re.S).group()
     layer_names = re.findall(r'<Layer Name="([^"]*)" Id="\d+"', vanilla_menu)
     menu, wheel, death = [], [], []
-    for i, champ in enumerate(champs):
+    for i, e in enumerate(entries):
         c = cells(i)
-        art = arts[champ]
-        sheet.alpha_composite(ink_text(NAME[champ], *c["name"][2:], 20), c["name"][:2])
+        art = e["art"]
+        sheet.alpha_composite(ink_text(e["name"], *c["name"][2:], 20), c["name"][:2])
         sheet.alpha_composite(wheel_face(art), c["wheel"][:2])
         sheet.alpha_composite(art.resize((32, 32), Image.LANCZOS), c["dport"][:2])
-        sheet.alpha_composite(ink_text(NAME[champ], *c["dname"][2:], 11), c["dname"][:2])
-        icon_file, item = PASSIVE[champ]
-        hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud" / "icons2d"
-        sheet.alpha_composite(load(hud / icon_file).resize((28, 28), Image.LANCZOS), (c["icon"][0] + 2, c["icon"][1] + 2))
-        sheet.alpha_composite(ink_text(item, *c["item"][2:], 16, left=True), c["item"][:2])
-        title = TITLE.get(champ, NAME[champ].capitalize())
+        sheet.alpha_composite(ink_text(e["name"], *c["dname"][2:], 11), c["dname"][:2])
+        sheet.alpha_composite(e["icon"].resize((28, 28), Image.LANCZOS), (c["icon"][0] + 2, c["icon"][1] + 2))
+        sheet.alpha_composite(ink_text(e["item"], *c["item"][2:], 16, left=True), c["item"][:2])
+        title = e["title"]
         # menu page: Isaac's own frames, with our name, icon and item name swapped in and Isaac's extra items hidden
         frames = []
         for lid in range(len(layer_names)):
@@ -219,9 +221,9 @@ def menu_files(champs, arts):
             swap = {"Name": "name", "Item Icon": "icon", "Item Name": "item"}.get(layer_names[lid])
             if swap:
                 crop, visible = c[swap], True
-            tally = STATS[champ].get(layer_names[lid])
-            if tally:
-                crop, visible = TALLY[tally] + (32, 32), True
+            if layer_names[lid] in ("Life Stat", "Speed Stat", "Power Stat"):
+                tally = e["stats"].get(layer_names[lid])
+                crop, visible = (TALLY[tally] + (32, 32), True) if tally else (crop, False)
             frames.append(frame(a["XPosition"], a["YPosition"], a["XPivot"], a["YPivot"], crop, visible))
         menu.append((title, frames))
         wheel.append((title, [frame(0, 0, 24, 24, c["wheel"])]))
@@ -264,7 +266,10 @@ def fit(im, w, h):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=roster())
+    ap.add_argument("--menu-only", action="store_true", help="only the picker faces and Champion Select's files")
     args = ap.parse_args()
+    if args.menu_only:
+        args.champ = []
     out = REPO / "mod" / "resources" / "gfx" / "generated" / "select"
     out.mkdir(parents=True, exist_ok=True)
     arts = {}
@@ -296,7 +301,41 @@ def main():
             name.alpha_composite(t, (x + (w - t.width) // 2, y + (h - t.height) // 2))
         name.save(out / f"{champ}_name.png")
         print("wrote", champ, "select art to", out)
-    menu_files(args.champ, arts)
+    champs = roster()
+    for champ in champs:   # the League picker's faces (main.lua's Champion Select), for every champion
+        if champ not in arts:
+            hud = WORKSPACE / "reference" / "league" / champ / "wad" / "assets" / "characters" / champ / "hud"
+            arts[champ] = load(hud / SQUARE[champ])
+        wheel_face(arts[champ]).save(out / f"{champ}_face.png")
+    select_files(champs, arts, out)
+
+
+def mosaic(arts, size):
+    """Champion Select's own art: a 3x3 grid of champion squares."""
+    im = Image.new("RGBA", (size, size), (10, 20, 30, 255))
+    cell = size // 3
+    for i, art in enumerate(arts[:9]):
+        im.paste(art.convert("RGBA").resize((cell, cell), Image.LANCZOS), ((i % 3) * cell, (i // 3) * cell))
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def select_files(champs, arts, out):
+    """Champion Select: the one character on Isaac's select wheel (players.xml's first player). Its page, wheel face,
+    versus/floor portraits and name, plus the three select-screen .anm2 files holding only it."""
+    picks = [arts[c] for c in champs[:9]]
+    art = mosaic(picks, 120)
+    portrait = Image.new("RGBA", SHEET, (0, 0, 0, 0))
+    portrait.alpha_composite(framed(mosaic(picks, 72), 72), (24, 4))
+    portrait.save(out / "championselect_portrait.png")
+    big = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
+    big.alpha_composite(framed(mosaic(picks, 96), 96), (8, 8))
+    big.save(out / "championselect_bigportrait.png")
+    name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
+    text = name_image("CHAMPION")
+    name.alpha_composite(text, (0, 0))
+    name.save(out / "championselect_name.png")
+    menu_files([{"title": SELECT_PLAYER, "name": "CHAMPION SELECT", "art": art, "icon": mosaic(picks, 32),
+                 "item": f"{len(champs)} champions", "stats": {}}])
 
 
 if __name__ == "__main__":

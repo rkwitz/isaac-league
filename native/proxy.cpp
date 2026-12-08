@@ -243,7 +243,11 @@ struct SelectPatch { unsigned rva; unsigned len; const char* mask; const char* o
 static const SelectPatch kSelectPatches[] = {
     // a "?" in mask skips a byte the loader relocates
     {0x26b26b, 7, "xxxxxxx", "\xc7\x47\x10\x01\x00\x00\x00", "\xc7\x47\x10\x10\x00\x00\x00"},   // start on the first modded character, not Isaac
-    {0x26b356, 6, "xxxxxx", "\x01\x87\xb8\x2b\x00\x00", "\x89\x87\xb8\x2b\x00\x00"},   // wheel size = modded character count only
+    // wheel size: "mov esi, <slots>; mov [edi+0x2bb8], esi" over "add [edi+0x2bb8], eax; mov esi, [edi+0x2bb8]".
+    // apply_select_patches writes <slots> into bytes 1-4. AB+ reads each select-screen .anm2 into a fixed table of 64
+    // animations with no bounds check (isaac-ng.exe RVA 0xb6a0; 173 champions overran it and crashed at startup), so
+    // the wheel can't hold every champion: it holds Champion Select, which opens the League picker in main.lua.
+    {0x26b356, 12, "xxxxxxxxxxxx", "\x01\x87\xb8\x2b\x00\x00\x8b\xb7\xb8\x2b\x00\x00", "\xbe\x01\x00\x00\x00\x89\xb7\xb8\x2b\x00\x00\x90"},
     {0x26b472, 3, "xxx", "\x8d\x41\xff", "\x31\xc0\x90"},   // wheel starts rotated to index 0
     {0x26b52d, 3, "xxx", "\x8b\x47\x10", "\x31\xc0\x90"},   // vanilla page sprite gets a harmless animation
     {0x26bf04, 8, "xx????xx", "\x8b\x0d\xe0\xa0\xc7\x00\x8b\xd6", "\x8d\x56\x10\xe9\xbf\x00\x00\x00"},   // wheel index i shows character slot 16+i
@@ -259,7 +263,9 @@ static const SelectPatch kSelectPatches[] = {
 
 static int g_select_patched = 0;   // 0 not tried, 1 patched, -1 refused (bytes did not match)
 
-static int apply_select_patches() {
+static const unsigned kWheelSizeAt = 0x26b356;   // the patch whose bytes 1-4 are the wheel's slot count
+
+static int apply_select_patches(int slots) {
     if (g_select_patched) return g_select_patched;
     unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
     for (const SelectPatch& p : kSelectPatches) {
@@ -275,17 +281,21 @@ static int apply_select_patches() {
         DWORD old;
         VirtualProtect(base + p.rva, p.len, PAGE_EXECUTE_READWRITE, &old);
         memcpy(base + p.rva, p.new_bytes, p.len);
+        if (p.rva == kWheelSizeAt) memcpy(base + p.rva + 1, &slots, 4);
         VirtualProtect(base + p.rva, p.len, old, &old);
     }
     FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
-    nlog("select patch: character wheel now shows modded characters only (%u sites)",
+    nlog("select patch: character wheel now shows the first %d modded character(s) only (%u sites)", slots,
          (unsigned)(sizeof kSelectPatches / sizeof kSelectPatches[0]));
     return g_select_patched = 1;
 }
 
-// IsaacLeagueNative.hideVanillaCharacters() -> true when the wheel was patched
+// IsaacLeagueNative.hideVanillaCharacters([slots]) -> true when the wheel was patched to hold only the first <slots>
+// modded characters (default 1: Champion Select)
 static int l_hide_vanilla(lua_State* L) {
-    lua_pushboolean(L, apply_select_patches() == 1);
+    int slots = (int)luaL_optnumber(L, 1, 1);
+    if (slots < 1) slots = 1;
+    lua_pushboolean(L, apply_select_patches(slots) == 1);
     return 1;
 }
 

@@ -19,8 +19,11 @@ Design stage. See `docs/ROADMAP.md`.
 
 ## Play
 
-Double-click `play.bat`. It copies `mod/` into Isaac's mods folder and launches Isaac. Start a new run as any
-character and the mod restarts it as Aatrox (`autoaatrox` in the debug console turns that off).
+Double-click `play.bat`. It copies `mod/` into Isaac's mods folder and launches Isaac. The select wheel holds one
+character, Champion Select: start a run with it and a grid of every champion opens; click one (or arrows + Enter) and
+the run restarts as them. (Afterbirth+ crashes on a select-screen file with more than 64 characters, so the champions
+can't all sit on Isaac's own wheel.) A run started as a vanilla character also opens the grid (`autoaatrox` in the
+debug console turns that off).
 
 ## Docs
 

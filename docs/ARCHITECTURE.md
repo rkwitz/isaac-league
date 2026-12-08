@@ -8,7 +8,7 @@ isaac-league/
     main.lua            registers the mod, the first four hand-written kits, and the champion toolkit
     champions/<champ>.lua  later champions as data on the toolkit (loaded by the native layer's include/listdir)
     lua/                one module per system: input, movement, cursor, hud, abilities/q.lua ...
-    content/players.xml Aatrox as a selectable character (Afterbirth+ custom character)
+    content/players.xml every champion as a character, after Champion Select (the only one on the select wheel)
     resources/gfx/placeholder/   our own placeholder art (committable)
     resources/gfx/generated/     sprites built from your League files (ignored by git)
   scripts/

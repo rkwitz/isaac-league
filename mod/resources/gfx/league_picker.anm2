@@ -1,0 +1,27 @@
+<AnimatedActor>
+  <Info CreatedBy="isaac-league" Version="1" Fps="30"/>
+  <Content>
+    <Spritesheets><Spritesheet Path="generated/select/aatrox_face.png" Id="0"/><Spritesheet Path="placeholder/league_white.png" Id="1"/></Spritesheets>
+    <Layers><Layer Name="Face" Id="0" SpritesheetId="0"/><Layer Name="Shade" Id="1" SpritesheetId="1"/></Layers>
+    <Nulls/>
+    <Events/>
+  </Content>
+  <Animations DefaultAnimation="Face">
+    <Animation Name="Face" FrameNum="1" Loop="true">
+      <RootAnimation><Frame XPosition="0" YPosition="0" XScale="100" YScale="100" Delay="1" Visible="true" RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" Rotation="0" Interpolated="false"/></RootAnimation>
+      <LayerAnimations>
+        <LayerAnimation LayerId="0" Visible="true"><Frame XPosition="0" YPosition="0" XPivot="24" YPivot="24" XCrop="0" YCrop="0" Width="48" Height="48" XScale="100" YScale="100" Delay="1" Visible="true" RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" Rotation="0" Interpolated="false"/></LayerAnimation>
+      </LayerAnimations>
+      <NullAnimations/>
+      <Triggers/>
+    </Animation>
+    <Animation Name="Shade" FrameNum="1" Loop="true">
+      <RootAnimation><Frame XPosition="0" YPosition="0" XScale="100" YScale="100" Delay="1" Visible="true" RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" Rotation="0" Interpolated="false"/></RootAnimation>
+      <LayerAnimations>
+        <LayerAnimation LayerId="1" Visible="true"><Frame XPosition="0" YPosition="0" XPivot="0" YPivot="0" XCrop="0" YCrop="0" Width="4" Height="4" XScale="100" YScale="100" Delay="1" Visible="true" RedTint="255" GreenTint="255" BlueTint="255" AlphaTint="255" RedOffset="0" GreenOffset="0" BlueOffset="0" Rotation="0" Interpolated="false"/></LayerAnimation>
+      </LayerAnimations>
+      <NullAnimations/>
+      <Triggers/>
+    </Animation>
+  </Animations>
+</AnimatedActor>
