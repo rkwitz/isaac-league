@@ -18,10 +18,11 @@ REPO = ci.REPO
 OUT = REPO / "mod" / "champions"
 
 # GameCalculation stats (mStat): what Isaac has of each. Bonus forms (mStatFormula 2) where they differ.
-STAT = {0: "T.ap()", 1: "T.armor()", 2: "T.totalAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 5: "T.mr()", 6: "T.ms()",
+# 6 is magic resist (Amumu's Tantrum: "3% bonus armor + 3% bonus magic resistance" is stat1 + stat6); unknown ids
+# stay TODOs rather than guesses.
+STAT = {0: "T.ap()", 1: "T.armor()", 2: "T.totalAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 6: "T.mr()",
         8: "T.crit()", 9: "T.critDamage()", 11: "T.maxHp()", 12: "T.maxHp()"}
-BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 5: "T.bonusMr()",
-         6: "T.bonusMs()", 8: "T.crit()", 9: "T.critDamage()", 11: "T.bonusHp()", 12: "T.bonusHp()"}
+BONUS = {0: "T.ap()", 1: "T.bonusArmor()", 2: "T.bonusAd()", 3: "T.bonusAs()", 4: "T.bonusAs()", 6: "T.bonusMr()", 8: "T.crit()", 9: "T.critDamage()", 11: "T.bonusHp()", 12: "T.bonusHp()"}
 
 
 def num(x):
@@ -221,6 +222,11 @@ def spell_block(key, slot_obj, clips, resolver, unknown, champ):
         vals = ef.get("value") if isinstance(ef, dict) else None
         if vals and any(vals):
             dvs.append(f"Effect{i}Amount = {flat(vals)}")
+    ammo = sp.get("mMaxAmmo")
+    if ammo and max(ammo if isinstance(ammo, list) else [ammo]) > 1:   # League's ammo: charges that come back one at a time
+        if sp.get("mAmmoRechargeTime"):
+            dvs.append(f"AmmoRechargeTime = {flat(sp['mAmmoRechargeTime'])}")
+        out.append(f'        charges = {flat(ammo)}, chargeCd = "AmmoRechargeTime",')
     if dvs:
         out.append("        dv = { " + ", ".join(dvs) + " },")
     calcs = {}

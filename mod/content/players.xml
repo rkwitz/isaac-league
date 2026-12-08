@@ -23,4 +23,5 @@
 	<player name="Sona" skin="league_blank.png" portrait="sona_portrait.png" bigportrait="sona_bigportrait.png" nameimage="sona_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Olaf" skin="league_blank.png" portrait="olaf_portrait.png" bigportrait="olaf_bigportrait.png" nameimage="olaf_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Tryndamere" skin="league_blank.png" portrait="tryndamere_portrait.png" bigportrait="tryndamere_bigportrait.png" nameimage="tryndamere_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Amumu" skin="league_blank.png" portrait="amumu_portrait.png" bigportrait="amumu_bigportrait.png" nameimage="amumu_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
