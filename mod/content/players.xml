@@ -145,4 +145,5 @@
 	<player name="Malzahar" skin="league_blank.png" portrait="malzahar_portrait.png" bigportrait="malzahar_bigportrait.png" nameimage="malzahar_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Heimerdinger" skin="league_blank.png" portrait="heimerdinger_portrait.png" bigportrait="heimerdinger_bigportrait.png" nameimage="heimerdinger_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Yorick" skin="league_blank.png" portrait="yorick_portrait.png" bigportrait="yorick_bigportrait.png" nameimage="yorick_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Zyra" skin="league_blank.png" portrait="zyra_portrait.png" bigportrait="zyra_bigportrait.png" nameimage="zyra_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

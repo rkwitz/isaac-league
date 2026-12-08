@@ -42,6 +42,9 @@ PETS = {
     "yorick_ghoul": ("yorick", "yorickghoulmelee"),                   # Mist Walker
     "yorick_maiden": ("yorick", "yorickbigghoul"),                    # Maiden of the Mist
     "yorick_wall": ("yorick", "yorickwghoul"),                        # a Dark Procession wall segment
+    "zyra_thorn": ("zyra", "zyrathornplant"),                         # Thorn Spitter (Q)
+    "zyra_grasp": ("zyra", "zyragraspingplant"),                      # Vine Lasher (E)
+    "zyra_seed": ("zyra", "zyraseed"),
 }
 
 
