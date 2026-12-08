@@ -243,11 +243,7 @@ struct SelectPatch { unsigned rva; unsigned len; const char* mask; const char* o
 static const SelectPatch kSelectPatches[] = {
     // a "?" in mask skips a byte the loader relocates
     {0x26b26b, 7, "xxxxxxx", "\xc7\x47\x10\x01\x00\x00\x00", "\xc7\x47\x10\x10\x00\x00\x00"},   // start on the first modded character, not Isaac
-    // wheel size: "mov esi, <slots>; mov [edi+0x2bb8], esi" over "add [edi+0x2bb8], eax; mov esi, [edi+0x2bb8]".
-    // apply_select_patches writes <slots> into bytes 1-4. AB+ reads each select-screen .anm2 into a fixed table of 64
-    // animations with no bounds check (isaac-ng.exe RVA 0xb6a0; 173 champions overran it and crashed at startup), so
-    // the wheel can't hold every champion: it holds Champion Select, which opens the League picker in main.lua.
-    {0x26b356, 12, "xxxxxxxxxxxx", "\x01\x87\xb8\x2b\x00\x00\x8b\xb7\xb8\x2b\x00\x00", "\xbe\x01\x00\x00\x00\x89\xb7\xb8\x2b\x00\x00\x90"},
+    {0x26b356, 6, "xxxxxx", "\x01\x87\xb8\x2b\x00\x00", "\x89\x87\xb8\x2b\x00\x00"},   // wheel size = modded character count only
     {0x26b472, 3, "xxx", "\x8d\x41\xff", "\x31\xc0\x90"},   // wheel starts rotated to index 0
     {0x26b52d, 3, "xxx", "\x8b\x47\x10", "\x31\xc0\x90"},   // vanilla page sprite gets a harmless animation
     {0x26bf04, 8, "xx????xx", "\x8b\x0d\xe0\xa0\xc7\x00\x8b\xd6", "\x8d\x56\x10\xe9\xbf\x00\x00\x00"},   // wheel index i shows character slot 16+i
@@ -263,9 +259,7 @@ static const SelectPatch kSelectPatches[] = {
 
 static int g_select_patched = 0;   // 0 not tried, 1 patched, -1 refused (bytes did not match)
 
-static const unsigned kWheelSizeAt = 0x26b356;   // the patch whose bytes 1-4 are the wheel's slot count
-
-static int apply_select_patches(int slots) {
+static int apply_select_patches() {
     if (g_select_patched) return g_select_patched;
     unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
     for (const SelectPatch& p : kSelectPatches) {
@@ -281,21 +275,17 @@ static int apply_select_patches(int slots) {
         DWORD old;
         VirtualProtect(base + p.rva, p.len, PAGE_EXECUTE_READWRITE, &old);
         memcpy(base + p.rva, p.new_bytes, p.len);
-        if (p.rva == kWheelSizeAt) memcpy(base + p.rva + 1, &slots, 4);
         VirtualProtect(base + p.rva, p.len, old, &old);
     }
     FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
-    nlog("select patch: character wheel now shows the first %d modded character(s) only (%u sites)", slots,
+    nlog("select patch: character wheel now shows modded characters only (%u sites)",
          (unsigned)(sizeof kSelectPatches / sizeof kSelectPatches[0]));
     return g_select_patched = 1;
 }
 
-// IsaacLeagueNative.hideVanillaCharacters([slots]) -> true when the wheel was patched to hold only the first <slots>
-// modded characters (default 1: Champion Select)
+// IsaacLeagueNative.hideVanillaCharacters() -> true when the wheel was patched
 static int l_hide_vanilla(lua_State* L) {
-    int slots = (int)luaL_optnumber(L, 1, 1);
-    if (slots < 1) slots = 1;
-    lua_pushboolean(L, apply_select_patches(slots) == 1);
+    lua_pushboolean(L, apply_select_patches() == 1);
     return 1;
 }
 
@@ -411,10 +401,103 @@ static void dump_game_image() {
 // ------------------------------------------------------------------------------------------------
 // Overridden Lua exports
 // ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+// .anm2 files with more than 64 animations
+// ------------------------------------------------------------------------------------------------
+// AB+'s .anm2 parser (isaac-ng.exe RVA 0xa5b0) reads animations into a table of 64 on its own stack and indexes it
+// with no bounds check, so the select screen's CharacterMenu/CharacterPortraits/Death Screen files (one animation per
+// character) crashed the game at startup past 64 characters. This moves that table to a bigger one below the
+// function's frame: the frame grows by kAnimMax * 0x13c bytes (AB+'s stack is 1 MB; this frame becomes ~180 KB),
+// the five places that address the table get the new offset, and the three that build or destroy its entries
+// (a fixed count of 64 in "eh vector constructor/destructor iterator" calls) go through small stubs with the new count.
+// Every site is checked first and nothing changes unless all match. Must run before mods load (luaL_newstate).
+static const int kAnimMax = 256;
+static int g_anim_patched = 0;
+
+static int apply_anim_table_patch_at(unsigned char* base) {
+    const int oldDisp = -0x77d8;
+    const unsigned oldFrame = 0x17920, extra = kAnimMax * 0x13c;
+    const int newDisp = -(int)(0x10 + oldFrame + extra);   // the new frame's lowest bytes, under every old local
+    struct Check { unsigned rva; const char* bytes; unsigned len; };
+    const Check checks[] = {
+        {0xa5c2, "\xb8\x20\x79\x01\x00\xe8", 6},                                     // mov eax, 0x17920; call __chkstk
+        {0xb264, "\x68", 1}, {0xb269, "\x68", 1}, {0xb26e, "\x6a\x40\x89\x78\x20\x8d\x85", 7},
+        {0xb279, "\x68\x3c\x01\x00\x00\x50\xe8", 7},                                 // constructor: 64 x 0x13c
+        {0xb69a, "\x8d\xb5", 2},                                                     // lea esi, table
+        {0xdf74, "\x8d\x9d", 2},                                                     // lea ebx, table
+        {0xe026, "\x8d\x85", 2}, {0xe02c, "\x68", 1}, {0xe031, "\x6a\x40\x68\x3c\x01\x00\x00\x50\xe8", 9},
+        {0x386a42, "\x68", 1}, {0x386a47, "\x6a\x40\x68\x3c\x01\x00\x00\x8d\x85", 9}, {0x386a54, "\x50\xe8", 2},
+        {0x386a5a, "\xc3", 1},                                                       // unwind funclet: destructor
+    };
+    for (const Check& c : checks)
+        if (memcmp(base + c.rva, c.bytes, c.len) != 0) {
+            nlog("anm2 patch: bytes at rva 0x%06x do not match this game version; 64-animation limit kept", c.rva);
+            return g_anim_patched = -1;
+        }
+    for (unsigned rva : {0xb275u, 0xb69cu, 0xdf76u, 0xe028u, 0x386a50u})
+        if (*(int*)(base + rva) != oldDisp) {
+            nlog("anm2 patch: table offset at rva 0x%06x does not match; 64-animation limit kept", rva);
+            return g_anim_patched = -1;
+        }
+    auto target = [&](unsigned callRva) { return base + callRva + 5 + *(int*)(base + callRva + 1); };
+    unsigned char* ctor = target(0xb27f);
+    unsigned char* dtor = target(0xe039);
+    unsigned char* dtor2 = target(0x386a55);
+    unsigned p5620 = *(unsigned*)(base + 0xb265), p55c0 = *(unsigned*)(base + 0xb26a);   // relocated already
+    unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!cave) return g_anim_patched = -1;
+    unsigned char* w = cave;
+    auto b1 = [&](unsigned char v) { *w++ = v; };
+    auto d4 = [&](unsigned v) { memcpy(w, &v, 4); w += 4; };
+    auto rel = [&](unsigned char op, unsigned char* to) { b1(op); d4((unsigned)(to - (w + 4))); };
+    auto leaEax = [&]() { b1(0x8d); b1(0x85); d4((unsigned)newDisp); };
+    // stub A (constructor, from rva 0xb264 to 0xb284)
+    unsigned char* stubA = w;
+    b1(0x68); d4(p5620); b1(0x68); d4(p55c0); b1(0x68); d4(kAnimMax);
+    b1(0x89); b1(0x78); b1(0x20);                                   // mov [eax+0x20], edi
+    leaEax(); b1(0x68); d4(0x13c); b1(0x50); rel(0xe8, ctor); rel(0xe9, base + 0xb284);
+    // stub B (destructor, from rva 0xe026 to 0xe03e)
+    unsigned char* stubB = w;
+    leaEax(); b1(0x68); d4(p5620); b1(0x68); d4(kAnimMax); b1(0x68); d4(0x13c); b1(0x50);
+    rel(0xe8, dtor); rel(0xe9, base + 0xe03e);
+    // stub C (the unwind funclet at rva 0x386a42, which ends in ret)
+    unsigned char* stubC = w;
+    b1(0x68); d4(p5620); b1(0x68); d4(kAnimMax); b1(0x68); d4(0x13c); leaEax(); b1(0x50); rel(0xe8, dtor2); b1(0xc3);
+    auto write = [&](unsigned rva, const void* src, unsigned len) {
+        DWORD old;
+        VirtualProtect(base + rva, len, PAGE_EXECUTE_READWRITE, &old);
+        memcpy(base + rva, src, len);
+        VirtualProtect(base + rva, len, old, &old);
+    };
+    auto jmpTo = [&](unsigned rva, unsigned char* to, unsigned len) {
+        unsigned char buf[32];
+        memset(buf, 0x90, sizeof buf);
+        buf[0] = 0xe9;
+        unsigned r = (unsigned)(to - (base + rva + 5));
+        memcpy(buf + 1, &r, 4);
+        write(rva, buf, len);
+    };
+    unsigned frame = oldFrame + extra;
+    write(0xa5c3, &frame, 4);
+    for (unsigned rva : {0xb69cu, 0xdf76u}) write(rva, &newDisp, 4);
+    jmpTo(0xb264, stubA, 0x20);
+    jmpTo(0xe026, stubB, 0x18);
+    jmpTo(0x386a42, stubC, 0x19);
+    FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
+    nlog("anm2 patch: .anm2 files can hold %d animations (was 64)", kAnimMax);
+    return g_anim_patched = 1;
+}
+
+static int apply_anim_table_patch() {
+    if (g_anim_patched) return g_anim_patched;
+    return apply_anim_table_patch_at((unsigned char*)GetModuleHandleA(nullptr));
+}
+
 extern "C" __declspec(dllexport) lua_State* luaL_newstate(void) {
     lua_State* L = real_luaL_newstate();
     nlog("luaL_newstate -> %p", (void*)L);
     dump_game_image();
+    apply_anim_table_patch();
     install_hooks();
     // Isaac opens its libs one by one with luaL_requiref (luaL_openlibs only with --luadebug), so register here:
     // the base lib later adds its functions to this same global table without replacing it.

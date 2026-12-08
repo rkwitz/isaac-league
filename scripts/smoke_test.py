@@ -97,7 +97,7 @@ def run(champ, names):
 
 def main():
     names = players()
-    want = [a.lower() for a in sys.argv[1:] if not a.startswith("-")] or [n.lower() for n in names if n != "ChampionSelect"]
+    want = [a.lower() for a in sys.argv[1:] if not a.startswith("-")] or [n.lower() for n in names]
     bad = 0
     for champ in want:
         try:

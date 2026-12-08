@@ -411,11 +411,6 @@ local REMAP = {
 
 local function onInputAction(_, entity, hook, action)
     local player = getPlayer()
-    -- Champion Select's picker is open: WASD, arrows and Space pick a champion, so Isaac doesn't move, shoot or use items
-    if S.picking and action <= ButtonAction.ACTION_DROP then
-        if hook == InputHook.GET_ACTION_VALUE then return 0.0 end
-        return false
-    end
     if not isAatrox(player) then return nil end
     local ci = player.ControllerIndex
 
@@ -6359,122 +6354,9 @@ do
     LI.plan, LI.buy, LI.sell, LI.addGold, LI.useActive = L.plan, L.buy, L.sell, L.addGold, L.useActive
 end
 
-----------------------------------------------------------------------------------------------------
--- Champion Select: the League picker
-----------------------------------------------------------------------------------------------------
--- AB+ reads each select-screen .anm2 into a fixed table of 64 animations with no bounds check (isaac-ng.exe RVA
--- 0xb6a0) and crashed at startup once the roster passed 64, so Isaac's wheel holds one character, Champion Select
--- (players.xml's first player; native/proxy.cpp sizes the wheel). A run started with it shows this grid of every
--- champion: click one (or arrows + Enter) and the run restarts as that champion.
-local PICK = { faces = {}, list = nil, sel = 1, hover = nil, cell = 22, scale = 0.42, go = nil, mouseWas = true }
-local function pickerType()
-    local t = Isaac.GetPlayerTypeByName("ChampionSelect")
-    return (t ~= nil and t >= PlayerType.NUM_PLAYER_TYPES) and t or -1
-end
-local function picking(player)
-    return player ~= nil and not forceChamp and pickerType() >= 0 and player:GetPlayerType() == pickerType()
-end
-local function pickerList()
-    if not PICK.list then
-        PICK.list = {}
-        for _, key in ipairs(ROSTER) do
-            local id = Isaac.GetPlayerTypeByName(KITS[key].name)
-            if id ~= nil and id >= PlayerType.NUM_PLAYER_TYPES then PICK.list[#PICK.list + 1] = key end
-        end
-        table.sort(PICK.list, function(a, b) return KITS[a].name < KITS[b].name end)
-    end
-    return PICK.list
-end
-local function pickerSprite(key)
-    local s = PICK.faces[key]
-    if not s then
-        s = Sprite()
-        s:Load("gfx/league_picker.anm2", false)
-        if key ~= "" then s:ReplaceSpritesheet(0, "gfx/generated/select/" .. key .. "_face.png") end
-        s:LoadGraphics()
-        s:Play(key == "" and "Shade" or "Face", true)
-        PICK.faces[key] = s
-    end
-    return s
-end
-local function pickerName(key)   -- "MasterYi" -> "Master Yi"
-    return (KITS[key].name:gsub("(%l)(%u)", "%1 %2"))
-end
-local function pickerLayout(n)
-    local ok, w, h = pcall(function()   -- Isaac's screen, in points (as for native.screen in onRender)
-        local room = game:GetRoom()
-        local o = room:WorldToScreenPosition(Vector(0, 0)) - room:GetRenderScrollOffset() - game.ScreenShakeOffset
-        return (o.X + 60 * 26 / 40) * 2 + 13 * 26, (o.Y + 140 * 26 / 40) * 2 + 7 * 26
-    end)
-    if not ok or not w or w < 200 or h < 150 then w, h = 480, 270 end
-    local cols = math.max(8, math.min(20, math.floor((w - 24) / PICK.cell)))
-    local rows = math.ceil(n / cols)
-    local x0 = (w - cols * PICK.cell) / 2 + PICK.cell / 2
-    local y0 = math.max(40, (h - rows * PICK.cell) / 2 + PICK.cell / 2)
-    return cols, x0, y0, w, h
-end
-local function pickerInput(n, cols)
-    local function key(k) return Input.IsButtonTriggered(k, 0) end
-    if key(Keyboard.KEY_RIGHT) or key(Keyboard.KEY_D) then PICK.sel = PICK.sel % n + 1 end
-    if key(Keyboard.KEY_LEFT) or key(Keyboard.KEY_A) then PICK.sel = (PICK.sel - 2) % n + 1 end
-    if key(Keyboard.KEY_DOWN) or key(Keyboard.KEY_S) then PICK.sel = math.min(n, PICK.sel + cols) end
-    if key(Keyboard.KEY_UP) or key(Keyboard.KEY_W) then PICK.sel = math.max(1, PICK.sel - cols) end
-    local choose = key(Keyboard.KEY_ENTER) or key(Keyboard.KEY_SPACE)
-    local down = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
-    if down and not PICK.mouseWas and PICK.hover then PICK.sel, choose = PICK.hover, true end
-    PICK.mouseWas = down
-    return choose
-end
--- MC_POST_RENDER while the player is Champion Select: draws the grid and takes the pick. True when it drew.
-local function drawPicker(player)
-    S.picking = picking(player)
-    if not S.picking then return false end
-    local list = pickerList()
-    local n = #list
-    if n == 0 or PICK.go then return n > 0 end
-    local cols, x0, y0, w, h = pickerLayout(n)
-    local shade = pickerSprite("")
-    shade.Scale = Vector(w / 4 + 1, h / 4 + 1)
-    shade.Color = Color(0, 0, 0, 0.8, 0, 0, 0)
-    shade:Render(Vector(0, 0), Vector(0, 0), Vector(0, 0))
-    local m = Isaac.WorldToScreen(mouseWorld())
-    local c = math.floor((m.X - x0 + PICK.cell / 2) / PICK.cell)
-    local r = math.floor((m.Y - y0 + PICK.cell / 2) / PICK.cell)
-    local i = r * cols + c + 1
-    PICK.hover = (c >= 0 and c < cols and r >= 0 and i >= 1 and i <= n) and i or nil
-    if PICK.hover and (m.X ~= PICK.mx or m.Y ~= PICK.my) then PICK.sel = PICK.hover end
-    PICK.mx, PICK.my = m.X, m.Y
-    if pickerInput(n, cols) then
-        PICK.go = Isaac.GetPlayerTypeByName(KITS[list[PICK.sel]].name)
-        log("champion select:", list[PICK.sel], "-> restart", PICK.go)
-        return true
-    end
-    for k, key in ipairs(list) do
-        local s = pickerSprite(key)
-        local big = k == PICK.sel
-        s.Scale = Vector(1, 1) * (big and PICK.scale * 1.35 or PICK.scale)
-        s.Color = big and Color(1, 1, 1, 1, 0, 0, 0) or Color(0.8, 0.8, 0.8, 1, 0, 0, 0)
-        if not big then
-            local col, row = (k - 1) % cols, math.floor((k - 1) / cols)
-            s:Render(Vector(x0 + col * PICK.cell, y0 + row * PICK.cell), Vector(0, 0), Vector(0, 0))
-        end
-    end
-    local col, row = (PICK.sel - 1) % cols, math.floor((PICK.sel - 1) / cols)   -- the selected one on top
-    pickerSprite(list[PICK.sel]):Render(Vector(x0 + col * PICK.cell, y0 + row * PICK.cell), Vector(0, 0), Vector(0, 0))
-    local title = "CHAMPION SELECT"
-    Isaac.RenderText(title, w / 2 - Isaac.GetTextWidth(title) / 2, y0 - PICK.cell - 12, 0.94, 0.85, 0.6, 1)
-    local name = pickerName(list[PICK.sel])
-    local rows = math.ceil(n / cols)
-    Isaac.RenderText(name, w / 2 - Isaac.GetTextWidth(name) / 2, y0 + rows * PICK.cell - 4, 1, 1, 1, 1)
-    local hint = "Click a champion, or arrows + Enter"
-    Isaac.RenderText(hint, w / 2 - Isaac.GetTextWidth(hint) / 2, y0 + rows * PICK.cell + 8, 0.7, 0.7, 0.7, 0.8)
-    return true
-end
-
 local function onRender()
     local player = getPlayer()
     if player == nil then return end
-    if drawPicker(player) then return end
     local on = isAatrox(player)
     if on ~= lastAatroxState then
         lastAatroxState = on
@@ -6653,16 +6535,10 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
             if isAatrox(getPlayer()) then vo(kit().greet or ("vo_" .. cname() .. "_FirstEncounter3DGeneral")) end
         end
     end
-    if pendingRestart then   -- a vanilla character's run (the wheel had no Champion Select): open the picker
+    if pendingRestart then
         pendingRestart = false
-        local to = pickerType() >= 0 and pickerType() or AATROX
-        log("restarting as Champion Select: restart", to)
-        log("restart returned:", Isaac.ExecuteCommand("restart " .. to))
-    end
-    if PICK.go then   -- Champion Select picked a champion: restart the run as them
-        local to = PICK.go
-        PICK.go = nil
-        log("restart returned:", Isaac.ExecuteCommand("restart " .. to))
+        log("restarting as Aatrox: restart", AATROX)
+        log("restart returned:", Isaac.ExecuteCommand("restart " .. AATROX))
     end
 end, "postUpdate")
 

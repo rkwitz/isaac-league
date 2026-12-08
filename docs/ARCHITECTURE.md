@@ -8,7 +8,7 @@ isaac-league/
     main.lua            registers the mod, the first four hand-written kits, and the champion toolkit
     champions/<champ>.lua  later champions as data on the toolkit (loaded by the native layer's include/listdir)
     lua/                one module per system: input, movement, cursor, hud, abilities/q.lua ...
-    content/players.xml every champion as a character, after Champion Select (the only one on the select wheel)
+    content/players.xml every champion as a selectable character (Afterbirth+ custom characters)
     resources/gfx/placeholder/   our own placeholder art (committable)
     resources/gfx/generated/     sprites built from your League files (ignored by git)
   scripts/
@@ -42,6 +42,9 @@ isaac-league/
 `GDI32!SwapBuffers` in the exe's import table. Each frame the mod calls `IsaacLeagueNative.draw(x, y, yaw, anim, time,
 scale)`; the hook then skins the `.l3d` model on the CPU, draws it with OpenGL into an 8x MSAA framebuffer and composites
 it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod falls back to the 2D sprites.
+The proxy also patches the game: the select wheel shows only modded characters, and AB+'s `.anm2` parser gets room
+for 256 animations instead of 64 (it overran a fixed stack table, so the select-screen files with one animation per
+champion crashed the game at startup). Without the DLL the game can't start with all the champions installed.
 Pets and other extra models (Annie's Tibbers) come through `IsaacLeagueNative.drawExtra(model, id, x, y, yaw, anim,
 time, scale, flags)`: `<model>.l3d` (`scripts/export_model.py --champ annie_tibbers`, see `PETS` in `champ_info.py`),
 each with its own animation blend, drawn back to front with the champion by screen y. The toolkit's `T.pet` runs them.

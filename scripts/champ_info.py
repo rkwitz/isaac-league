@@ -243,14 +243,11 @@ def display_name(champ):
 
 
 PLAYERS = REPO / "mod" / "content" / "players.xml"
-SELECT_PLAYER = "ChampionSelect"   # the first player: the only one on the select wheel (export_select.py)
 
 
 def roster():
-    """The champions in mod/content/players.xml, in order (folder names: KogMaw -> kogmaw). Champion Select, the
-    picker on the select wheel, isn't a champion."""
-    return [n.lower() for n in re.findall(r'<player name="([^"]+)"', PLAYERS.read_text(encoding="utf-8"))
-            if n != SELECT_PLAYER]
+    """The champions in mod/content/players.xml, in order (folder names: KogMaw -> kogmaw)."""
+    return [n.lower() for n in re.findall(r'<player name="([^"]+)"', PLAYERS.read_text(encoding="utf-8"))]
 
 
 # ------------------------------------------------------------------------------------------------ pipeline configs

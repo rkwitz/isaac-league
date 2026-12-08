@@ -1,6 +1,6 @@
 @echo off
 rem Copies the mod into Isaac's mods folder, launches Isaac through Steam, and saves Isaac's log.txt into
-rem logs\ when the game closes. Start a run as Champion Select and pick a champion.
+rem logs\ when the game closes. Start a new run as anyone: the mod restarts it as Aatrox.
 rem Afterbirth+ loads mods from Documents\My Games\Binding of Isaac Afterbirth+ Mods (see savedatapath.txt in the game folder).
 rem Set ISAAC_DIR / ISAAC_SAVE_DIR / ISAAC_MODS_DIR if yours differ.
 
