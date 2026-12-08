@@ -134,6 +134,14 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "cq": "kled_q2.dds", "passive_off": "kled_p2.dds"},
         "indicators": {}, "fx": [],
     },
+    # LeBlanc: Mimic shows the ability it copies, Distortion's recasts their returns (hooks.icon)
+    "leblanc": {
+        "portrait": "leblanc_circle_0.tex",
+        "icons": {"passive": "leblancp.dds", "q": "leblancq.dds", "w": "leblancw.dds", "e": "leblance.dds", "r": "leblancr.dds",
+                  "rq": "leblancrq.dds", "rw": "leblancrw.dds", "re": "leblancre.dds", "wreturn": "leblancwreturn.dds",
+                  "rwreturn": "leblancrwreturn.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",
