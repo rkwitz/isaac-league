@@ -78,4 +78,5 @@
 	<player name="Sejuani" skin="league_blank.png" portrait="sejuani_portrait.png" bigportrait="sejuani_bigportrait.png" nameimage="sejuani_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Ahri" skin="league_blank.png" portrait="ahri_portrait.png" bigportrait="ahri_bigportrait.png" nameimage="ahri_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Lucian" skin="league_blank.png" portrait="lucian_portrait.png" bigportrait="lucian_bigportrait.png" nameimage="lucian_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Vi" skin="league_blank.png" portrait="vi_portrait.png" bigportrait="vi_bigportrait.png" nameimage="vi_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
