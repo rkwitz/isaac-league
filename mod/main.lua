@@ -3415,7 +3415,7 @@ champion("xerath", {
 --   Q W E R              spells (below)
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
---                        speedMult(), asBonus(), adBonus(player), range(player), reset(), newRoom(player),
+--                        speedMult(), asBonus(), adBonus(player), ap() -> extra AP, range(player), reset(), newRoom(player),
 --                        attackAnim(n, player, t) -> anim, snd, slotText(key) -> text, active(key) -> bool
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
@@ -3425,7 +3425,7 @@ champion("xerath", {
 --   cast                 cast time in seconds (the spell fires at its end; the champion can't move meanwhile)
 --   anim, animRate       the clip the cast plays
 --   range, width, radius, angle (cone, degrees), speed (missiles, 0 = instant), delay (circle: seconds to land)
---   pierce               line missiles go through everything (else they stop at the first enemy)
+--   pierce               line missiles go through everything (true) or that many enemies (a number); else the first
 --   dmg                  { base, ap, ad (total AD ratio), bonusAd, maxHp (fraction of the target's max health),
 --                          type = "magic" | "physical" | "true" }   (or function(T, rank, ctx, e) -> League damage,
 --                        typed by dmgType)
@@ -3497,7 +3497,10 @@ T.costOf = costOf
 function T.baseAd() local b = D().base; return b.ad + b.adLvl * (charLevel() - 1) end
 function T.totalAd(player) return ad(player or getPlayer()) / DMG_PER_LEAGUE end
 function T.bonusAd(player) return math.max(0, T.totalAd(player) - T.baseAd()) end
-function T.ap(player) return T.bonusAd(player) + buffSumLate("ap") end   -- no ability power in Isaac: bonus AD, plus AP buffs
+function T.ap(player)   -- no ability power in Isaac: bonus AD, plus AP buffs and the kit's own (hooks.ap)
+    local hooks = D().hooks or {}
+    return T.bonusAd(player) + buffSumLate("ap") + (hooks.ap and hooks.ap(T) or 0)
+end   -- no ability power in Isaac: bonus AD, plus AP buffs
 function T.maxHp(player) return maxHp(player or getPlayer()) end
 -- armor and magic resist: the champion's own by level (Isaac's balance is tuned to it) plus items and buffs
 function T.bonusArmor() return LI.stat("armor") + buffSumLate("armor") end
@@ -3820,9 +3823,16 @@ local function updateMissiles(player)
             end
         else               -- line
             local step = math.min(m.speed, m.left)
-            if m.pierce then
+            if m.pierce then   -- true: through everything; a number: stops after that many enemies
                 for _, e in ipairs(T.inLine(m.pos, m.dir, step, m.width)) do
-                    if not e.isGrid then T.hit(m.ctx, e, 1, m.spec) end
+                    if not e.isGrid and not done then
+                        local fresh = not (m.ctx.hits and m.ctx.hits[GetPtrHash(e)])
+                        T.hit(m.ctx, e, 1, m.spec)
+                        if fresh and type(m.pierce) == "number" then
+                            m.hitN = (m.hitN or 0) + 1
+                            if m.hitN >= m.pierce then done = true end
+                        end
+                    end
                 end
             else
                 local e = firstInLine(m.pos, m.dir, step, m.width)
