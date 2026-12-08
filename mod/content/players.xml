@@ -171,4 +171,5 @@
 	<player name="Ivern" skin="league_blank.png" portrait="ivern_portrait.png" bigportrait="ivern_bigportrait.png" nameimage="ivern_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Naafiri" skin="league_blank.png" portrait="naafiri_portrait.png" bigportrait="naafiri_bigportrait.png" nameimage="naafiri_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Neeko" skin="league_blank.png" portrait="neeko_portrait.png" bigportrait="neeko_bigportrait.png" nameimage="neeko_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Kayn" skin="league_blank.png" portrait="kayn_portrait.png" bigportrait="kayn_bigportrait.png" nameimage="kayn_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>

@@ -142,6 +142,17 @@ CHAMP_HUD = Derived(hud_cfg, {
                   "rwreturn": "leblancrwreturn.dds"},
         "indicators": {}, "fx": [],
     },
+    # Kayn: Rhaast's (s) and the Shadow Assassin's (a) icons once he transforms, R's recast (hooks.icon, passive.icon)
+    "kayn": {
+        "portrait": "kayn_circle.tex",
+        "icons": {"passive": "kayn_passive_primary.dds", "q": "kayn_q_primary.dds", "w": "kayn_w_primary.dds",
+                  "e": "kayn_e_primary.dds", "r": "kayn_r1_primary.dds", "r2": "kayn_r2_primary.dds",
+                  "ps": "kayn_passive_slay.dds", "qs": "kayn_q_slay.dds", "ws": "kayn_w_slay.dds", "es": "kayn_e_slay.dds",
+                  "rs": "kayn_r1_slay.dds", "r2s": "kayn_r2_slay.dds",
+                  "pa": "kayn_passive_ass.dds", "qa": "kayn_q_ass.dds", "wa": "kayn_w_ass.dds", "ea": "kayn_e_ass.dds",
+                  "r2a": "kayn_r2_ass.dds"},
+        "indicators": {}, "fx": [],
+    },
     # Hwei: in a mood Q/W/E show that subject's three paintings and R the Wash Brush (hooks.icon picks them)
     "hwei": {
         "portrait": "hwei_circle_0.tex",

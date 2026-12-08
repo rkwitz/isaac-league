@@ -3428,7 +3428,7 @@ champion("xerath", {
 --   attack               { anims = { anm, ... } (alternating), crit = anm, snd = { event, ... } (per anim),
 --                          missile = { vfx, speed, height }, hit = vfx, critHit = vfx }
 --   greet, killVo        voice lines
---   passive              { name, tip = function(T) -> text, icon flags via state }
+--   passive              { name, tip = function(T) -> text, cd(T) / cdTotal(T) / ready(T) / text(T) / icon(T) for its slot }
 --   Q W E R              spells (below)
 --   hooks                optional functions(T, ...): tick(player), onAutoHit(player, target, dealt) -> extra League
 --                        damage, onSpellHit(ctx, e), onCast(ctx), onKill(player, npc), dealing(e, dmg, kind) -> dmg,
@@ -3441,6 +3441,7 @@ champion("xerath", {
 --                        ranged() -> attacks fly as attack.missile now (else melee), noAttack() -> can't start attacks,
 --                        autoMissile(sw) -> the auto's missile effect, launchAuto(player, sw) -> fires the attack itself
 --                        rankKey(key) -> true when the kit spent a Ctrl+key itself (Kha'Zix's evolutions)
+--                        skin() -> a form's model name, drawn in the champion's pose (Kayn's forms)
 -- spell:
 --   name, tip            League name; tip(T, rank, ctx) -> text without the rank/cooldown/cost line
 --   kind                 "line" (skillshot), "target" (an enemy near the cursor), "circle" (ground area at the
@@ -4512,7 +4513,7 @@ local function slots(player, slot, cdSec, flags)
     local hooks = def.hooks or {}
     local pas = def.passive or {}
     local pcd = pas.cd and pas.cd(T) or 0
-    slot(0, "icon_passive", cdSec(pcd), pas.cdTotal and pas.cdTotal(T) or 1, (pas.ready and pas.ready(T)) and 1 or 0,
+    slot(0, pas.icon and pas.icon(T) or "icon_passive", cdSec(pcd), pas.cdTotal and pas.cdTotal(T) or 1, (pas.ready and pas.ready(T)) and 1 or 0,
         pas.text and pas.text(T) or "", 0, 0)
     for _, k in ipairs(KEYS4) do
         local sp, st = def[k], K_.s[k]
@@ -4674,7 +4675,7 @@ function T.define(key, def)
             if hooks.newRoom then hooks.newRoom(T, player) end
         end,
     }
-    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "grey", "noAttack", "noAutoAcquire", "rankKey" }) do
+    for _, h in ipairs({ "ghost", "ignoreHit", "onLethal", "minHp", "critBonus", "flying", "modelFlags", "modelScale", "skin", "grey", "noAttack", "noAutoAcquire", "rankKey" }) do
         if hooks[h] then local f = hooks[h]; k[h] = function(...) return f(T, ...) end end
     end
     return champion(key, k)
@@ -5068,7 +5069,11 @@ local function drawModel(player)
         end
         if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         VFX_MODEL.scale = model.scale * C.modelScale
-        native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags, m.X, m.Y)
+        -- a form drawn as another model in the champion's pose (Kayn's Rhaast / Shadow Assassin): flag 16 hides the
+        -- champion's own submeshes the form replaces (export_model: FORM_SUBMESHES), its skeleton still carries effects
+        local skin = kit().skin and kit().skin()
+        native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)
+        if skin and native.drawExtra then native.drawExtra(skin, 0, p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags & ~16) end
         if A.K and T.drawPets then T.drawPets(C.modelScale) end
     end
 end

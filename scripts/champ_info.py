@@ -63,6 +63,14 @@ PETS = {
     "maokai_sapling": ("maokai", "maokaisproutling"),                 # Sapling Toss
     "ivern_daisy": ("ivern", "ivernminion"),                          # Daisy!
     "naafiri_packmate": ("naafiri", "naafiripackmate"),               # We Are More
+    "kayn_slayer": ("kayn", "kayn"),                                  # Rhaast (Darkin form)
+    "kayn_assassin": ("kayn", "kayn"),                                # Shadow Assassin
+}
+# Forms that are the owner's own mesh with other submeshes showing (League's GearData
+# mCharacterSubmeshesToShow / ToHide on the transformation): {model: (show, hide)}
+FORM_SUBMESHES = {
+    "kayn_slayer": ({"Kayn_Base_Slayer_Mat"}, {"Kayn_Base_Mat", "Kayn_Base_Assassin_Mat", "Kayn_Assassin_Hair_Mat"}),
+    "kayn_assassin": ({"Kayn_Base_Assassin_Mat", "Kayn_Assassin_Hair_Mat"}, {"Kayn_Base_Mat", "Kayn_Base_Slayer_Mat"}),
 }
 
 
@@ -278,6 +286,9 @@ def model_cfg(champ):
         if sub and t:
             textures[sub] = rel(t)
     hidden = set((mp.get("initialSubmeshToHide") or "").replace(",", " ").split())
+    if champ in FORM_SUBMESHES:
+        show, hide = FORM_SUBMESHES[champ]
+        hidden = (hidden - show) | hide
     return {"base": base, "skn": pathlib.PurePosixPath(skn).name,
             "skl": pathlib.PurePosixPath(mp.get("skeleton", "").lower()).name,
             "textures": textures, "hidden": hidden, "self_illumination": float(mp.get("selfIllumination", 0.7)),

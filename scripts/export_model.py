@@ -178,6 +178,13 @@ def main():
 
     mats = MATERIALS.get(args.champ, {})
     dead_hide = death_hidden(args.champ, [sm.name for sm in skn.submeshes])
+    # a champion with forms drawn as other models (Kayn's: champ_info.FORM_SUBMESHES): the submeshes a form hides
+    # also go under bit 1, so the kit's skin hook (main.lua: flag 16 on the champion, the form drawn in its pose)
+    # leaves only the skeleton, which model-attached effects still follow
+    from champ_info import FORM_SUBMESHES, PETS
+    for form, (show, hide) in FORM_SUBMESHES.items():
+        if PETS[form][0] == args.champ:
+            dead_hide = set(dead_hide) | {sm.name for sm in skn.submeshes if sm.name in hide and sm.name not in cfg["hidden"]}
     for sm in skn.submeshes:
         tname = cfg["textures"].get(sm.name, cfg["textures"]["Body"])
         if not (m.base / tname).is_file() and sm.name in cfg["hidden"]:   # Senna's Cloak: hidden, its texture not shipped
