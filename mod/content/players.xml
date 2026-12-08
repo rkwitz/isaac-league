@@ -82,4 +82,5 @@
 	<player name="Fiora" skin="league_blank.png" portrait="fiora_portrait.png" bigportrait="fiora_bigportrait.png" nameimage="fiora_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Jinx" skin="league_blank.png" portrait="jinx_portrait.png" bigportrait="jinx_bigportrait.png" nameimage="jinx_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Lissandra" skin="league_blank.png" portrait="lissandra_portrait.png" bigportrait="lissandra_bigportrait.png" nameimage="lissandra_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Braum" skin="league_blank.png" portrait="braum_portrait.png" bigportrait="braum_bigportrait.png" nameimage="braum_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
