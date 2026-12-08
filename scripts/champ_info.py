@@ -57,6 +57,8 @@ PETS = {
     "elise_spiderling": ("elise", "elisespiderling"),
     "gnar_big": ("gnar", "gnarbig"),                                  # Mega Gnar
     "kled_rider": ("kled", "kledrider"),                              # Kled on foot
+    "lulu_pix": ("lulu", "lulufaerie"),                               # Pix
+    "lulu_critter": ("lulu", "lulupolymorphcritter"),                 # Whimsy's polymorph
 }
 
 
