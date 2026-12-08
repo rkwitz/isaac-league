@@ -158,4 +158,5 @@
 	<player name="Zed" skin="league_blank.png" portrait="zed_portrait.png" bigportrait="zed_bigportrait.png" nameimage="zed_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Azir" skin="league_blank.png" portrait="azir_portrait.png" bigportrait="azir_bigportrait.png" nameimage="azir_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 	<player name="Orianna" skin="league_blank.png" portrait="orianna_portrait.png" bigportrait="orianna_bigportrait.png" nameimage="orianna_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
+	<player name="Syndra" skin="league_blank.png" portrait="syndra_portrait.png" bigportrait="syndra_bigportrait.png" nameimage="syndra_name.png" hp="6" armor="0" black="0" coins="0" bombs="1" keys="0" />
 </players>
