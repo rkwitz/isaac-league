@@ -268,29 +268,41 @@ static const SelectPatch kSelectPatches[] = {
 // key-repeat curve (an OS-style delay before the first repeat, then repeats that speed up the longer the key is
 // held, like a long list in a phone or console UI):
 //   first repeat after 350 ms, then 8 a second, 16 a second after 0.8 s of repeating, every frame after 1.8 s.
-// The menu's frame time is measured from the steps themselves (a step comes counter + 1 frames after the last).
+// The menu's frame time is measured from the repeats themselves (one comes counter + 1 frames after the last).
+// (The first version guessed 60 frames a second to tell a held key from a new press; the menu runs slower, so
+// every repeat looked like a new press and waited the full first delay: slower than before.)
 static const unsigned kScrollSites[2] = {0x26d964, 0x26da30};   // right, left
 static const unsigned char kScrollOld[7] = {0xc7, 0x46, 0x0c, 0x0a, 0x00, 0x00, 0x00};
 
-extern "C" int __cdecl wheel_repeat_frames() {
-    static ULONGLONG last = 0, hold_start = 0;
+// counter: the game's countdown when the step happened. The held-key branch steps only once it ran out (it is
+// then below 0); a fresh press steps with it at 0 or more, so that tells a repeat from a new press without timing.
+extern "C" int __cdecl wheel_repeat_frames(int counter) {
+    static LARGE_INTEGER freq = {}, last = {}, hold_start = {};
     static int last_frames = 10;
-    static double frame_ms = 1000.0 / 60.0;
-    ULONGLONG now = GetTickCount64();
-    double gap = (double)(now - last);
-    bool held = last != 0 && gap < frame_ms * (last_frames + 1) + 80;   // this step came from the held key's repeat
-    if (held) {
+    static double frame_ms = 1000.0 / 60.0;   // measured below from the repeats themselves
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    bool held = counter < 0 && last.QuadPart != 0;
+    if (held) {   // a repeat comes last_frames + 1 menu frames after the step before it
+        double gap = (now.QuadPart - last.QuadPart) * 1000.0 / freq.QuadPart;
         double f = gap / (last_frames + 1);
-        if (f > 5 && f < 50) frame_ms = frame_ms * 0.7 + f * 0.3;
+        if (f > 4 && f < 60) frame_ms = f;
     } else {
         hold_start = now;
     }
     last = now;
-    double held_ms = (double)(now - hold_start);
+    double held_ms = (now.QuadPart - hold_start.QuadPart) * 1000.0 / freq.QuadPart;
     double want = !held ? 350 : held_ms < 350 + 800 ? 125 : held_ms < 350 + 1800 ? 62 : 0;
-    int frames = (int)(want / frame_ms + 0.5) - 1;   // the step comes frames + 1 frames later
+    int frames = (int)(want / frame_ms + 0.5) - 1;   // the next step comes frames + 1 frames later
     if (frames < 0) frames = 0;
     last_frames = frames;
+    static int logged = 0;
+    if (logged < 40) {   // the first steps of a session, to check the curve in the log
+        logged++;
+        nlog("wheel step: %s, counter %d, held %.0f ms, menu frame %.1f ms -> next in %d frames",
+             held ? "repeat" : "press", counter, held_ms, frame_ms, frames + 1);
+    }
     return frames;
 }
 
@@ -302,11 +314,11 @@ static int apply_scroll_patch(unsigned char* base) {
         }
     unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!cave) return -1;
-    // pushfd; pushad; call wheel_repeat_frames; mov [esi+0xc], eax; popad; popfd; ret
+    // pushfd; pushad; push dword [esi+0xc]; call wheel_repeat_frames; add esp, 4; mov [esi+0xc], eax; popad; popfd; ret
     // (flags kept: the game branches on them right after; esi survives the call, cdecl keeps it)
-    unsigned char stub[] = {0x9c, 0x60, 0xe8, 0, 0, 0, 0, 0x89, 0x46, 0x0c, 0x61, 0x9d, 0xc3};
-    int rel = (int)((unsigned char*)&wheel_repeat_frames - (cave + 7));
-    memcpy(stub + 3, &rel, 4);
+    unsigned char stub[] = {0x9c, 0x60, 0xff, 0x76, 0x0c, 0xe8, 0, 0, 0, 0, 0x83, 0xc4, 0x04, 0x89, 0x46, 0x0c, 0x61, 0x9d, 0xc3};
+    int rel = (int)((unsigned char*)&wheel_repeat_frames - (cave + 10));
+    memcpy(stub + 6, &rel, 4);
     memcpy(cave, stub, sizeof stub);
     for (unsigned s : kScrollSites) {
         unsigned char call[7] = {0xe8, 0, 0, 0, 0, 0x90, 0x90};

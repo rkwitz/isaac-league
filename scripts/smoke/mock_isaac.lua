@@ -214,11 +214,15 @@ function Sprite()
         "LoadGraphics", "Stop", "Reset", "SetOverlayFrame", "PlayOverlay", "RenderLayer", "SetLastFrame" }) do
         s[n] = function() end
     end
-    s.IsPlaying = function() return true end
+    -- the animation last played: the mod hides the champion while Isaac's player plays a floor-transition one, so a
+    -- sprite that said yes to every name kept the whole HUD from ever being drawn here
+    s.Play = function(self, name) self.anim = name end
+    s.SetAnimation = function(self, name) self.anim = name end
+    s.IsPlaying = function(self, name) return name == nil or name == self.anim end
     s.IsFinished = function() return false end
     s.IsLoaded = function() return true end
     s.GetFrame = function() return 0 end
-    s.GetAnimation = function() return "" end
+    s.GetAnimation = function(self) return self.anim or "" end
     return s
 end
 

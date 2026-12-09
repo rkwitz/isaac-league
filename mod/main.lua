@@ -58,7 +58,7 @@ local C = {
     -- (56 degrees) and the skin's own 1.09 scale, this makes him the same share of the screen height as in League
     -- (about 15%, measured from a 1440p League recording)
     modelScale = 1.7,
-    startLevel = 3,                 -- for testing: new runs start at this champion level (League: 1)
+    startLevel = 1,                 -- new runs start at this champion level, as in League
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
     slowRadius = 10,                -- ease off only this close (League stops dead, no glide)
@@ -518,6 +518,13 @@ local IMPACT = {
 }
 
 local A = {}
+-- an ability with no points in it does nothing in League: no aim indicator, no cast (kits with def.ranks.free can
+-- cast some keys before their first rank: Aphelios ranks stats, not abilities)
+function S.learned(k)
+    if (A.rank and A.rank[k] or 0) > 0 then return true end
+    local kd = KITS[CHAMP]
+    return kd ~= nil and kd.def ~= nil and kd.def.ranks ~= nil and kd.def.ranks.free ~= nil and kd.def.ranks.free[k] == true
+end
 local FXL = {}
 local PY = {}   -- Pyke's kit (the Pyke section below)
 local KG = {}   -- Kog'Maw's kit (the Kog'Maw section below)
@@ -1563,7 +1570,7 @@ function PY.qStart(player)
     Q.charge = 0
     S.swing = nil
     if S.action and S.action.interruptible then S.action = nil end   -- straight into the charge pose
-    play("sfx_Pyke_PykeQ_OnCast", 0.8)
+    Q.snd = play("sfx_Pyke_PykeQ_OnCast", 0.8)   -- stops when the charge ends (qRelease)
     -- League's charge glow on Pyke (the _Avatar one is what Pyke's own player sees)
     Q.fx = { vfx("Pyke_Q_Channel", { model = true }), vfx("Pyke_Q_Channel_Avatar", { model = true }) }
     speedCache(player)
@@ -1575,6 +1582,7 @@ local function qRelease(player, aim, cancelled)
     Q.charge = nil
     for _, id in ipairs(Q.fx or {}) do vfxStop(id) end
     Q.fx = nil
+    if Q.snd then S.sndStop(Q.snd); Q.snd = nil end
     speedCache(player)
     Q.cd = frames(at(PKD.Q.cd, A.rank.Q))
     play("sfx_Pyke_PykeQ_buffdeactivate", 0.6)
@@ -1995,7 +2003,7 @@ function PY.keys(player, ci, aim)
     S.keyDown.W = wDown
     for _, k in ipairs({ "E", "R" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
-        if down and not S.keyDown[k] then S.aiming = k end
+        if down and not S.keyDown[k] and S.learned(k) then S.aiming = k end
         if not down and S.keyDown[k] and S.aiming == k then
             S.aiming = nil
             if k == "E" then PY.castE(player, aim) else PY.castR(player, aim) end
@@ -2573,7 +2581,7 @@ function KG.keys(player, ci, aim)
     S.keyDown.W = wDown
     for _, k in ipairs({ "Q", "E", "R" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
-        if down and not S.keyDown[k] then S.aiming = k end
+        if down and not S.keyDown[k] and S.learned(k) then S.aiming = k end
         if not down and S.keyDown[k] and S.aiming == k then
             S.aiming = nil
             if k == "Q" then KG.castQ(player, aim) elseif k == "E" then KG.castE(player, aim) else KG.castR(player, aim) end
@@ -2871,8 +2879,9 @@ function XR.qStart(player)
     Q.charge, Q.paid = 0, cost(XRD.Q.cost, A.rank.Q)
     S.swing = nil
     if S.action and S.action.interruptible then S.action = nil end   -- straight into the charge pose
-    play("sfx_Xerath_XerathArcanopulseChargeUp_OnCast")
-    play("sfx_Xerath_XerathArcanopulseChargeUp_OnBuffActivate", 0.8)
+    -- the charge-up sounds last the whole 3 s charge in League's files: they belong to the charge and stop on release
+    Q.snds = { play("sfx_Xerath_XerathArcanopulseChargeUp_OnCast"),
+               play("sfx_Xerath_XerathArcanopulseChargeUp_OnBuffActivate", 0.8) }
     Q.hum = play("sfx_Xerath_XerathQSoundBuff_OnBuffCast", 0.7)
     Q.fx = { vfx("Xerath_Q_cas_charge", { model = true, bone = CHANNEL_BONE }),
              vfx("Xerath_Q_EnrageWep_buf_02", { model = true, bone = "bb_rhand" }),
@@ -2887,6 +2896,8 @@ local function qStopCharge(player)
     for _, id in pairs(Q.fx or {}) do vfxStop(id) end
     Q.fx = nil
     if Q.hum then S.sndStop(Q.hum); Q.hum = nil end
+    for _, id in pairs(Q.snds or {}) do S.sndStop(id) end
+    Q.snds = nil
     if player then speedCache(player) end
 end
 
@@ -3225,7 +3236,7 @@ function XR.keys(player, ci, aim)
     S.keyDown.Q = qDown
     for _, k in ipairs({ "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
-        if down and not S.keyDown[k] then S.aiming = k end
+        if down and not S.keyDown[k] and S.learned(k) then S.aiming = k end
         if not down and S.keyDown[k] and S.aiming == k then
             S.aiming = nil
             if k == "W" then XR.castW(player, aim) else XR.castE(player, aim) end
@@ -3379,7 +3390,7 @@ champion("pyke", {
             mouseWorld() - player.Position
     end,
     mana = function() if A.PK then return A.PK.mana or 0, PY.maxMana() end return 0, 0 end,
-    cost = function(k) return PKD.mana[k] and PY.manaCost(k) or 0 end,
+    cost = function(k) return PY.D.mana[k] and PY.manaCost(k) or 0 end,
     refill = function(f) if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * f) end end,
     grey = function() return A.PK and A.PK.grey or 0 end,
     cds = function() if A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end return 0, 0, 0, 0 end,
@@ -3395,8 +3406,8 @@ champion("kogmaw", {
     speedMult = function() return A.KG and 1 + KG.speedBonus() or 1 end,   -- 10% -> 40% while he runs on after death
     mana = function() if A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end return 0, 0 end,
     cost = function(k)
-        if k == "Q" then return KGD.Q.cost elseif k == "W" then return KGD.W.cost
-        elseif k == "E" then return KGD.E.cost[math.max(1, A.rank.E)] or KGD.E.cost[#KGD.E.cost] end
+        if k == "Q" then return KG.D.Q.cost elseif k == "W" then return KG.D.W.cost
+        elseif k == "E" then return KG.D.E.cost[math.max(1, A.rank.E)] or KG.D.E.cost[#KG.D.E.cost] end
         return KG.rCost()
     end,
     refill = function(f) if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * f) end end,
@@ -3415,9 +3426,9 @@ champion("xerath", {
     speedMult = function() return A.XR and 1 - XR.selfSlow() or 1 end,   -- Arcanopulse's charging self slow
     mana = function() if A.XR then return A.XR.mana or XR.maxMana(), XR.maxMana() end return 0, 0 end,
     cost = function(k)
-        local t = ({ Q = XRD.Q.cost, W = XRD.W.cost, E = XRD.E.cost })[k]
+        local t = ({ Q = XR.D.Q.cost, W = XR.D.W.cost, E = XR.D.E.cost })[k]
         if t then return t[math.min(#t, math.max(1, A.rank[k]))] end
-        return k == "R" and XRD.R.cost or 0
+        return k == "R" and XR.D.R.cost or 0
     end,
     refill = function(f) if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * f) end end,
     cds = function() if A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end return 0, 0, 0, 0 end,
@@ -3480,6 +3491,7 @@ champion("xerath", {
 ----------------------------------------------------------------------------------------------------
 do   -- the toolkit's locals stay in this block (main.lua's top level is at Lua's 200-local limit)
 local T = {}
+S.T = T   -- for code after the block (drawModel, the HUD); T itself is local to it
 local MAGIC_COL, PHYS_COL, TRUE_COL = { 0.47, 0.62, 1.0 }, { 1.0, 0.55, 0.18 }, { 1, 1, 1 }
 local KEYS4 = { "Q", "W", "E", "R" }
 local SLOT = { Q = 1, W = 2, E = 3, R = 4 }
@@ -3508,7 +3520,41 @@ local function playKnown(name, vol)
     return play(name, vol)
 end
 T.playKnown = playKnown
-function T.play(name, vol) return play(name, vol) end
+-- League ties charge-up, channel, loop and buff sounds to the ability's buff: they stop when it ends, and a new
+-- cast restarts them instead of stacking another full copy. Sounds like that played while a key is being cast
+-- (S.sndKey) or while a channel runs are remembered, and stopped by T.stopKeySounds (the next cast of that key,
+-- T.startCd when a charge or toggle ends) or when the channel ends.
+local HELD_SND = { "[Cc]harge", "[Cc]hannel", "[Ll]oop", "[Bb]uff[Aa]ctivate", "[Bb]uffactivate" }
+local function heldSound(name)
+    for _, pat in ipairs(HELD_SND) do if name:find(pat) then return true end end
+    return false
+end
+function T.play(name, vol)
+    local id = play(name, vol)
+    S.trackSnd(name, id)
+    return id
+end
+function S.trackSnd(name, id)
+    if id and heldSound(name) then
+        local ch = A.K and A.K.channel
+        if ch then ch.snds = ch.snds or {}; ch.snds[#ch.snds + 1] = id end
+        local key = S.sndKey
+        if key then
+            S.keySnd = S.keySnd or {}
+            S.keySnd[key] = S.keySnd[key] or {}
+            table.insert(S.keySnd[key], { id = id, frame = game:GetFrameCount() })
+        end
+    end
+end
+function T.stopKeySounds(key, minAge)
+    local l = S.keySnd and S.keySnd[key]
+    if not l then return end
+    local now, keep = game:GetFrameCount(), {}
+    for _, e in ipairs(l) do
+        if now - e.frame >= (minAge or 0) then S.sndStop(e.id) else keep[#keep + 1] = e end
+    end
+    S.keySnd[key] = #keep > 0 and keep or nil
+end
 function T.mouse() return mouseWorld() end
 function T.player() return getPlayer() end
 function T.level() return charLevel() end
@@ -3838,7 +3884,11 @@ local function sndName(sp, what)
 end
 function T.sound(sp, what, vol)
     local n = sndName(sp, what)
-    if n then return playKnown(n, vol or 0.9) end
+    if n then
+        local id = playKnown(n, vol or 0.9)
+        S.trackSnd(n, id)
+        return id
+    end
 end
 
 -- What a spell does to one enemy it reaches: damage, crowd control, its hit effect and the kit's extras
@@ -4294,6 +4344,8 @@ function T.cast(key, player, aim)
     end
     if sp.canCast and not sp.canCast(T, ctx) then return false end
     if not T.spend(costOf(sp, rank)) then return false end
+    T.stopKeySounds(key)   -- a new cast restarts the ability's sounds
+    S.sndKey = key
     st.cd = frames(val(sp.cd, rank))
     if sp.cdAfter then st.cd = 0 end
     if sp.charges then   -- League's ammo: each cast uses a charge; they come back one at a time
@@ -4314,6 +4366,7 @@ function T.cast(key, player, aim)
     else
         fire(ctx)
     end
+    S.sndKey = nil
     log(CHAMP, key, "rank", rank)
     return true
 end
@@ -4326,6 +4379,7 @@ function T.attackSeconds(player)
 end
 function T.resetAttack() S.attackCooldown = 0 end   -- League's attack reset from a recast (Riven's Broken Wings)
 function T.startCd(key)
+    T.stopKeySounds(key, 3)   -- the charge or toggle is over: so are its sounds (not ones its own end just played)
     local sp, st = D()[key], A.K.s[key]
     st.cd = frames(val(sp.cd, A.rank[key]))
 end
@@ -4412,7 +4466,7 @@ local function tick(player)
     local c = K_.cast
     if c then
         c.left = c.left - 1
-        if c.left <= 0 then K_.cast = nil; fire(c.ctx) end
+        if c.left <= 0 then K_.cast = nil; S.sndKey = c.ctx.key; fire(c.ctx); S.sndKey = nil end
     end
     for name, b in pairs(K_.buffs) do
         b.left = b.left - 1
@@ -4449,7 +4503,11 @@ local function tick(player)
     if ch then
         ch.left = ch.left - 1
         if ch.onTick then ch.onTick(T, ch) end
-        if ch.left <= 0 then K_.channel = nil; if ch.onEnd then ch.onEnd(T, ch) end end
+        if ch.left <= 0 then
+            K_.channel = nil
+            if ch.onEnd then ch.onEnd(T, ch) end
+            for _, id in ipairs(ch.snds or {}) do S.sndStop(id) end
+        end
     end
     updateDash(player)
     updateMissiles(player)
@@ -4471,6 +4529,7 @@ function T.endChannel(reason)
     if not ch then return end
     A.K.channel = nil
     if ch.onEnd then ch.onEnd(T, ch, reason) end
+    for _, id in ipairs(ch.snds or {}) do S.sndStop(id) end
 end
 
 -- Input: the casts named in def.quick (or "self"/toggle spells) go off on press; the rest show their indicator
@@ -4483,7 +4542,7 @@ local function keys(player, ci, aim)
         local st = A.K.s[k]
         local onPress = sp and (sp.kind == "self" or sp.onPress or st.recast ~= nil)
         if down and not S.keyDown[k] then
-            if onPress then T.cast(k, player, aim) else S.aiming = k end
+            if onPress then T.cast(k, player, aim) elseif S.learned(k) then S.aiming = k end
         end
         if not down and S.keyDown[k] and S.aiming == k then
             S.aiming = nil
@@ -4862,7 +4921,7 @@ local function updateKit(player)
     if k.keys then k.keys(player, ci, aim); return false end
     for _, k in ipairs({ "Q", "W", "E" }) do
         local down = Input.IsButtonPressed(KEYS[k], ci)
-        if down and not S.keyDown[k] then S.aiming = k end
+        if down and not S.keyDown[k] and S.learned(k) then S.aiming = k end
         if not down and S.keyDown[k] and S.aiming == k then
             S.aiming = nil
             CASTS[k](player, aim)
@@ -4979,7 +5038,7 @@ local function updateModel(player, moving)
     local xAnim, xTime, xFlags, xFace
     if k.pose and not act then xAnim, xTime, xFlags, xFace = k.pose(player, 1 / FPS, moving) end
     if xAnim then   -- a kit's own held pose: Xerath's channels, Pyke charging Bone Skewer
-        model.anim, model.time, model.flags = xAnim, xTime, xFlags
+        model.anim, model.time, model.flags = xAnim, xTime or 0, xFlags or 0   -- a hook may leave out time and flags
         if xFace and xFace:Length() > 0.01 then model.goalYaw = yawOf(xFace.X, xFace.Y) end
     elseif act then
         model.anim, model.time, model.flags = act.anim, act.t, 2
@@ -5104,7 +5163,7 @@ local function drawModel(player)
         if S.hidden() then flags = flags | 32 end   -- 32: not drawn yet (spawning in); effects still follow him
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)
         if skin and native.drawExtra then native.drawExtra(skin, 0, p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags & ~16) end
-        if A.K and T.drawPets then T.drawPets(C.modelScale) end
+        if A.K and S.T.drawPets then S.T.drawPets(C.modelScale) end
     end
 end
 
@@ -5390,7 +5449,7 @@ function S.abilityCost(k)
     local kd = kit()
     if kd.cost then return kd.cost(k) or 0 end
     local sp = kd.def and kd.def[k]
-    if sp and kd.def.mana and A.K then return T.costOf(sp, math.max(1, A.rank[k])) or 0 end
+    if sp and kd.def.mana and A.K then return S.T.costOf(sp, math.max(1, A.rank[k])) or 0 end
     return 0
 end
 
