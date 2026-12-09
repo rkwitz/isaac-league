@@ -754,6 +754,16 @@ static void draw_hud(int w, int h, HDC dc) {
         if (has_icon) {
             float a = (sl.flags & 2) ? 0.35f : 1.0f;
             image(sl.icon.c_str(), x + inset, y + inset, sw - 2 * inset, sh - 2 * inset, a);
+            if (sl.flags & 8) {   // not enough mana: League tints the icon blue
+                glDisable(GL_TEXTURE_2D);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glColor4f(0.05f, 0.2f, 0.65f, 0.6f);
+                glBegin(GL_QUADS);
+                glVertex2f(x + inset, y + inset); glVertex2f(x + sw - inset, y + inset);
+                glVertex2f(x + sw - inset, y + sh - inset); glVertex2f(x + inset, y + sh - inset);
+                glEnd();
+            }
             if (sl.cd > 0 && sl.cdmax > 0) {
                 cooldown_sweep(x + inset, y + inset, sw - 2 * inset, sh - 2 * inset, sl.cd / sl.cdmax);
                 char buf[16];
@@ -920,28 +930,46 @@ static void draw_minimap(int w, int h) {
     cell = std::min(cell, 34 * s);
     float ox = x0 + (size - cell * (maxc - minc + 1)) / 2, oy = y0 + (size - cell * (maxr - minr + 1)) / 2;
     float gap = std::max(1.0f, cell * 0.08f);
+    // L rooms: one quadrant missing (9 top-left, 10 top-right, 11 bottom-left, 12 bottom-right). Every edge that
+    // doesn't touch another cell of the same room gets the gap, and the "you are here" outline follows those edges,
+    // so an L room reads as an L (it was a square outline around it).
+    auto has = [&](const Room& r, int cw, int ch, int dx, int dy) {
+        if (dx < 0 || dy < 0 || dx >= cw || dy >= ch) return false;
+        return !((r.shape == 9 && dx == 0 && dy == 0) || (r.shape == 10 && dx == 1 && dy == 0) ||
+                 (r.shape == 11 && dx == 0 && dy == 1) || (r.shape == 12 && dx == 1 && dy == 1));
+    };
     for (auto& r : g_rooms) {
         int cw, ch; span(r.shape, cw, ch);
         room_color(r);
         for (int dy = 0; dy < ch; dy++)
             for (int dx = 0; dx < cw; dx++) {
-                // L rooms: one quadrant missing (9 top-left, 10 top-right, 11 bottom-left, 12 bottom-right)
-                if ((r.shape == 9 && dx == 0 && dy == 0) || (r.shape == 10 && dx == 1 && dy == 0) ||
-                    (r.shape == 11 && dx == 0 && dy == 1) || (r.shape == 12 && dx == 1 && dy == 1)) continue;
+                if (!has(r, cw, ch, dx, dy)) continue;
                 float cx = ox + (r.col + dx - minc) * cell, cy = oy + (r.row + dy - minr) * cell;
-                // merge cells of the same room: only leave gaps on the room's outer edge
-                float l = dx == 0 ? gap : 0, t = dy == 0 ? gap : 0, rr = dx == cw - 1 ? gap : 0, b = dy == ch - 1 ? gap : 0;
+                float l = has(r, cw, ch, dx - 1, dy) ? 0 : gap, t = has(r, cw, ch, dx, dy - 1) ? 0 : gap;
+                float rr = has(r, cw, ch, dx + 1, dy) ? 0 : gap, b = has(r, cw, ch, dx, dy + 1) ? 0 : gap;
                 rect(cx + l, cy + t, cell - l - rr, cell - t - b);
             }
-        if (r.flags & 2) {   // you are here: white outline
-            float cx = ox + (r.col - minc) * cell, cy = oy + (r.row - minr) * cell;
+        if (r.flags & 2) {   // you are here: white outline along the room's outer edges
             glColor4f(1, 1, 1, 1); glLineWidth(std::max(1.0f, 2 * s));
-            glBegin(GL_LINE_LOOP);
-            glVertex2f(cx + gap, cy + gap); glVertex2f(cx + cw * cell - gap, cy + gap);
-            glVertex2f(cx + cw * cell - gap, cy + ch * cell - gap); glVertex2f(cx + gap, cy + ch * cell - gap);
+            glBegin(GL_LINES);
+            float sx = 0, sy = 0; int n = 0;
+            for (int dy = 0; dy < ch; dy++)
+                for (int dx = 0; dx < cw; dx++) {
+                    if (!has(r, cw, ch, dx, dy)) continue;
+                    float cx = ox + (r.col + dx - minc) * cell, cy = oy + (r.row + dy - minr) * cell;
+                    sx += cx + cell / 2; sy += cy + cell / 2; n++;
+                    bool L = !has(r, cw, ch, dx - 1, dy), T = !has(r, cw, ch, dx, dy - 1);
+                    bool R = !has(r, cw, ch, dx + 1, dy), B = !has(r, cw, ch, dx, dy + 1);
+                    float x0e = cx + (L ? gap : 0), x1e = cx + cell - (R ? gap : 0);
+                    float y0e = cy + (T ? gap : 0), y1e = cy + cell - (B ? gap : 0);
+                    if (T) { glVertex2f(x0e, y0e); glVertex2f(x1e, y0e); }
+                    if (B) { glVertex2f(x0e, y1e); glVertex2f(x1e, y1e); }
+                    if (L) { glVertex2f(x0e, y0e); glVertex2f(x0e, y1e); }
+                    if (R) { glVertex2f(x1e, y0e); glVertex2f(x1e, y1e); }
+                }
             glEnd();
             glColor4f(0.95f, 0.85f, 0.4f, 1);
-            float mx = cx + cw * cell / 2, my = cy + ch * cell / 2, d = cell * 0.15f;
+            float mx = n ? sx / n : 0, my = n ? sy / n : 0, d = cell * 0.15f;
             glBegin(GL_QUADS); glVertex2f(mx - d, my - d); glVertex2f(mx + d, my - d); glVertex2f(mx + d, my + d); glVertex2f(mx - d, my + d); glEnd();
         }
     }
@@ -956,6 +984,17 @@ static void draw_inventory(int w, int h, HDC dc) {
     float s = hud_scale(w, h);
     float pw = 577 * s, iw = 243 * s, ih = 173 * s;
     float ix = hud_px(w, h) + pw + 2 * s, iy = h - ih;   // hud_px keeps this clear of the minimap
+    // League's panel has two see-through holes on the right, where its own HUD draws the trinket (ward) slot, a
+    // square, and the Recall button, a circle. Isaac has neither there, so fill them like an empty item slot.
+    glDisable(GL_TEXTURE_2D);
+    glColor4f(0.035f, 0.075f, 0.075f, 1.0f);
+    rect(ix + 175 * s, iy + 28 * s, 40 * s, 41 * s);
+    glBegin(GL_TRIANGLE_FAN);
+    for (int k = 0; k <= 32; k++) {
+        float a = k * 6.2831853f / 32;
+        glVertex2f(ix + (195.5f + 20 * cosf(a)) * s, iy + (101 + 20 * sinf(a)) * s);
+    }
+    glEnd();
     if (tex("inv_panel")) image("inv_panel", ix, iy, iw, ih);
     else { glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.92f); rect(ix, iy, iw, ih); }
     Font& small = font(dc, 0, std::max(9, (int)(13 * s)));

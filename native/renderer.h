@@ -12,6 +12,7 @@ struct DrawRequest {
     bool snap = false;          // true: no cross-fade from the previous animation
     bool dying = false;         // the death animation: hide the submeshes League hides then (Aatrox's banner)
     bool ghost = false;         // true: see-through (Pyke's camouflage, as his own player sees it)
+    bool hidden = false;        // true: not drawn (still posed, effects still follow its bones): before he spawns in
     float blend = 0.1f;         // cross-fade seconds when the animation changes
     // Calibration: the mouse in Isaac screen points (from Lua) and in window pixels (GetCursorPos). Isaac's
     // points-to-pixels scale and letterbox offset depend on the window and options, so we measure them.
@@ -23,6 +24,7 @@ void nlog(const char* fmt, ...);
 void set_screen_points(float w, float h);   // Isaac's screen size in points, from Lua (first mapping guess)
 void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll_dir, HDC dc);
 const char* renderer_status();
+bool renderer_ready();   // the champion's model and effects are loaded (they load on the first drawn frame)
 void renderer_set_champion(const char* name);   // "aatrox", "pyke": which <champ>.l3d / <champ>_hud.pak to draw
 void renderer_set_pitch(float deg);
 // Extra models this frame (pets, clones, props): <model>.l3d posed by req, with its own animation blend per id

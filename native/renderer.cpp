@@ -755,11 +755,11 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
             for (const ExtraReq* x : order) {
                 if (!champ_done && x->req.y >= req.y) {
                     champ_done = true;
-                    if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
+                    if (req.hidden) {} else if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h);
                 }
                 draw_extra(*x, w, h, dll_dir);
             }
-            if (!champ_done) { if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h); }
+            if (!champ_done) { if (req.hidden) {} else if (g_loaded) draw_model(req, w, h); else draw_marker(req, w, h); }
         }
         vfx_draw(false, w, h);                      // League particles, depth-tested against the model
         // ---- resolve, then composite over the game's back buffer
@@ -814,3 +814,4 @@ void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HD
 }
 
 const char* renderer_status() { return g_status; }
+bool renderer_ready() { return g_loaded || g_load_failed; }

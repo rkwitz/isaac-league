@@ -1318,6 +1318,8 @@ end, "pickup")
 ANIM_LEN.aatrox_recall_winddown, ANIM_LEN.pyke_respawn = 3.1, 4.53
 S.SPAWN_CLIP = { aatrox = "aatrox_recall_winddown", pyke = "pyke_respawn" }
 function S.spawnIn(player)
+    -- he isn't there until the beam lands: the model and its shadow stay hidden a moment (S.hidden)
+    S.hideModel, S.hideUntil = nil, game:GetFrameCount() + 9
     vfx("League_TeleportArrive", { pos = player.Position, track = 4 })
     play("sfx_Recall_return", 0.9)
     local clip = S.SPAWN_CLIP[CHAMP]
@@ -2158,7 +2160,7 @@ end
 local function spend(cost)
     local K_ = A.KG
     if (K_.mana or 0) < cost then
-        logOnce("kgmana" .. cost, "Kog'Maw: not enough mana for a", cost, "mana ability")
+        logOnce("kgmana" .. cost .. "@" .. Isaac.GetFrameCount() // 300, "Kog'Maw: not enough mana for a", cost, "mana ability")
         return false
     end
     K_.mana = K_.mana - cost
@@ -2759,7 +2761,7 @@ end
 local function spend(amount)
     local X = A.XR
     if (X.mana or 0) < amount then
-        logOnce("xrmana" .. amount, "Xerath: not enough mana for a", amount, "mana ability")
+        logOnce("xrmana" .. amount .. "@" .. Isaac.GetFrameCount() // 300, "Xerath: not enough mana for a", amount, "mana ability")
         return false
     end
     X.mana = X.mana - amount
@@ -3377,6 +3379,7 @@ champion("pyke", {
             mouseWorld() - player.Position
     end,
     mana = function() if A.PK then return A.PK.mana or 0, PY.maxMana() end return 0, 0 end,
+    cost = function(k) return PKD.mana[k] and PY.manaCost(k) or 0 end,
     refill = function(f) if A.PK and A.PK.mana then local mx = PY.maxMana(); A.PK.mana = math.min(mx, A.PK.mana + mx * f) end end,
     grey = function() return A.PK and A.PK.grey or 0 end,
     cds = function() if A.PK then return A.PK.Q.cd, A.PK.W.cd, A.PK.E.cd, A.PK.R.cd end return 0, 0, 0, 0 end,
@@ -3391,6 +3394,11 @@ champion("kogmaw", {
     onLethal = KG.startZombie,
     speedMult = function() return A.KG and 1 + KG.speedBonus() or 1 end,   -- 10% -> 40% while he runs on after death
     mana = function() if A.KG then return A.KG.mana or KG.maxMana(), KG.maxMana() end return 0, 0 end,
+    cost = function(k)
+        if k == "Q" then return KGD.Q.cost elseif k == "W" then return KGD.W.cost
+        elseif k == "E" then return KGD.E.cost[math.max(1, A.rank.E)] or KGD.E.cost[#KGD.E.cost] end
+        return KG.rCost()
+    end,
     refill = function(f) if A.KG and A.KG.mana then local mx = KG.maxMana(); A.KG.mana = math.min(mx, A.KG.mana + mx * f) end end,
     cds = function()
         local G = A.KG
@@ -3406,6 +3414,11 @@ champion("xerath", {
     onKill = function() XR.onKill() end,   -- Mana Surge: kills cut its cooldown
     speedMult = function() return A.XR and 1 - XR.selfSlow() or 1 end,   -- Arcanopulse's charging self slow
     mana = function() if A.XR then return A.XR.mana or XR.maxMana(), XR.maxMana() end return 0, 0 end,
+    cost = function(k)
+        local t = ({ Q = XRD.Q.cost, W = XRD.W.cost, E = XRD.E.cost })[k]
+        if t then return t[math.min(#t, math.max(1, A.rank[k]))] end
+        return k == "R" and XRD.R.cost or 0
+    end,
     refill = function(f) if A.XR and A.XR.mana then local mx = XR.maxMana(); A.XR.mana = math.min(mx, A.XR.mana + mx * f) end end,
     cds = function() if A.XR then return A.XR.Q.cd, A.XR.W.cd, A.XR.E.cd, A.XR.R.cd end return 0, 0, 0, 0 end,
 })
@@ -3583,7 +3596,7 @@ function T.spend(amount)
     local hooks = D().hooks or {}
     if hooks.freeCast and hooks.freeCast(T) then return true end   -- e.g. Karthus's Death Defied
     if (K_.mana or 0) < amount then
-        logOnce(CHAMP .. "mana" .. amount, CHAMP, "not enough mana for a", amount, "mana ability")
+        logOnce(CHAMP .. "mana" .. amount .. "@" .. Isaac.GetFrameCount() // 300, CHAMP, "not enough mana for a", amount, "mana ability")
         return false
     end
     K_.mana = K_.mana - amount
@@ -5088,6 +5101,7 @@ local function drawModel(player)
         -- a form drawn as another model in the champion's pose (Kayn's Rhaast / Shadow Assassin): flag 16 hides the
         -- champion's own submeshes the form replaces (export_model: FORM_SUBMESHES), its skeleton still carries effects
         local skin = kit().skin and kit().skin()
+        if S.hidden() then flags = flags | 32 end   -- 32: not drawn yet (spawning in); effects still follow him
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)
         if skin and native.drawExtra then native.drawExtra(skin, 0, p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags & ~16) end
         if A.K and T.drawPets then T.drawPets(C.modelScale) end
@@ -5371,6 +5385,15 @@ local function collectRooms()
     return out
 end
 
+-- the mana a key's cast costs now (0: free or no resource), for the HUD's not-enough-mana tint
+function S.abilityCost(k)
+    local kd = kit()
+    if kd.cost then return kd.cost(k) or 0 end
+    local sp = kd.def and kd.def[k]
+    if sp and kd.def.mana and A.K then return T.costOf(sp, math.max(1, A.rank[k])) or 0 end
+    return 0
+end
+
 -- the champion's resource (mana, max), or 0, 0 for one without a resource (Aatrox). Drives the HUD's resource bar
 -- (native.hud args 8-9) and the strip under the overhead health bar (native.unitbar arg 10).
 champMana = function()
@@ -5399,6 +5422,7 @@ local function drawHud(player)
         local f = extra or 0
         if A.rank[k] == 0 and not (KITS[CHAMP] and KITS[CHAMP].def and KITS[CHAMP].def.ranks and (KITS[CHAMP].def.ranks.free or {})[k]) then f = f | 2 end
         if canRankUp(k) then f = f | 4 end
+        if A.rank[k] > 0 and S.abilityCost(k) > champMana() then f = f | 8 end   -- 8: not enough mana (League's blue icon)
         return f
     end
     if kit().slots then kit().slots(player, native.slot, cdSec, flags) else
@@ -6398,8 +6422,9 @@ local function onRender()
         local rendered = S.playerRendered
         S.playerRendered = false
         local blinking = Isaac.GetFrameCount() - (S.hurtFrame or -1e9) < 150   -- 2.5 s, longer than Isaac's i-frames
-        if S.playerRenderSeen and not rendered and not blinking then return end
-        if not player.Visible then return end
+        -- (while he spawns in, Isaac's player is made invisible on purpose: its round shadow would show alone)
+        if S.playerRenderSeen and not rendered and not blinking and not S.hidIsaac then return end
+        if not player.Visible and not S.hidIsaac then return end
         -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
         -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
         local spr = player:GetSprite()
@@ -6515,7 +6540,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     S.action = nil
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
-    if continued then loadRun() else S.greet, S.spawnWait = 20, 1 end
+    if continued then loadRun() else S.greet, S.spawnWait, S.hideModel = 20, 1, true end
     LI.start(continued, continued and readSave() or nil)
     runStarted = true
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
@@ -6534,10 +6559,32 @@ addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function()
     runStarted = false
 end, "gameExit")
 
+function S.hidden() return S.hideModel or (S.hideUntil ~= nil and game:GetFrameCount() < S.hideUntil) end
+
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
+    do   -- camera notes for a League-style free camera later: in big rooms (the only ones Isaac's camera moves in),
+        -- log where Isaac's camera is next to where the champion is, a few times a room
+        local room = game:GetRoom()
+        local player = getPlayer()
+        if player and room:GetRoomShape() >= 4 and room:GetFrameCount() % 30 == 0 and room:GetFrameCount() <= 150 then
+            local o, sp = room:GetRenderScrollOffset(), Isaac.WorldToScreen(player.Position)
+            local tl, br = room:GetTopLeftPos(), room:GetBottomRightPos()
+            log(string.format("camera: shape %d scroll %.1f,%.1f player %.1f,%.1f on screen %.1f,%.1f room %.0f,%.0f-%.0f,%.0f",
+                room:GetRoomShape(), o.X, o.Y, player.Position.X, player.Position.Y, sp.X, sp.Y, tl.X, tl.Y, br.X, br.Y))
+        end
+    end
+    do   -- spawning in: Isaac's own body and round shadow stay hidden with the model
+        local player = getPlayer()
+        if player and isAatrox(player) and S.hidden() then player.Visible, S.hidIsaac = false, true
+        elseif S.hidIsaac then S.hidIsaac = nil; if player then player.Visible = true end end
+    end
     if S.spawnWait then   -- a fresh run: spawn in on its first update (the kit and the model are set up by then)
         S.spawnWait = S.spawnWait - 1
-        if S.spawnWait <= 0 then
+        -- the DLL loads the model and its effects on the first frame it draws: wait for them (at most 2 s), or the
+        -- arrival beam has nothing to play from
+        local nat = IsaacLeagueNative
+        local waiting = nat and nat.ready and not nat.ready() and S.spawnWait > -60
+        if S.spawnWait <= 0 and not waiting then
             S.spawnWait = nil
             local player = getPlayer()
             if isAatrox(player) then S.spawnIn(player) end

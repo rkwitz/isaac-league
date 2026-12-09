@@ -105,6 +105,7 @@ static int l_draw(lua_State* L) {
     g_req.loop = (flags & 2) == 0;
     g_req.snap = (flags & 4) != 0;
     g_req.ghost = (flags & 8) != 0;   // 8 = see-through (camouflage)
+    g_req.hidden = (flags & 32) != 0;   // 32 = not drawn yet (spawning in)
     g_req.blend = (float)luaL_optnumber(L, 10, 0.1);   // arg 10: cross-fade seconds
     // args 8, 9: the mouse in Isaac screen points, for the points -> pixels calibration
     g_req.has_mouse = lua_gettop(L) >= 9;
@@ -226,6 +227,11 @@ static int l_version(lua_State* L) {
 }
 
 // IsaacLeagueNative.status() -> string with renderer state, for the mod's on-screen debug line
+static int l_ready(lua_State* L) {
+    lua_pushboolean(L, renderer_ready());
+    return 1;
+}
+
 static int l_status(lua_State* L) {
     lua_pushstring(L, renderer_status());
     return 1;
@@ -257,6 +263,65 @@ static const SelectPatch kSelectPatches[] = {
     {0x26f355, 11, "xxxxxxxxxxx", "\x83\xfe\x05\x7e\x25\x80\x7a\x64\x00\x75\x1f", "\x83\xe8\x10\x89\x43\x1c\xe9\xa3\x00\x00\x00"},   // random pick: spin target in wheel indexes
 };
 
+// Holding left/right on the wheel: the game steps once, then waits a fixed 10 menu frames before each repeat
+// ("mov dword [esi+0xc], 10" after a step; the held branch counts it down). We replace that constant with the usual
+// key-repeat curve (an OS-style delay before the first repeat, then repeats that speed up the longer the key is
+// held, like a long list in a phone or console UI):
+//   first repeat after 350 ms, then 8 a second, 16 a second after 0.8 s of repeating, every frame after 1.8 s.
+// The menu's frame time is measured from the steps themselves (a step comes counter + 1 frames after the last).
+static const unsigned kScrollSites[2] = {0x26d964, 0x26da30};   // right, left
+static const unsigned char kScrollOld[7] = {0xc7, 0x46, 0x0c, 0x0a, 0x00, 0x00, 0x00};
+
+extern "C" int __cdecl wheel_repeat_frames() {
+    static ULONGLONG last = 0, hold_start = 0;
+    static int last_frames = 10;
+    static double frame_ms = 1000.0 / 60.0;
+    ULONGLONG now = GetTickCount64();
+    double gap = (double)(now - last);
+    bool held = last != 0 && gap < frame_ms * (last_frames + 1) + 80;   // this step came from the held key's repeat
+    if (held) {
+        double f = gap / (last_frames + 1);
+        if (f > 5 && f < 50) frame_ms = frame_ms * 0.7 + f * 0.3;
+    } else {
+        hold_start = now;
+    }
+    last = now;
+    double held_ms = (double)(now - hold_start);
+    double want = !held ? 350 : held_ms < 350 + 800 ? 125 : held_ms < 350 + 1800 ? 62 : 0;
+    int frames = (int)(want / frame_ms + 0.5) - 1;   // the step comes frames + 1 frames later
+    if (frames < 0) frames = 0;
+    last_frames = frames;
+    return frames;
+}
+
+static int apply_scroll_patch(unsigned char* base) {
+    for (unsigned s : kScrollSites)
+        if (memcmp(base + s, kScrollOld, sizeof kScrollOld) != 0) {
+            nlog("scroll patch: bytes at rva 0x%06x do not match; the wheel keeps its fixed repeat", s);
+            return -1;
+        }
+    unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!cave) return -1;
+    // pushfd; pushad; call wheel_repeat_frames; mov [esi+0xc], eax; popad; popfd; ret
+    // (flags kept: the game branches on them right after; esi survives the call, cdecl keeps it)
+    unsigned char stub[] = {0x9c, 0x60, 0xe8, 0, 0, 0, 0, 0x89, 0x46, 0x0c, 0x61, 0x9d, 0xc3};
+    int rel = (int)((unsigned char*)&wheel_repeat_frames - (cave + 7));
+    memcpy(stub + 3, &rel, 4);
+    memcpy(cave, stub, sizeof stub);
+    for (unsigned s : kScrollSites) {
+        unsigned char call[7] = {0xe8, 0, 0, 0, 0, 0x90, 0x90};
+        int r = (int)(cave - (base + s + 5));
+        memcpy(call + 1, &r, 4);
+        DWORD old;
+        VirtualProtect(base + s, sizeof call, PAGE_EXECUTE_READWRITE, &old);
+        memcpy(base + s, call, sizeof call);
+        VirtualProtect(base + s, sizeof call, old, &old);
+    }
+    FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
+    nlog("scroll patch: holding left/right on the wheel speeds up");
+    return 1;
+}
+
 static int g_select_patched = 0;   // 0 not tried, 1 patched, -1 refused (bytes did not match)
 
 static int apply_select_patches() {
@@ -280,6 +345,7 @@ static int apply_select_patches() {
     FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
     nlog("select patch: character wheel now shows modded characters only (%u sites)",
          (unsigned)(sizeof kSelectPatches / sizeof kSelectPatches[0]));
+    apply_scroll_patch(base);
     return g_select_patched = 1;
 }
 
@@ -298,6 +364,7 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_camera, 0);  lua_setfield(L, -2, "camera");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
+    lua_pushcclosure(L, l_ready, 0);   lua_setfield(L, -2, "ready");
     lua_pushcclosure(L, l_hide_vanilla, 0); lua_setfield(L, -2, "hideVanillaCharacters");
     lua_pushcclosure(L, l_include, 0); lua_setfield(L, -2, "include");
     lua_pushcclosure(L, l_listdir, 0); lua_setfield(L, -2, "listdir");
@@ -316,6 +383,33 @@ static SwapBuffers_t g_real_swap = nullptr;
 
 static BOOL WINAPI hooked_swap(HDC dc) {
     g_frames++;
+    {   // League keeps the mouse inside the game window while you play: clip it to the client area while the champion
+        // is being drawn (not in menus, while paused, or once you tab out), so screen-edge moves don't leave the window
+        static int idle = 0;
+        static bool clipped = false;
+        static RECT last = {0, 0, 0, 0};
+        HWND wnd = WindowFromDC(dc);
+        idle = g_has_req ? 0 : idle + 1;
+        bool want = wnd && idle < 10 && GetForegroundWindow() == wnd && !IsIconic(wnd);
+        if (want) {
+            RECT rc;
+            POINT tl = {0, 0}, br;
+            GetClientRect(wnd, &rc);
+            br.x = rc.right; br.y = rc.bottom;
+            ClientToScreen(wnd, &tl); ClientToScreen(wnd, &br);
+            RECT clip = {tl.x, tl.y, br.x, br.y};
+            RECT cur;
+            // re-apply when it moved or something else (a dialog, Windows itself) dropped the clip
+            if (!clipped || memcmp(&clip, &last, sizeof clip) != 0 || !GetClipCursor(&cur) || memcmp(&cur, &clip, sizeof clip) != 0) {
+                ClipCursor(&clip);
+                last = clip;
+                clipped = true;
+            }
+        } else if (clipped) {
+            ClipCursor(nullptr);
+            clipped = false;
+        }
+    }
     if (g_has_req) {
         HWND wnd = WindowFromDC(dc);
         RECT rc = {0, 0, 0, 0};
@@ -518,6 +612,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         open_log(inst);
     } else if (reason == DLL_PROCESS_DETACH) {
         nlog("unloading after %d frames", g_frames);
+        ClipCursor(nullptr);   // never leave the mouse trapped behind us
         if (g_log) fclose(g_log);
     }
     return TRUE;
