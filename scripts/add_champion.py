@@ -35,6 +35,16 @@ def run(*cmd):
     print(f"  ({time.time() - t:.0f} s)", flush=True)
 
 
+def sort_players(s):
+    """players.xml with the champions in alphabetical order: the select wheel lists them in file order. (A player's
+    type id is its place in the file, so a saved run started before a reorder continues as another champion.)"""
+    rows = re.findall(r'\t<player name="[^"]+"[^\n]*\n', s)
+    start = s.index(rows[0])
+    end = s.index("</players>")
+    rows.sort(key=lambda r: re.search(r'name="([^"]+)"', r).group(1).lower())
+    return s[:start] + "".join(rows) + s[end:]
+
+
 def add_player(champ):
     if champ in roster():
         return
@@ -46,7 +56,7 @@ def add_player(champ):
             f'coins="0" bombs="1" keys="0" />\n')
     s = PLAYERS.read_text(encoding="utf-8")
     s = s.replace("</players>", line + "</players>", 1)
-    PLAYERS.write_text(s, encoding="utf-8")
+    PLAYERS.write_text(sort_players(s), encoding="utf-8")
     print("added", name, "to", PLAYERS)
 
 
