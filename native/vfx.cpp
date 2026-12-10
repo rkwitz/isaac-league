@@ -285,7 +285,7 @@ static int jmesh(const J* o, const char* k) { const J* n = o ? o->get(k) : nullp
 // =================================================================================================
 // Definitions
 // =================================================================================================
-enum Prim { P_QUAD, P_ARB, P_RAY, P_MESH, P_ATTACHED, P_BEAM, P_TRAIL, P_NONE };
+enum Prim { P_QUAD, P_ARB, P_RAY, P_MESH, P_ATTACHED, P_BEAM, P_TRAIL, P_PLANAR, P_NONE };
 enum Blend { B_ADD = 0, B_ALPHA, B_SUB, B_NONE, B_ALPHAADD, B_PREMUL, B_MIN, B_MAX, B_TARGET };
 
 struct Layer {
@@ -369,6 +369,10 @@ struct EmDef {
     int beamSegments = 1;
     Curve beamTiling, beamColorDist;
     bool beamColorBound = false;
+    // trail (VfxPrimitiveCameraTrail / ArbitraryTrail): the emitter's particles joined into a ribbon, newest first
+    bool trailArb = false;
+    float trailCutoff = 0;      // mCutoff: the ribbon stops this far (League units) from its head; 0 = no limit
+    Curve trailTiling;          // mBirthTilingSize: x = League units per texture repeat along the ribbon (0 = stretch)
     std::vector<FieldDef> fields;
     // emission end: lifetime, or for a single burst the particle lifetime (League's rewrite)
     float emissionEnd() const {
@@ -532,6 +536,7 @@ static void read_emitter(const J* e, EmDef& d) {
     else if (pt == "VfxPrimitiveAttachedMesh") d.prim = P_ATTACHED;
     else if (pt == "VfxPrimitiveBeam") d.prim = P_BEAM;
     else if (pt == "VfxPrimitiveCameraTrail" || pt == "VfxPrimitiveArbitraryTrail") d.prim = P_TRAIL;
+    else if (pt == "VfxPrimitivePlanarProjection") { d.prim = P_PLANAR; d.ground = true; }   // a decal on the floor
     else d.prim = P_NONE;
     if (prim) {
         if (const J* m = prim->get("mMesh")) {
@@ -547,7 +552,14 @@ static void read_emitter(const J* e, EmDef& d) {
             d.beamColorBound = jb(b, "mIsColorBindedWithDistance");
         }
     }
-    if (d.prim == P_TRAIL || d.prim == P_NONE) d.disabled = true;   // no shipped Aatrox trail is enabled
+    if (d.prim == P_TRAIL && prim) {
+        d.trailArb = pt == "VfxPrimitiveArbitraryTrail";
+        if (const J* t = prim->get("mTrail")) {
+            d.trailCutoff = jf(t, "mCutoff", 0);
+            d.trailTiling = curve(t->get("mBirthTilingSize"), 3, {0, 0, 0});
+        } else d.trailTiling = curve(nullptr, 3, {0, 0, 0});
+    }
+    if (d.prim == P_NONE) d.disabled = true;   // camera segment beams (Xerath Q's crackle): not drawn yet
 
     if (const J* p = e->get("paletteDefinition")) {
         d.paletteTex = jtex(p, "paletteTexture");
@@ -1656,6 +1668,18 @@ static void build_particle(const System& s, const EmDef& e, const Particle& p) {
         }
         break;
     }
+    case P_PLANAR: {   // projected straight down onto the (flat) floor: a ground quad turned with the particle's yaw
+        float ax[3] = {b[0], 0, b[6]}, l = sqrtf(ax[0] * ax[0] + ax[2] * ax[2]);
+        if (l < 1e-5f) { ax[0] = 1; ax[2] = 0; l = 1; }
+        ax[0] /= l; ax[2] /= l;
+        float az[3] = {-ax[2], 0, ax[0]};
+        for (auto& c : CORNERS) {
+            float w[3] = {L.place[0] + ax[0] * c[0] * 2 * L.scale[0] + az[0] * c[1] * 2 * L.scale[2], 0,
+                          L.place[2] + ax[2] * c[0] * 2 * L.scale[0] + az[2] * c[1] * 2 * L.scale[2]};
+            put(s, L, w, c[0] + 0.5f, 0.5f - c[1]);
+        }
+        break;
+    }
     case P_RAY: {
         float axis[3] = {b[2], b[5], b[8]};
         float aside[3] = {axis[1] * toEye[2] - axis[2] * toEye[1], axis[2] * toEye[0] - axis[0] * toEye[2], axis[0] * toEye[1] - axis[1] * toEye[0]};
@@ -1881,6 +1905,57 @@ static void collect(std::vector<Item>& items, bool ground, bool distort) {
     });
 }
 
+// A trail: the emitter's live particles, newest (the head) to oldest, joined into one ribbon. Each point keeps its own
+// look (width = scale x, colour fading with its age); texture u runs along the ribbon (League's trail textures run
+// left to right), repeating every mBirthTilingSize.x units, v across. A camera trail faces the eye; an arbitrary
+// trail spreads along each particle's own up axis (a wall following a dash, a blade's swing).
+static void build_trail(const System& s, const EmDef& e, std::vector<const Particle*>& ps) {
+    if (ps.size() < 2) return;
+    std::stable_sort(ps.begin(), ps.end(), [](const Particle* a, const Particle* b) { return a->birth > b->birth; });
+    float toEye[3] = {0, g_sp, g_cp};
+    float tile[4] = {0, 0, 0, 0}; e.trailTiling.sample(0, tile);
+    size_t n = ps.size();
+    std::vector<Look> L(n);
+    for (size_t i = 0; i < n; i++) look_of(s, e, *ps[i], L[i]);
+    // distance along the ribbon from the head, and where it stops
+    std::vector<float> dist(n, 0);
+    size_t last = n - 1;
+    for (size_t i = 1; i < n; i++) {
+        float d[3] = {L[i].place[0] - L[i - 1].place[0], L[i].place[1] - L[i - 1].place[1], L[i].place[2] - L[i - 1].place[2]};
+        dist[i] = dist[i - 1] + sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (e.trailCutoff > 0 && dist[i] > e.trailCutoff) { last = i; break; }
+    }
+    float total = dist[last] > 0 ? dist[last] : 1;
+    // each point's two edge positions
+    std::vector<float> edge(n * 6);
+    for (size_t i = 0; i <= last; i++) {
+        const float* a = L[i == 0 ? 0 : i - 1].place;
+        const float* b = L[i == last ? last : i + 1].place;
+        float dir[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        float side[3];
+        if (e.trailArb) {
+            side[0] = L[i].basis[1]; side[1] = L[i].basis[4]; side[2] = L[i].basis[7];   // the particle's up axis
+        } else {
+            side[0] = dir[1] * toEye[2] - dir[2] * toEye[1]; side[1] = dir[2] * toEye[0] - dir[0] * toEye[2];
+            side[2] = dir[0] * toEye[1] - dir[1] * toEye[0];
+        }
+        float l = sqrtf(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+        if (l < 1e-5f) { side[0] = 1; side[1] = 0; side[2] = 0; l = 1; }
+        float half = L[i].scale[0] * 0.5f / l;
+        for (int k = 0; k < 3; k++) {
+            edge[i * 6 + k] = L[i].place[k] - side[k] * half;
+            edge[i * 6 + 3 + k] = L[i].place[k] + side[k] * half;
+        }
+    }
+    auto u_at = [&](size_t i) { return tile[0] > 0 ? dist[i] / tile[0] : dist[i] / total; };
+    for (size_t i = 0; i < last; i++) {
+        float u0 = u_at(i), u1 = u_at(i + 1);
+        const float *a0 = &edge[i * 6], *a1 = &edge[i * 6 + 3], *b0 = &edge[(i + 1) * 6], *b1 = &edge[(i + 1) * 6 + 3];
+        put(s, L[i], a0, u0, 0); put(s, L[i], a1, u0, 1); put(s, L[i + 1], b1, u1, 1);
+        put(s, L[i], a0, u0, 0); put(s, L[i + 1], b1, u1, 1); put(s, L[i + 1], b0, u1, 0);
+    }
+}
+
 static void draw_items(const std::vector<Item>& items, bool ground, bool distortPass, int w, int h) {
     std::vector<const Particle*> ps;
     for (auto& it : items) {
@@ -1889,6 +1964,12 @@ static void draw_items(const std::vector<Item>& items, bool ground, bool distort
         ps.clear();
         for (auto& p : s.parts) if (p.em == it.em) ps.push_back(&p);
         if (ps.empty()) continue;
+        if (e.prim == P_TRAIL) {
+            g_verts.clear();
+            build_trail(s, e, ps);
+            draw_emitter_verts(e, ground, distortPass, w, h);
+            continue;
+        }
         if (e.blend == B_ALPHA || e.blend == B_PREMUL || e.blend == B_TARGET) {
             // back to front: farther (smaller depth) first
             std::vector<std::pair<float, const Particle*>> keyed;
