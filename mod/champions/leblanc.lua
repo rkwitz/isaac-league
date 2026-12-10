@@ -314,7 +314,7 @@ local kit = T.define("leblanc", {
     },
     -- Distortion: LB.distortion, a dash and a blast; the recast returns her (LB.back)
     W = {
-        name = "Distortion", spell = "LeblancW",
+        name = "Distortion", spell = "LeblancW", targeter = "LeblancW",
         kind = "circle",
         cd = { 15, 15, 13.75, 12.5, 11.25, 10, 10 }, cost = { 60, 70, 80, 90, 100, 120 }, cast = 0.25, anim = "spell2", range = 600, radius = 220,
         snd = { hit = false },
@@ -328,7 +328,7 @@ local kit = T.define("leblanc", {
     },
     -- Ethereal Chains: LB.chains, a chain to the first enemy hit; held 1.5 s, it roots (LB.tetherTick)
     E = {
-        name = "Ethereal Chains", spell = "LeblancE",
+        name = "Ethereal Chains", spell = "LeblancE", targeter = "LeblancE",
         kind = "line",
         cd = { 14, 14, 13.25, 12.5, 11.75, 11, 11 }, cost = 50, cast = 0.25, anim = "spell3", range = LB.E_RANGE, width = LB.E_WIDTH,
         snd = { hit = false },

@@ -25,7 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from champ_info import PLAYERS, REF, record, roster, select_cfg  # noqa: E402
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent
-STEPS = ["extract", "model", "hud", "vfx", "sounds", "borrow", "players", "select"]
+STEPS = ["extract", "model", "hud", "vfx", "sounds", "borrow", "players", "targeting", "select"]
 
 
 def run(*cmd):
@@ -91,6 +91,8 @@ def main():
                 run(SCRIPTS / "borrow_assets.py", "--champ", champ)
         if "players" in steps:
             add_player(champ)
+    if "targeting" in steps:   # League's ability indicators, every champion at once (mod/targeters.lua + its pak)
+        run(SCRIPTS / "export_targeting.py")
     if "select" in steps:
         run(SCRIPTS / "export_select.py")
 

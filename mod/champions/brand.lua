@@ -43,7 +43,7 @@ local kit = T.define("brand", {
     },
     -- Sear: a fireball (1100, the first enemy hit); stuns 1.75 s if it was already ablaze
     Q = {
-        name = "Sear", spell = "BrandQ",
+        name = "Sear", spell = "BrandQ", targeter = "BrandBlaze",
         kind = "line",
         cd = { 8.5, 8, 7.5, 7, 6.5, 6, 6 }, cost = 70, cast = 0.25, anim = "brand_spell1", range = 1100, width = 60, speed = 1600,
         vfx = { mis = "Brand_Q_Blaze_mis", hit = "Brand_Q_Blaze_tar" },

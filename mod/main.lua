@@ -2059,7 +2059,13 @@ end
 
 function PY.indicators(player, pos, aim, dir, p, k, col, castCol)
     local P = A.PK
-    if P.Q.charge then
+    -- League's own indicators (mod/targeters.lua) first; the flat shapes below stay as the fallback
+    if P.Q.charge and TGT.draw("pyke", "PykeQ", pos, aim, { rank = A.rank.Q,
+            charge = (P.Q.charge / FPS - PKD.Q.growStart) / PKD.Q.growTime }) then
+    elseif S.aiming == "E" and P.E.cd == 0 and TGT.draw("pyke", "PykeE", pos, aim, { rank = A.rank.E, range = PKD.E.range }) then
+    elseif S.aiming == "R" and (P.R.cd == 0 or P.R.recast > 0) and TGT.draw("pyke", "PykeR", pos, aim, { rank = A.rank.R,
+            center = PY.rTarget(player, aim) }) then
+    elseif P.Q.charge then
         local len = lu(PY.qRange(P.Q.charge))
         local w = P.Q.charge / FPS < PKD.Q.minCharge and PKD.Q.stabWidth or PKD.Q.width
         native.ground("line", p.X, p.Y, dir.X, dir.Y, len * k, 2 * lu(w) * k, col[1], col[2], col[3], col[4])
@@ -2644,7 +2650,12 @@ end
 
 function KG.indicators(player, pos, aim, dir, p, k, col, castCol)
     local K_ = A.KG
-    if S.aiming == "Q" and K_.Q.cd == 0 then
+    -- League's own indicators (mod/targeters.lua) first; the flat shapes below stay as the fallback
+    if S.aiming == "Q" and K_.Q.cd == 0 and TGT.draw("kogmaw", "KogMawQ", pos, aim, { rank = A.rank.Q, range = KGD.Q.range }) then
+    elseif S.aiming == "E" and K_.E.cd == 0 and TGT.draw("kogmaw", "KogMawVoidOoze", pos, aim, { rank = A.rank.E, range = KGD.E.range }) then
+    elseif S.aiming == "R" and K_.R.cd == 0 and TGT.draw("kogmaw", "KogMawLivingArtillery", pos, aim, { rank = A.rank.R,
+            range = at(KGD.R.range, rankR()), radius = KGD.R.radius, center = KG.rTarget(player, aim) }) then
+    elseif S.aiming == "Q" and K_.Q.cd == 0 then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.Q.range) * k, 2 * lu(KGD.Q.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and K_.E.cd == 0 then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(KGD.E.range) * k, 2 * lu(KGD.E.width) * k, col[1], col[2], col[3], col[4])
@@ -3327,7 +3338,15 @@ end
 
 function XR.indicators(player, pos, aim, dir, p, k, col, castCol)
     local X = A.XR
-    if X.Q.charge then
+    -- League's own indicators (mod/targeters.lua): Q's arrow and range ring grow as it charges, over the dim ghost
+    -- of the fully charged arrow and ring; W's two blast circles; E's arrow; R's shell circle
+    if X.Q.charge and TGT.draw("xerath", "XerathArcanopulseChargeUp", pos, aim, { rank = A.rank.Q, range = XRD.Q.minRange,
+            charge = X.Q.charge / FPS / XRD.Q.growTime }) then
+    elseif S.aiming == "W" and X.W.cd == 0 and TGT.draw("xerath", "XerathArcaneBarrage2", pos, aim, { rank = A.rank.W,
+            range = XRD.W.range, radius = XRD.W.center, center = XR.wTarget(player, aim) }) then
+    elseif S.aiming == "E" and X.E.cd == 0 and TGT.draw("xerath", "XerathMageSpear", pos, aim, { rank = A.rank.E,
+            range = XRD.E.range, width = XRD.E.aimWidth }) then
+    elseif X.Q.charge then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XR.qRange(X.Q.charge)) * k, 2 * lu(XRD.Q.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "W" and X.W.cd == 0 then
         native.ground("circle", p.X, p.Y, 0, 1, lu(XRD.W.range) * k, 2, col[1], col[2], col[3], col[4])
@@ -3337,7 +3356,9 @@ function XR.indicators(player, pos, aim, dir, p, k, col, castCol)
     elseif S.aiming == "E" and X.E.cd == 0 then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(XRD.E.range) * k, 2 * lu(XRD.E.aimWidth) * k, col[1], col[2], col[3], col[4])
     end
-    if X.R.active > 0 then   -- where the next shell will land
+    if X.R.active > 0 and TGT.draw("xerath", "XerathLocusPulse", pos, aim, { rank = A.rank.R, radius = XRD.R.radius,
+            center = XR.rTarget(player, aim), noRange = true }) then
+    elseif X.R.active > 0 then   -- where the next shell will land
         local c = Isaac.WorldToScreen(XR.rTarget(player, aim))
         native.ground("circle", c.X, c.Y, 0, 1, lu(XRD.R.radius) * k, 3, col[1], col[2], col[3], col[4])
     end
@@ -4558,7 +4579,10 @@ local function indicators(player, pos, aim, dir, p, k, col, castCol)
     local def = D()
     local key = S.aiming
     local sp = key and def[key]
-    if sp and A.K.s[key].cd == 0 then
+    if sp and A.K.s[key].cd == 0 and TGT.draw(CHAMP, sp.targeter or sp.spell, pos, aim, { rank = A.rank[key], range = sp.range,
+            radius = sp.radius, width = sp.width, angle = sp.angle }) then
+        -- League's own indicator for this spell (mod/targeters.lua)
+    elseif sp and A.K.s[key].cd == 0 then
         local kind = sp.kind
         if kind == "line" or (kind == "dash" and not sp.toTarget) then
             local len = kind == "dash" and math.min(lu(sp.range), (aim - pos):Length()) or lu(sp.range)
@@ -5313,6 +5337,132 @@ local function screenScale(pos)   -- screen points per world unit around pos
     return (b.X - a.X) / 100
 end
 
+----------------------------------------------------------------------------------------------------
+-- League's own ability indicators ("targeters"). mod/targeters.lua (scripts/export_targeting.py) lists each spell's
+-- mTargeterDefinitions from the champion bin; the textures are League's (league_targeting.pak, tg_<name>), drawn
+-- additively on the ground through native.fx. Defaults when a targeter names no texture are League's own:
+-- the skillshot arrow is locallinemissilebase stretched along the line plus the locallinemissiletarget arrowhead,
+-- range rings are circularrangeindicatorul (one quarter, mirrored four ways), ground circles aoe, cones
+-- conicrangeindicator. A charged spell (growMax/growTime) also draws its *MaxGrow textures at full length: the dim
+-- ghost of the fully charged arrow and ring (Xerath Q, Varus Q).
+----------------------------------------------------------------------------------------------------
+TGT = { data = {} }
+do
+    local N = IsaacLeagueNative
+    if N and N.include then
+        local chunk = N.include("targeters.lua")
+        local ok, t = pcall(chunk or error)
+        if ok and type(t) == "table" then TGT.data = t else log("targeters.lua not loaded:", t) end
+    end
+    local QUARTER = { circularrangeindicatorul = true, quartercircle = true, quartercircle_dark = true }
+    local function rk(v, rank)   -- a per-rank list (index 1 = rank 0) or one number
+        if type(v) ~= "table" then return v end
+        return v[math.min(#v, (rank or 1) + 1)]
+    end
+    local function quad(tex, x, y, dx, dy, w, h, a, u0, v0, u1, v1)
+        IsaacLeagueNative.fx("tg_" .. tex, x, y, dx, dy, w, h, a, 1, 1, 1, 1, 0, u0 or 0, v0 or 0, u1 or 1, v1 or 1)
+    end
+    -- a ring or disc texture centred on c (screen points), r its radius in points
+    local function ring(tex, c, r, a)
+        if QUARTER[tex] then   -- one quarter of the ring, its centre at the image's top-left corner: mirrored four ways
+            local h = r / 2
+            quad(tex, c.X + h, c.Y + h, 0, -1, r, r, a, 0, 0, 1, 1)
+            quad(tex, c.X - h, c.Y + h, 0, -1, r, r, a, 1, 0, 0, 1)
+            quad(tex, c.X + h, c.Y - h, 0, -1, r, r, a, 0, 1, 1, 0)
+            quad(tex, c.X - h, c.Y - h, 0, -1, r, r, a, 1, 1, 0, 0)
+        else
+            quad(tex, c.X, c.Y, 0, -1, 2 * r, 2 * r, a)
+        end
+    end
+    -- the skillshot arrow from s (screen points) along d: base stretched to the arrowhead, arrowhead a square at the end
+    local function arrow(base, tip, s, d, len, w, a)
+        local head = math.min(w, len)
+        local body = len - head
+        if body > 0 then quad(base, s.X + d.X * body / 2, s.Y + d.Y * body / 2, d.X, d.Y, w, body, a) end
+        quad(tip, s.X + d.X * (body + head / 2), s.Y + d.Y * (body + head / 2), d.X, d.Y, w, head, a)
+    end
+
+    function TGT.has(champ, spell)
+        local c = spell and TGT.data[champ]
+        return c ~= nil and c[spell] ~= nil
+    end
+
+    -- Draw spell's targeters for an aim from pos to aim (world). o: rank, range / radius / width (the kit's League
+    -- numbers, used where the targeter gives none), charge (0..1 of a charged spell's growth), alpha, center (world,
+    -- overrides where a ground circle goes), noRange (skip range rings). Returns true when something was drawn.
+    function TGT.draw(champ, spell, pos, aim, o)
+        local list = TGT.has(champ, spell) and TGT.data[champ][spell]
+        local N = IsaacLeagueNative
+        if not list or not (N and N.fx) then return false end
+        o = o or {}
+        local rank, a = o.rank or 1, o.alpha or 0.9
+        local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
+        local d = aim - pos
+        local dist = d:Length()
+        d = dist > 0.01 and d / dist or Vector(0, 1)
+        local sd = Vector(d.X, d.Y)   -- Isaac's screen keeps world directions
+        local function grown(t, base)
+            local gm = rk(t.growMax, rank)
+            if not gm or not o.charge then return base, gm end
+            return base + (gm - base) * math.max(0, math.min(1, o.charge)), gm
+        end
+        local hasLine, drawn = false, false
+        for _, t in ipairs(list) do if t.t == "line" or t.t == "cone" then hasLine = true end end
+        for _, t in ipairs(list) do
+            if t.t == "line" then
+                local w = rk(t.w, rank) or o.width or 60
+                local base = rk(t.range, rank) or o.range
+                if base and base < 5000 then
+                    local len, gm = grown(t, base)
+                    if t.stops then len = math.min(len, math.max(rk(t.minRange, rank) or 0, dist / LU)) end
+                    local W = lu(2 * w) * k
+                    if gm and t.baseMax then arrow(t.baseMax, t.tipMax or t.baseMax, p, sd, lu(gm) * k, W, a) end
+                    arrow(t.base or "locallinemissilebase", t.tip or "locallinemissiletarget", p, sd, lu(len) * k, W, a)
+                    drawn = true
+                end
+            elseif t.t == "range" and not o.noRange and not (t.hideWithLine and hasLine) then
+                local base = rk(t.range, rank) or o.range
+                if base and base < 5000 then
+                    local r, gm = grown(t, base)
+                    if gm and t.texMax then ring(t.texMax, p, lu(gm) * k, a) end
+                    ring(t.tex or "circularrangeindicatorul", p, lu(r) * k, a * 0.8)
+                    drawn = true
+                end
+            elseif t.t == "aoe" then
+                local r = rk(t.r, rank) or o.radius
+                if r then
+                    local c = o.center
+                    if not c then
+                        local lim = rk(t.maxRange, rank) or o.range
+                        c = (t.center == 3 or t.center == nil) and lim and lim < 5000 and pos + d * math.min(dist, lu(lim)) or aim
+                    end
+                    ring(t.tex or "aoe", Isaac.WorldToScreen(c), lu(r) * k, a)
+                    drawn = true
+                end
+            elseif t.t == "cone" then
+                local range = rk(t.range, rank) or o.range
+                local ang = rk(t.angle, rank) or o.angle or 50
+                if range then
+                    local L = lu(range) * k
+                    local W = 2 * L * math.sin(math.rad(math.min(ang, 179) / 2))
+                    quad(t.tex or "conicrangeindicator", p.X + sd.X * L / 2, p.Y + sd.Y * L / 2, sd.X, sd.Y, math.max(W, L * 0.2), L, a)
+                    drawn = true
+                end
+            elseif t.t == "wall" then
+                local len, thick = rk(t.len, rank), rk(t.thick, rank)
+                if len and thick then
+                    local c = o.center or (o.range and pos + d * math.min(dist, lu(o.range)) or aim)
+                    local s = Isaac.WorldToScreen(c)
+                    quad(t.tex or "locallinemissilebase", s.X, s.Y, sd.X, sd.Y, lu(len) * k, lu(thick) * k, a)
+                    drawn = true
+                end
+            end
+        end
+        return drawn
+    end
+end
+
+
 local function groundQ(stage, pos, dir, col)
     local p, k = Isaac.WorldToScreen(pos), screenScale(pos)
     local sh = K.Q.shapes[stage]
@@ -5354,6 +5504,8 @@ local function drawIndicators(player)
         kit().indicators(player, pos, aim, dir, p, k, col, CAST_COLOR)
     elseif S.aiming == "Q" and A.Q.cd == 0 then
         groundQ(A.Q.stage, pos, dir, col)
+    elseif S.aiming == "W" and A.W.cd == 0 and TGT.draw("aatrox", "AatroxW", pos, aim, { rank = A.rank.W, range = K.W.range }) then
+    elseif S.aiming == "E" and A.E.cd == 0 and TGT.draw("aatrox", "AatroxE", pos, aim, { rank = A.rank.E, range = K.E.range }) then
     elseif S.aiming == "W" and A.W.cd == 0 then
         native.ground("line", p.X, p.Y, dir.X, dir.Y, lu(K.W.range) * k, 2 * lu(K.W.width) * k, col[1], col[2], col[3], col[4])
     elseif S.aiming == "E" and A.E.cd == 0 then

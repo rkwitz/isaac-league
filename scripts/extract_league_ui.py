@@ -1,4 +1,4 @@
-"""Extract the League HUD, cursor and move-marker art from your League install into ../reference/league/ui.
+"""Extract the League HUD, cursor, move-marker and default ability-indicator (assets/spells/textures) art from your League install into ../reference/league/ui.
 
     python scripts/extract_league_ui.py [--league "C:/Riot Games/League of Legends"]
 
@@ -13,7 +13,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[1]
 WORKSPACE = REPO.parent
 WANT = ("assets/ux/lol/", "assets/ux/cursors/", "assets/ux/floatinghealthbars/", "assets/shared/particles/",
-        "assets/particles/")
+        "assets/particles/", "assets/spells/textures/")
 
 
 def main():

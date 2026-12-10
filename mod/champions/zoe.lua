@@ -363,7 +363,7 @@ local kit = T.define("zoe", {
     },
     -- Sleepy Trouble Bubble: ZO.bubbleHit, the trap (ZO.trapTick), sleep and the wake-up (ZO.sleepTick, ZO.wake)
     E = {
-        name = "Sleepy Trouble Bubble", spell = "ZoeE",
+        name = "Sleepy Trouble Bubble", spell = "ZoeE", targeter = "ZoeEb2",
         kind = "custom",
         cd = { 18, 18, 17, 16, 15, 14, 14 }, cost = 80, cast = 0.3, anim = "zoe_spell3", range = 800, speed = 1850,
         snd = { cast = "sfx_Zoe_ZoeE_OnCast", mis = false, hit = false },

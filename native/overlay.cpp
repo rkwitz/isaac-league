@@ -83,7 +83,10 @@ static void load_pak() {
     load_one(g_pak_path, "export_hud.py");
     // League item icons and the inventory frame (scripts/export_items.py), next to the champion's HUD pak
     size_t cut = g_pak_path.find_last_of("/\\");
-    load_one((cut == std::string::npos ? std::string() : g_pak_path.substr(0, cut + 1)) + "league_items.pak", "export_items.py");
+    std::string dir = cut == std::string::npos ? std::string() : g_pak_path.substr(0, cut + 1);
+    load_one(dir + "league_items.pak", "export_items.py");
+    // League's ability indicator textures (tg_<name>, scripts/export_targeting.py), drawn by main.lua through fx()
+    load_one(dir + "league_targeting.pak", "export_targeting.py");
 }
 
 static const Tex* tex(const char* name) {

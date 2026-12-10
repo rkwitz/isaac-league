@@ -456,7 +456,7 @@ local kit = T.define("taliyah", {
     },
     -- Threaded Volley: 5 shards over 1.5 s that she can walk with (TA.volleyTick); on Worked Ground, one boulder
     Q = {
-        name = "Threaded Volley", spell = "TaliyahQ",
+        name = "Threaded Volley", spell = "TaliyahQ", targeter = "TaliyahQMis",
         kind = "custom",
         cd = { 7, 7, 6, 5, 4, 3, 2 }, cast = 0.25, anim = "taliyah_spell1_0", range = 1000, width = TA.Q_W, speed = TA.Q_SPEED,
         cost = function(T, rank)
