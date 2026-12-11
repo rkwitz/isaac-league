@@ -715,10 +715,14 @@ local SNDLOG = 0   -- the first plays of each session go to the log with their s
 -- Champion sounds come from the native layer (native/audio.cpp plays <champ>_sfx.pak, loaded only for the running
 -- champion: Isaac's sounds.xml is loaded whole at startup and can't hold every champion). Its voice ids are returned
 -- negated so sndPlaying/sndStop know which side a sound is on; Isaac's sounds.xml keeps League's shared sounds.
+-- League's sounds are mastered for League's own mix, where nothing else plays: through Isaac's SFX slider they came out
+-- far louder than Isaac's enemies, bosses and pickups (Ryan, 2026-12-11). S.leagueVol scales every champion sound
+-- and voice line; "leaguevol <percent>" in the console changes it and it is saved with the run settings.
+S.leagueVol = 0.4
 local function play(name, vol)
     local N = IsaacLeagueNative
     if N and N.sound then
-        local v = N.sound(name, vol or 1)
+        local v = N.sound(name, (vol or 1) * S.leagueVol)
         if v and v > 0 then return -v end
     end
     local id = pick(name)
@@ -4908,7 +4912,7 @@ local function rankUp(k)
     A.rank[k] = A.rank[k] + 1
     -- League's skill level-up: hud_global Play_sfx_hud_base_spell_levelup (LevelUp_click belongs to the
     -- SpellPickChoice screens in UI.wad, not to the ability "+" buttons)
-    play("sfx_hud_base_spell_levelup", 0.8)
+    play("sfx_hud_base_spell_levelup", 1.0)
     log("ranked up", k, "to", A.rank[k], "| level", A.level)
     saveRun()
 end
@@ -6701,13 +6705,14 @@ end
 local function loadSettings()
     local t = readSave()
     autoAatrox = t.novanilla ~= 0
+    if t.lvol then S.leagueVol = math.max(0, math.min(2, t.lvol / 100)) end
 end
 
 runStarted = false   -- true between MC_POST_GAME_STARTED and leaving the run (global: used above too)
 local function saveSettings() saveRun() end
 
 function saveRun()
-    local t = { novanilla = autoAatrox and 1 or 0, level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
+    local t = { novanilla = autoAatrox and 1 or 0, lvol = math.floor(S.leagueVol * 100 + 0.5), level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
                 rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield) }
     LI.save(t)   -- gold and League items
     local parts = {}
@@ -6752,6 +6757,8 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
     if continued then loadRun() else S.greet, S.spawnWait, S.hideModel = 20, 1, true end
+    -- Isaac's round ground shadow would show from the first drawn frame (before MC_POST_UPDATE hides him): hide it now
+    if not continued and isAatrox(player) then player.Visible, S.hidIsaac = false, true end
     LI.start(continued, continued and readSave() or nil)
     runStarted = true
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
@@ -6784,9 +6791,26 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
                 room:GetRoomShape(), o.X, o.Y, player.Position.X, player.Position.Y, sp.X, sp.Y, tl.X, tl.Y, br.X, br.Y))
         end
     end
+    do   -- sound check: log each of Isaac's own sounds (enemies, bosses, pickups, doors) the first time it plays this
+        -- session, so the log shows whether they play at all next to the League ones (sounds "too quiet to hear")
+        if Isaac.GetFrameCount() % 3 == 0 and (S.isaacSndLogged or 0) < 80 then
+            if not S.isaacSndNames then
+                S.isaacSndNames, S.isaacSndSeen = {}, {}
+                for k, v in pairs(SoundEffect) do if type(v) == "number" then S.isaacSndNames[v] = k end end
+            end
+            for id = 1, SoundEffect.NUM_SOUND_EFFECTS - 1 do
+                if not S.isaacSndSeen[id] and SFX:IsPlaying(id) then
+                    S.isaacSndSeen[id], S.isaacSndLogged = true, (S.isaacSndLogged or 0) + 1
+                    log("isaac sound", id, S.isaacSndNames[id] or "?", "| League volume", S.leagueVol)
+                end
+            end
+        end
+    end
     do   -- spawning in: Isaac's own body and round shadow stay hidden with the model
         local player = getPlayer()
-        if player and isAatrox(player) and S.hidden() then player.Visible, S.hidIsaac = false, true
+        -- (also while a fresh run's floor fades in: the model waits for that, so the shadow must too, or it showed,
+        -- vanished, came back for a moment and only then did the champion appear)
+        if player and isAatrox(player) and (S.hidden() or (S.spawnWait and S.levelFade)) then player.Visible, S.hidIsaac = false, true
         elseif S.hidIsaac then S.hidIsaac = nil; if player then player.Visible = true end end
     end
     if S.spawnWait then   -- a fresh run: spawn in on its first update (the kit and the model are set up by then)
@@ -6794,7 +6818,9 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
         -- the DLL loads the model and its effects on the first frame it draws: wait for them (at most 2 s), or the
         -- arrival beam has nothing to play from
         local nat = IsaacLeagueNative
-        local waiting = nat and nat.ready and not nat.ready() and S.spawnWait > -60
+        -- and for the floor's fade-in (S.levelFade, see onRender): the model stays hidden through it, so a beam landing
+        -- earlier left him invisible for a moment after it
+        local waiting = ((nat and nat.ready and not nat.ready()) or S.levelFade) and S.spawnWait > -60
         if S.spawnWait <= 0 and not waiting then
             S.spawnWait = nil
             local player = getPlayer()
@@ -6828,6 +6854,10 @@ addCallback(ModCallbacks.MC_EXECUTE_CMD, function(_, cmd, params)
         local name = params ~= "" and params or "sfx_Aatrox_AatroxQ1_OnCast_all"
         local id = play(name)
         say(name .. " -> id " .. tostring(id) .. ", playing " .. tostring(id and S.sndPlaying(id)))
+    elseif cmd == "leaguevol" then   -- leaguevol 40: League sounds and voice at 40% (Isaac's own sounds unchanged)
+        local v = tonumber(params)
+        if v then S.leagueVol = math.max(0, math.min(2, v / 100)); saveSettings() end
+        say("League sound volume " .. math.floor(S.leagueVol * 100 + 0.5) .. "%")
     elseif cmd == "campitch" then   -- tune the model camera's elevation live: campitch 56 (no number: back to default)
         if native and native.camera then native.camera(tonumber(params)) end
         say("model camera pitch " .. (tonumber(params) and params or "default"))
