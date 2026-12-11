@@ -545,7 +545,12 @@ def main():
 
     def frame(anim, f, yaw, tag):
         p, n = m.skin(m.joint_matrices(anim, f))
-        img = render(m, p, n, yaw, args.pitch, size, scale, center, m.cfg["self_illumination"])
+        # frame the posed model too: a pose that rises above the bind pose (Xerath floats in his idle) was cut off at
+        # the top of the canvas, and the versus screen showed him without his head
+        plo, phi = np.minimum(lo, p.min(0)), np.maximum(hi, p.max(0))
+        pcenter = ((plo[0] + phi[0]) / 2, (plo[1] + phi[1]) / 2)
+        pscale = args.hires / (max(phi[0] - plo[0], phi[1] - plo[1], phi[2] - plo[2]) * 1.4)   # room to turn (yaw)
+        img = render(m, p, n, yaw, args.pitch, size, pscale, pcenter, m.cfg["self_illumination"])
         img.save(args.out / f"{tag}_hires.png")
         bbox = img.getbbox()
         pixelize(img, args.pixel_height * args.hires // max(1, (bbox[3] - bbox[1]) if bbox else 1)).save(
