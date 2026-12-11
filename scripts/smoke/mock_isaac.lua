@@ -68,6 +68,7 @@ EntityCollisionClass = enum(); EntityGridCollisionClass = enum(); SoundEffect = 
 HeartSubType = enum(); PickupVariant = enum(); EffectVariant = enum(); RoomType = enum(); DoorSlot = { NUM_DOOR_SLOTS = 8 }
 CollectibleType = enum(); TearFlags = enum(); ItemType = enum(); Direction = enum(); LevelStage = enum(); Card = enum()
 PillEffect = enum(); TearVariant = enum(); FamiliarVariant = enum(); LaserVariant = enum(); ProjectileVariant = enum()
+WeaponType = enum(); LaserOffset = enum(); PlayerForm = enum()
 Difficulty = enum(); LevelCurse = enum(); RoomShape = enum(); ActionTriggers = enum(); EntityRef = EntityRef
 
 ---------------------------------------------------------------------------------------------- entities
@@ -84,7 +85,7 @@ E.__index = function(t, k)
     return nil
 end
 local function newEntity(o)
-    o.Index = nextIndex; nextIndex = nextIndex + 1
+    o.Index = nextIndex; o.InitSeed = 7919 * nextIndex; nextIndex = nextIndex + 1
     o.Position = o.Position or Vector(0, 0); o.Velocity = o.Velocity or Vector(0, 0)
     o.Size = o.Size or 13; o.HitPoints = o.HitPoints or 10; o.MaxHitPoints = o.MaxHitPoints or o.HitPoints
     o.Type = o.Type or 10; o.Variant = o.Variant or 0; o.SubType = o.SubType or 0; o.FrameCount = 0
@@ -185,6 +186,7 @@ function P:HasTrinket() return false end
 function P:GetActiveItem() return 0 end
 function P:GetActiveCharge() return 0 end
 function P:HasWeaponType() return false end
+function P:HasPlayerForm() return false end
 function P:GetCollectibleRNG() return RNG() end
 function P:IsDead() return false end
 function P:GetLastDirection() return Vector(0, 1) end

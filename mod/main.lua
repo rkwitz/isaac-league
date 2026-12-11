@@ -625,6 +625,7 @@ local function bladeHit(player, e, dmg, ability)
     dmg = dmg * C.damageScale
     if e.isGrid then e:TakeDamage(dmg); return end
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
+    if S.II then S.II.onHit(player, e, dmg / C.damageScale, ability) end   -- Isaac's items (mod/isaac_items.lua)
     A.combat = frames(5)
     local leagueDmg = dmg / DMG_PER_LEAGUE
     if ability and CHAMP == "aatrox" then
@@ -1254,10 +1255,11 @@ end
 
 function autoReach(player, t)
     local k = kit()
-    if k.range then return lu(k.range(player, t)) + t.Size + player.Size end
+    local rm = S.II and S.II.rangeMult(player) or 1   -- Isaac's Range stat
+    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
-    return r + t.Size + player.Size
+    return r * rm + t.Size + player.Size
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1275,7 +1277,8 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     if not player or not isAatrox(player) or H.dead then return nil end
     S.hurtFrame = Isaac.GetFrameCount()   -- onRender keeps drawing through the blink that follows a hit
     local k = kit()
-    if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end   -- e.g. Kog'Maw already dead
+    if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end
+    if S.II and S.II.ignoreSelfHit(flags) then return false end   -- the champion's own Dr. Fetus / Ipecac blasts   -- e.g. Kog'Maw already dead
     local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
     if k.mitigate then dmg = k.mitigate(player, dmg, flags, source) end   -- the kit's damage reduction (Garen's Courage)
     local fromShield = math.min(H.shield, dmg)
@@ -3956,8 +3959,10 @@ end
 
 -- missiles: line skillshots (first enemy, or through everything) and missiles that home on a target
 local function launch(ctx, o)
+    local II_ = S.II   -- Isaac's Range and Shot Speed stats
     local m = { ctx = ctx, pos = o.from or ctx.player.Position, dir = o.dir or ctx.dir, target = o.target,
-                left = o.range and lu(o.range) or nil, speed = perFrame(o.speed), width = lu(o.width or 30),
+                left = o.range and lu(o.range) * (II_ and II_.rangeMult(ctx.player) or 1) or nil,
+                speed = perFrame(o.speed) * (II_ and II_.shotSpeed(ctx.player) or 1), width = lu(o.width or 30),
                 pierce = o.pierce, onArrive = o.onArrive, spec = o.spec }
     local key = o.vfx or (ctx.sp.vfx and ctx.sp.vfx.mis)
     if key then m.vfx = vfx(key, { pos = m.pos, dir = m.dir, height = o.height or 60, track = 1 }) end
@@ -4799,6 +4804,20 @@ else
     log("native layer missing: only the built-in champions are available")
 end
 end   -- toolkit
+
+do   -- Isaac's own items on the League kit (mod/isaac_items.lua, loaded like the champions' files)
+    local N = IsaacLeagueNative
+    if N and N.include then
+        local chunk, err = N.include("isaac_items.lua")
+        if chunk then
+            local ok, r = pcall(chunk, { T = S.T, S = S, log = log, frames = frames, getPlayer = getPlayer,
+                                         DMG_PER_LEAGUE = DMG_PER_LEAGUE })
+            if ok then S.II = r else log("ERROR loading isaac_items.lua", r) end
+        else
+            log("ERROR loading isaac_items.lua", err)
+        end
+    end
+end
 
 log("main.lua loaded; champion ids:", resolveAatrox())
 
@@ -6057,7 +6076,9 @@ do
         return v
     end
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
-    function LI.haste() return 1 + LI.stat("ah") / 100 end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
+    function LI.haste()   -- League items' AH plus Isaac's Tears stat (mod/isaac_items.lua)
+        return math.max(0.7, 1 + (LI.stat("ah") + (S.II and S.II.haste() or 0)) / 100)
+    end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
     function L.baseAd() return 60 + BASE[CHAMP].ad + BASE[CHAMP].adLvl * (A.level - 1) end
     function L.melee() local k = kit(); if k.isMelee then return k.isMelee() end return not k.ranged end
     -- bonus AD in League units for the damage cache: items, Sterak's 50% base AD
@@ -6743,6 +6764,7 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     S.action, S.swing = nil, nil
     FXL = {}
     clearVfx()
+    if S.II then S.II.newRoom() end
     if k and k.newRoom and k.newRoomLate then k.newRoom(getPlayer()) end   -- after the clear: Pyke remakes camouflage's look
     A.P.readyFx, A.P.activateFx, A.R.speedFx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
 end, "newRoom")
@@ -6805,6 +6827,10 @@ addCallback(ModCallbacks.MC_POST_UPDATE, function()
                 end
             end
         end
+    end
+    if S.II then   -- Isaac's items: Epic Fetus strikes, shooting familiars
+        local player = getPlayer()
+        if player and isAatrox(player) then S.II.tick(player) end
     end
     do   -- spawning in: Isaac's own body and round shadow stay hidden with the model
         local player = getPlayer()

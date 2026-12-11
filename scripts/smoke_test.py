@@ -21,6 +21,33 @@ SMOKE = REPO / "scripts" / "smoke"
 # charged or multi-press spells: how long to hold each key, how many recasts (champion key -> {key: frames})
 HOLD = {"xerath": {"Q": 40}, "pyke": {"Q": 30}, "vi": {"Q": 30}, "sion": {"Q": 40}, "ksante": {"W": 20}}
 RECAST = {"xerath": {"R": 3}, "aatrox": {"Q": 2}, "renekton": {"E": 1}, "riven": {"Q": 2, "R": 1}, "jarvaniv": {"R": 1}, "leesin": {"Q": 1, "W": 1, "E": 1}, "galio": {"W": 1}, "nocturne": {"R": 1}, "ahri": {"R": 2}, "lucian": {"R": 1}, "lissandra": {"E": 2}, "viktor": {"R": 1}, "akali": {"E": 1, "R": 1}, "swain": {"E": 1, "R": 1}, "urgot": {"W": 1}, "ziggs": {"W": 1}, "sion": {"R": 1}, "draven": {"R": 1}, "jhin": {"R": 4}, "thresh": {"Q": 1}, "khazix": {"R": 1}, "vex": {"R": 1}, "camille": {"Q": 1, "E": 1}, "rakan": {"E": 1}, "velkoz": {"Q": 1}, "nunu": {"W": 1, "E": 2, "R": 1}, "ornn": {"R": 1}, "skarner": {"Q": 1, "E": 1}, "briar": {"W": 1, "E": 1}, "zoe": {"Q": 1}, "zac": {"E": 1}, "tahmkench": {"R": 1}, "reksai": {"W": 1}, "anivia": {"Q": 1, "R": 1}, "ambessa": {"Q": 1}, "aurelionsol": {"Q": 1, "W": 1}, "aurora": {"Q": 1, "R": 1}, "hwei": {"Q": 1, "W": 1, "E": 1}, "locke": {"Q": 2, "W": 1}, "annie": {"R": 1}, "leblanc": {"W": 1, "R": 1}, "ivern": {"Q": 1, "R": 1}, "naafiri": {"Q": 2, "R": 1}, "neeko": {"W": 1}, "kayn": {"R": 1}, "belveth": {"E": 1}, "shyvana": {"Q": 2, "W": 1}, "sylas": {"E": 1, "R": 1}, "viego": {"W": 1}}
+# --items: the player holds everything, so every path of mod/isaac_items.lua runs (tears, lasers, bombs, familiars)
+ITEMS_LUA = """
+local P = PLAYER
+P.TearFlags = (1 << 61) - 1
+function P:HasCollectible() return true end
+function P:HasWeaponType() return true end
+function P:HasPlayerForm() return true end
+local function shot(pos, vel)
+    local t = Isaac.Spawn(EntityType.ENTITY_TEAR, 0, 0, pos, vel, P)
+    t.TearFlags, t.CollisionDamage, t.FallingSpeed, t.FallingAcceleration = P.TearFlags, P.Damage, 0, 0
+    t.ToTear = function(self) return self end
+    MOCK.itemShots = (MOCK.itemShots or 0) + 1
+    return t
+end
+function P:FireTear(pos, vel) return shot(pos, vel) end
+function P:FireBrimstone(dir) local l = shot(self.Position, dir); l.SetTimeout = function() end; return l end
+function P:FireTechLaser(pos, off, dir) return shot(pos, dir) end
+function P:FireTechXLaser(pos, vel) return shot(pos, vel) end
+function P:FireBomb(pos, vel) return shot(pos, vel) end
+EntityLaser = { ShootAngle = function(v, pos) return shot(pos, Vector(0, 0)) end }
+local spawn = Isaac.Spawn
+function Isaac.Spawn(t, v, s, pos, vel, spawner)
+    local e = spawn(t, v, s, pos, vel, spawner)
+    e.ToTear = function(self) return self end
+    return e
+end
+"""
 SEQ = {}   # per champion: the keys pressed each round instead of Q W E R (forced tests set it)
 
 
@@ -63,6 +90,8 @@ def run(champ, names):
     g = L.globals()
     g.MOCK_PLAYERS = L.table_from(names)
     L.execute((SMOKE / "mock_isaac.lua").read_text())
+    if "--items" in sys.argv:   # every Isaac collectible, weapon and tear flag at once (mod/isaac_items.lua)
+        L.execute(ITEMS_LUA)
     key = {n.lower(): i for i, n in enumerate(names)}
     g.PLAYER.ptype = 18 + key[champ]
     loader = L.eval("function(s, name) local f, e = load(s, '@' .. (name or 'main.lua')); if not f then error(e) end; return f end")
