@@ -1,0 +1,41 @@
+# Getting an effect to look like League the first time
+
+Why imported League effects come out different, and the checks to run before tuning one by eye.
+
+## Why they differ
+
+League's effects aren't sprites. Each is one of:
+
+- A **particle system**: emitters with dozens of curves.
+- A **mesh with an animated texture**, such as the move-click arrows.
+- A **UI image**.
+
+Almost every mismatch so far had one of these causes:
+
+1. **The asset type was guessed wrong.**
+   - The move-click arrows were drawn as four flat quads of `movement_indicator.tex`.
+   - In League they are `movement_indicator4.scb`: four curved ribbons that start high above the floor and bend down into the ground at the click. The arrow texture slides down them (the ribbons use v 0.01 to 0.36 and the arrow sits at v 0.5 to 0.98), so each arrow swoops in and sinks.
+   - A flat copy of the texture can't look right. Always check for an `.scb` or `.sco` mesh, or a `VfxSystemDefinitionData`, named after the effect before drawing a texture by hand.
+2. **The renderer ignores a feature the effect relies on.**
+   - `native/vfx.cpp` implements a subset of League's emitter fields. An effect that uses an unread field (child particle sets, linger colours, palettes, fresnel, skinned particle meshes) silently loses that part.
+   - `scripts/vfx_coverage.py` lists every unread field, ranked by how many emitters use it.
+3. **Camera and scale.**
+   - League looks down at about 56 degrees, while Isaac's floor is close to top-down.
+   - Effects with height must be projected for League's angle, as the marker and the arcing missiles are. Otherwise anything above the ground (missile arcs, the arrows' curve) flattens out.
+   - Sizes go through `LU` (0.2 Isaac px per League unit) and the model scale (`C.modelScale` 1.7).
+4. **Motion the kit has to supply.**
+   - Some of League's motion comes from spell data rather than the particle system: a missile's arc or height curve, travel time, and attachment to a bone.
+   - Xerath's R shell flew straight because the kit moved it in a line. It now follows a height arc (`vfxheight`).
+
+## Checklist for a new effect
+
+1. Find the real asset:
+   ```sh
+   grep -ri <effect name> ../reference/league/<champ>/wad
+   ```
+   - A `.scb` or `.sco` means a mesh.
+   - A `VfxSystemDefinitionData` means a particle system, played through `vfx()`.
+2. Run `python scripts/vfx_coverage.py --champ <champ>`. It lists the champion's effects and the fields in each that aren't drawn yet. If an effect you are adding uses one, expect a gap there. Implement the field in `vfx.cpp` (it fixes every champion at once) rather than hand-tuning that effect.
+3. Check the spell data for motion: missile speed, travel time, `mMissileSpec`, height curves, and the bone it starts on. The kit drives these through `vfx()` options and `moveVfx`.
+4. Use League's own numbers (bins, `data_json`), never ones chosen by eye. Note the source field in a comment next to the number.
+5. After an export run, regenerate `docs/VFX_COVERAGE.md` (`python scripts/vfx_coverage.py`) so the top of the list stays the next thing to build.

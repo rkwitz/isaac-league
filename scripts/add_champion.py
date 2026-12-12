@@ -93,6 +93,7 @@ def main():
             add_player(champ)
     if "targeting" in steps:   # League's ability indicators, every champion at once (mod/targeters.lua + its pak)
         run(SCRIPTS / "export_targeting.py")
+        run(SCRIPTS / "export_marker.py")   # League's curved move-click arrows (shared, cheap to redo)
     if "select" in steps:
         run(SCRIPTS / "export_select.py")
 

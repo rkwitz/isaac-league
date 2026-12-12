@@ -273,6 +273,11 @@ static const SelectPatch kSelectPatches[] = {
 // every repeat looked like a new press and waited the full first delay: slower than before.)
 static const unsigned kScrollSites[2] = {0x26d964, 0x26da30};   // right, left
 static const unsigned char kScrollOld[7] = {0xc7, 0x46, 0x0c, 0x0a, 0x00, 0x00, 0x00};
+// The held branch also requires [esi+6], which the wheel sets only once its angle lands exactly on the selected
+// slot; with 173 slots it never does, so the countdown never ran (only the input's slow re-trigger stepped).
+// "cmp byte [esi+6], 0; je +0x11" -> the je becomes two nops, at the right and left checks.
+static const unsigned kSettledSites[2] = {0x26d7f9, 0x26d83c};
+static const unsigned char kSettledOld[6] = {0x80, 0x7e, 0x06, 0x00, 0x74, 0x11};
 
 // counter: the game's countdown when the step happened. The held-key branch steps only once it ran out (it is
 // then below 0); a fresh press steps with it at 0 or more, so that tells a repeat from a new press without timing.
@@ -283,10 +288,12 @@ extern "C" int __cdecl wheel_repeat_frames(int counter) {
     if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    bool held = counter < 0 && last.QuadPart != 0;
-    if (held) {   // a repeat comes last_frames + 1 menu frames after the step before it
-        double gap = (now.QuadPart - last.QuadPart) * 1000.0 / freq.QuadPart;
-        double f = gap / (last_frames + 1);
+    // the game's own input also re-triggers a held arrow every 12 frames (that is the slow repeat Ryan saw): a step
+    // within 450 ms of the last one is the same hold, not a new press
+    double since = last.QuadPart ? (now.QuadPart - last.QuadPart) * 1000.0 / freq.QuadPart : 1e9;
+    bool held = last.QuadPart != 0 && (counter < 0 || since < 450);
+    if (counter < 0 && last.QuadPart) {   // our countdown ran out: it came last_frames + 1 menu frames after the last step
+        double f = since / (last_frames + 1);
         if (f > 4 && f < 60) frame_ms = f;
     } else {
         hold_start = now;
@@ -312,6 +319,17 @@ static int apply_scroll_patch(unsigned char* base) {
             nlog("scroll patch: bytes at rva 0x%06x do not match; the wheel keeps its fixed repeat", s);
             return -1;
         }
+    for (unsigned s : kSettledSites)
+        if (memcmp(base + s, kSettledOld, sizeof kSettledOld) != 0) {
+            nlog("scroll patch: bytes at rva 0x%06x do not match; the wheel keeps its fixed repeat", s);
+            return -1;
+        }
+    for (unsigned s : kSettledSites) {
+        DWORD old;
+        VirtualProtect(base + s + 4, 2, PAGE_EXECUTE_READWRITE, &old);
+        base[s + 4] = 0x90; base[s + 5] = 0x90;
+        VirtualProtect(base + s + 4, 2, old, &old);
+    }
     unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!cave) return -1;
     // pushfd; pushad; push dword [esi+0xc]; call wheel_repeat_frames; add esp, 4; mov [esi+0xc], eax; popad; popfd; ret
@@ -332,6 +350,122 @@ static int apply_scroll_patch(unsigned char* base) {
     FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
     nlog("scroll patch: holding left/right on the wheel speeds up");
     return 1;
+}
+
+// ------------------------------------------------------------------------------------------------
+// League camera: Lua says where the camera looks (a world point: the champion, or further when the mouse pushes the
+// screen edge). The game's camera writes the room's render scroll (Room+0xe84/0xe88) at three places each frame
+// (room entry 0x266e01, follow 0x2684c1, the other follow path 0x2689da); each now calls cam_written after its
+// write, which replaces the scroll with the one for the look point, clamped to the room by the game's own clamp
+// (0x267450, thiscall on the camera: (out, x, y) -> the scroll that centres x, y, kept inside the room).
+// ------------------------------------------------------------------------------------------------
+static volatile bool g_look_on = false;
+static float g_look[2] = {0, 0};
+typedef void* (__attribute__((thiscall)) *CamClamp)(void* cam, float* out, float x, float y);
+static CamClamp g_cam_clamp = nullptr;
+
+extern "C" void __cdecl cam_written(unsigned char* cam) {
+    if (!g_look_on || !g_cam_clamp || !cam) return;
+    unsigned char* room = *(unsigned char**)(cam + 0x68);
+    if (!room) return;
+    float out[2];
+    g_cam_clamp(cam, out, g_look[0], g_look[1]);
+    *(float*)(room + 0xe84) = out[0];
+    *(float*)(room + 0xe88) = out[1];
+}
+
+static const unsigned char kCamEsi[21] = {0x8b, 0x4e, 0x68, 0x8b, 0x46, 0x6c, 0x89, 0x81, 0x84, 0x0e, 0x00, 0x00,
+                                          0x8b, 0x46, 0x70, 0x89, 0x81, 0x88, 0x0e, 0x00, 0x00};
+static const unsigned char kCamEdi[22] = {0x8b, 0x4f, 0x68, 0x8b, 0x47, 0x6c, 0x89, 0x81, 0x84, 0x0e, 0x00, 0x00,
+                                          0x8b, 0x47, 0x70, 0x5f, 0x89, 0x81, 0x88, 0x0e, 0x00, 0x00};
+static int g_cam_patched = 0;
+
+static int apply_camera_patch() {
+    if (g_cam_patched) return g_cam_patched;
+    unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
+    const unsigned esiSites[2] = {0x266e01, 0x2684c1};
+    const unsigned ediSite = 0x2689da;
+    for (unsigned s : esiSites)
+        if (memcmp(base + s, kCamEsi, sizeof kCamEsi) != 0) {
+            nlog("camera patch: bytes at rva 0x%06x do not match; Isaac's camera kept", s);
+            return g_cam_patched = -1;
+        }
+    if (memcmp(base + ediSite, kCamEdi, sizeof kCamEdi) != 0) {
+        nlog("camera patch: bytes at rva 0x%06x do not match; Isaac's camera kept", ediSite);
+        return g_cam_patched = -1;
+    }
+    unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!cave) return g_cam_patched = -1;
+    // stub = the game's own stores; pushfd; pushad; push <cam reg>; call cam_written; add esp, 4; popad; popfd; ret
+    auto stub = [&](unsigned char* at, const unsigned char* orig, size_t n, unsigned char pushReg) -> unsigned char* {
+        memcpy(at, orig, n);
+        unsigned char* p = at + n;
+        unsigned char tail[] = {0x9c, 0x60, pushReg, 0xe8, 0, 0, 0, 0, 0x83, 0xc4, 0x04, 0x61, 0x9d, 0xc3};
+        int rel = (int)((unsigned char*)&cam_written - (p + 8));
+        memcpy(tail + 4, &rel, 4);
+        memcpy(p, tail, sizeof tail);
+        return p + sizeof tail;
+    };
+    unsigned char ediOrig[21];   // the edi site without its "pop edi" (that stays at the site, after the call)
+    memcpy(ediOrig, kCamEdi, 15);
+    memcpy(ediOrig + 15, kCamEdi + 16, 6);
+    unsigned char* stubEsi = cave;
+    unsigned char* stubEdi = stub(stubEsi, kCamEsi, sizeof kCamEsi, 0x56);   // push esi
+    stub(stubEdi, ediOrig, sizeof ediOrig, 0x57);                              // push edi
+    auto put = [&](unsigned site, unsigned char* target, size_t n, bool popEdi) {
+        unsigned char buf[22];
+        memset(buf, 0x90, sizeof buf);
+        buf[0] = 0xe8;
+        int r = (int)(target - (base + site + 5));
+        memcpy(buf + 1, &r, 4);
+        if (popEdi) buf[5] = 0x5f;
+        DWORD old;
+        VirtualProtect(base + site, n, PAGE_EXECUTE_READWRITE, &old);
+        memcpy(base + site, buf, n);
+        VirtualProtect(base + site, n, old, &old);
+    };
+    for (unsigned s : esiSites) put(s, stubEsi, sizeof kCamEsi, false);
+    put(ediSite, stubEdi, sizeof kCamEdi, true);
+    g_cam_clamp = (CamClamp)(base + 0x267450);
+    FlushInstructionCache(GetCurrentProcess(), base, 0x400000);
+    nlog("camera patch: the champion's camera can look past him (edge pan)");
+    return g_cam_patched = 1;
+}
+
+// camlook(x, y): the camera centres world point x, y (kept inside the room); camlook() gives it back to Isaac
+static int l_camlook(lua_State* L) {
+    if (apply_camera_patch() != 1) { lua_pushboolean(L, 0); return 1; }
+    if (lua_gettop(L) >= 2) {
+        g_look[0] = (float)luaL_checknumber(L, 1);
+        g_look[1] = (float)luaL_checknumber(L, 2);
+        g_look_on = true;
+    } else {
+        g_look_on = false;
+    }
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// mouseedge() -> dx, dy: -1 / 0 / 1 when the cursor is against the game window's left / right (top / bottom) edge,
+// as in League's edge pan (the cursor is held inside the window while playing)
+static int l_mouseedge(lua_State* L) {
+    int dx = 0, dy = 0;
+    HWND wnd = GetForegroundWindow();
+    DWORD pid = 0;
+    if (wnd) GetWindowThreadProcessId(wnd, &pid);
+    if (wnd && pid == GetCurrentProcessId() && !IsIconic(wnd)) {
+        POINT c;
+        RECT rc;
+        GetCursorPos(&c);
+        ScreenToClient(wnd, &c);
+        GetClientRect(wnd, &rc);
+        const int m = 3;
+        if (c.x <= rc.left + m) dx = -1; else if (c.x >= rc.right - 1 - m) dx = 1;
+        if (c.y <= rc.top + m) dy = -1; else if (c.y >= rc.bottom - 1 - m) dy = 1;
+    }
+    lua_pushnumber(L, dx);
+    lua_pushnumber(L, dy);
+    return 2;
 }
 
 static int g_select_patched = 0;   // 0 not tried, 1 patched, -1 refused (bytes did not match)
@@ -374,6 +508,8 @@ static void register_native(lua_State* L) {
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
     lua_pushcclosure(L, l_camera, 0);  lua_setfield(L, -2, "camera");
+    lua_pushcclosure(L, l_camlook, 0); lua_setfield(L, -2, "camlook");
+    lua_pushcclosure(L, l_mouseedge, 0); lua_setfield(L, -2, "mouseedge");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
     lua_pushcclosure(L, l_ready, 0);   lua_setfield(L, -2, "ready");

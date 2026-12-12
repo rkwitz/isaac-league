@@ -414,6 +414,14 @@ local function onInputAction(_, entity, hook, action)
     if not isAatrox(player) then return nil end
     local ci = player.ControllerIndex
 
+    -- F uses pills and cards (League's second summoner key), but Isaac's own F toggles full screen: that moves to F11.
+    -- (The game asks ACTION_FULLSCREEN through this callback each frame, isaac-ng 0x273d66.)
+    if action == ButtonAction.ACTION_FULLSCREEN then
+        if hook == InputHook.GET_ACTION_VALUE then return 0.0 end
+        if hook == InputHook.IS_ACTION_TRIGGERED then return Input.IsButtonTriggered(Keyboard.KEY_F11, 0) end
+        return Input.IsButtonPressed(Keyboard.KEY_F11, 0)
+    end
+
     -- Movement comes from right-click, never from WASD.
     if action <= ButtonAction.ACTION_DOWN then
         if entity ~= nil and entity.Index ~= player.Index then return nil end
@@ -841,6 +849,7 @@ local function placeVfx()
     local N = IsaacLeagueNative
     for id, v in pairs(VFX) do
         if v.follow and v.follow:Exists() then v.pos = v.follow.Position end
+        if v.height and N.vfxheight then N.vfxheight(id, v.height) end   -- set by a kit flying it on an arc
         local p = Isaac.WorldToScreen(v.pos)
         local tpos = (v.target and v.target:Exists()) and v.target.Position or v.targetPos
         if tpos then
@@ -1218,13 +1227,11 @@ if ModCallbacks.MC_POST_NPC_DEATH then
             A.R.active = A.R.active + frames(K.R.extension)
             A.R.total = A.R.total + frames(K.R.extension)
         end
-        -- Experience: like League, every enemy that dies near you counts. Bigger enemies give more; bosses a lot.
+        -- Experience: every enemy that dies counts, scaled to the floor (S.killXp); a boss pays once, when its room
+        -- is cleared (S.roomClearXp), so bosses made of many parts (Larry Jr., Gemini) don't pay per part
         if npc:IsEnemy() and not npc:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) and npc.MaxHitPoints > 0 then
-            -- tuned so a room of small enemies is worth about a League minion wave (level 2 after ~5 kills)
-            local xp
-            if npc:IsBoss() then xp = 300 + npc.MaxHitPoints * 0.5
-            else xp = math.max(30, math.min(150, 25 + npc.MaxHitPoints * 2.5)) end
-            if npc:IsChampion() then xp = xp * 2 end
+            local xp = S.killXp(npc)
+            if xp <= 0 then LI.onKill(npc); return end
             gainXp(player, xp)
             LI.onKill(npc)
             log("xp +" .. math.floor(xp), "from", tostring(npc.Type) .. "." .. tostring(npc.Variant), "| level", A.level, "xp",
@@ -1370,8 +1377,51 @@ local function syncHealth(player)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Experience: League's curve; every enemy that dies counts (see MC_POST_NPC_DEATH above)
+-- Experience: League's curve (180 + 100n to go from level n to n+1, 18 360 in all to reach 18), paced to an Isaac
+-- run instead of a League game. Each floor is worth more than the last (floor f: 900 x (0.76 + 0.24 f)), so a
+-- run that goes to the Dark Room or the Chest (10 floors) reaches 18 around its final boss:
+--   floor:  1  2  3  4  5   6   7   8   9   10
+--   level:  3  5  7  8  10  12  13  15  16  18   (at the end of the floor)
+-- Three quarters of a floor's XP comes from its enemies (about 50 kills a floor, bigger enemies worth more, Isaac's
+-- champion enemies double), a quarter from clearing its boss room. Earlier tuning paid every boss segment as a boss
+-- and reached level 7 on the first floor.
 ----------------------------------------------------------------------------------------------------
+-- Isaac's head (~30 px above his feet) against a champion's (League's 175-unit health bar height at C.modelScale)
+S.ISAAC_HEIGHT = 30 / (175 * 0.2 * 1.7)
+S.ISAAC_SCENES = { "Pickup", "LiftItem", "HideItem", "UseItem", "Happy", "Sad" }   -- Isaac's player.anm2 names
+S.XP = { killsPerFloor = 50, bossShare = 0.25, minibossShare = 0.08 }
+-- AB+ stages 1-12: Basement, Caves, Depths, Womb (two each), Blue Womb, Sheol/Cathedral, Dark Room/Chest, Void
+S.FLOOR_OF_STAGE = { 1, 2, 3, 4, 5, 6, 7, 8, 8.5, 9, 10, 10 }
+function S.floorXp()
+    local f = S.FLOOR_OF_STAGE[game:GetLevel():GetStage()] or 10
+    return 900 * (0.76 + 0.24 * f)
+end
+function S.killXp(npc)
+    local rt = game:GetRoom():GetType()
+    if npc:IsBoss() and (rt == RoomType.ROOM_BOSS or rt == RoomType.ROOM_MINIBOSS) then return 0 end   -- the room pays
+    local stage = game:GetLevel():GetStage()
+    local typical = 10 + 4 * (math.min(stage, 11) - 1)   -- a usual enemy's HP on this floor (Isaac's stage HP scaling)
+    local w = math.max(0.5, math.min(2.5, math.sqrt(npc.MaxHitPoints / typical)))
+    if npc:IsBoss() then w = 5 end   -- a boss outside a boss room (a few rooms and challenges spawn one)
+    if npc:IsChampion() then w = w * 2 end
+    return S.floorXp() * (1 - S.XP.bossShare) / S.XP.killsPerFloor * w
+end
+-- the moment a boss or miniboss room goes from fighting to clear (not on coming back to it)
+function S.roomClearXp(player)
+    local room = game:GetRoom()
+    local clear = room:IsClear()
+    if S.xpWasClear == false and clear then
+        local rt = room:GetType()
+        local share = rt == RoomType.ROOM_BOSS and S.XP.bossShare or (rt == RoomType.ROOM_MINIBOSS and S.XP.minibossShare)
+        if share then
+            local xp = S.floorXp() * share
+            gainXp(player, xp)
+            log("xp +" .. math.floor(xp), "for clearing the", rt == RoomType.ROOM_BOSS and "boss" or "miniboss", "room | level",
+                A.level, "xp", math.floor(A.xp) .. "/" .. xpToNext(A.level))
+        end
+    end
+    S.xpWasClear = clear
+end
 function gainXp(player, xp)
     if A.level >= 18 then return end
     A.xp = A.xp + xp
@@ -3158,6 +3208,8 @@ local function rShot(player, aim)
     local pos = XR.rTarget(player, aim)
     R.fired, R.next = R.fired + 1, frames(XRD.R.perShot)
     local sh = { pos = pos, from = player.Position, left = frames(XRD.R.delay), total = frames(XRD.R.delay) }
+    -- League's shell climbs out of his hands and drops onto the spot from high up: an arc, higher the further it goes
+    sh.apex = 160 + 0.45 * (pos - player.Position):Length() / LU
     sh.ret = vfx("Xerath_R_aoe_reticle_green", { pos = pos, track = XRD.R.delay + 0.2 })
     sh.mis = vfx("Xerath_R_mis", { pos = player.Position, height = 160, track = 1 })
     R.shells[#R.shells + 1] = sh
@@ -3201,7 +3253,12 @@ local function updateR_(player)
     for i = #R.shells, 1, -1 do
         local sh = R.shells[i]
         sh.left = sh.left - 1
-        moveVfx(sh.mis, sh.from + (sh.pos - sh.from) * (1 - sh.left / sh.total))   -- the bolt flies onto the spot
+        local t = 1 - sh.left / sh.total
+        moveVfx(sh.mis, sh.from + (sh.pos - sh.from) * t)   -- the bolt flies onto the spot, on its arc
+        if sh.mis and VFX[sh.mis] then
+            VFX[sh.mis].dir = sh.pos - sh.from
+            VFX[sh.mis].height = 160 * (1 - t) + sh.apex * 4 * t * (1 - t)
+        end
         if sh.left <= 0 then table.remove(R.shells, i); rLands(player, sh) end
     end
 end
@@ -5126,8 +5183,25 @@ local function updateModel(player, moving)
     if k.ghost and k.ghost() then model.flags = model.flags | 8 end   -- Pyke camouflaged, Kog'Maw after death: ghostly
     if k.modelFlags then model.flags = model.flags | k.modelFlags() end
     local goalScale = k.modelScale and k.modelScale() or (A.R.active > 0 and K.R.scale or 1)
+    -- Isaac's own short scenes (holding up a new item, pill or card; happy / sad; the thought bubbles over his head)
+    -- place things at his head, about 30 px up: the champion shrinks to Isaac's height while one plays
+    if not player:IsExtraAnimationFinished() and not S.hidIsaac then
+        local sp = player:GetSprite()
+        for _, a in ipairs(S.ISAAC_SCENES) do
+            if sp:IsPlaying(a) then goalScale = goalScale * S.ISAAC_HEIGHT; break end
+        end
+    end
     model.scale = model.scale + (goalScale - model.scale) * 0.15
     model.yaw = turnToward(model.yaw, model.goalYaw, 0.5)   -- League turns fast; ~6 updates for a half turn
+    -- spawn check (Ryan: the model "moves around" after spawning, before the first move): the first 4 s of a room
+    -- after a spawn-in, every 15 updates, what the model plays and where Isaac's body is
+    if S.hideUntil and game:GetFrameCount() - S.hideUntil < 120 and game:GetFrameCount() % 15 == 0 then
+        local sp = player:GetSprite()
+        log(string.format("spawn look: f%d anim %s t %.2f flags %d yaw %.2f scale %.2f | pos %.1f,%.1f vel %.2f | isaac %s %s",
+            game:GetFrameCount() - S.hideUntil, tostring(model.anim), model.time or 0, model.flags or 0, model.yaw,
+            model.scale, player.Position.X, player.Position.Y, player.Velocity:Length(), tostring(sp:GetAnimation()),
+            tostring(player:IsExtraAnimationFinished())))
+    end
 end
 
 local function loadLook()
@@ -6679,6 +6753,7 @@ local function onRender()
             end)
             if ok then native.screen(w, h) end
         end
+        S.camera(player)
         drawModel(player)
         drawIndicators(player)
         drawUnitBars(player)
@@ -6752,7 +6827,9 @@ end
 
 addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     reset()
-    S.path, mini.frame = nil, -99
+    S.path, mini.frame, S.xpWasClear = nil, -99, nil   -- xpWasClear: a room already clear on entry pays no clear XP
+    S.cam.look = nil   -- Isaac's camera until the champion is drawn in this room (S.camera then starts it on him)
+    if IsaacLeagueNative and IsaacLeagueNative.camlook then IsaacLeagueNative.camlook() end
     -- Isaac enters the first room before MC_POST_GAME_STARTED, so on a continue this would overwrite the save with a
     -- fresh level 1 kit before loadRun reads it: only save once the run has started.
     if runStarted and isAatrox(getPlayer()) then saveRun() end
@@ -6799,9 +6876,41 @@ addCallback(ModCallbacks.MC_PRE_GAME_EXIT, function()
     runStarted = false
 end, "gameExit")
 
+-- League's camera (native camlook): unlocked by default, it stays where it is while he walks; pushing the mouse
+-- against the window's edge pans it (to look and aim far: Xerath's R), Space held centres it on him (Space still uses
+-- Isaac's active item), Y locks it to him. Isaac only scrolls in big rooms, so in a one-screen room it does nothing.
+S.cam = { locked = false, pan = 12 }   -- pan: world px per render frame (~720 px/s, about League's edge-pan speed)
+function S.camera(player)
+    local N = IsaacLeagueNative
+    if not (N and N.camlook) then return end
+    local C_ = S.cam
+    local room = game:GetRoom()
+    local roomId = game:GetLevel():GetCurrentRoomIndex() .. ":" .. room:GetDecorationSeed()
+    if C_.room ~= roomId or not C_.look then C_.room, C_.look = roomId, player.Position end   -- a new room starts on him
+    if Input.IsButtonTriggered(Keyboard.KEY_Y, player.ControllerIndex) then
+        C_.locked = not C_.locked
+        log("camera", C_.locked and "locked to the champion" or "unlocked")
+    end
+    if C_.locked or Input.IsButtonPressed(Keyboard.KEY_SPACE, player.ControllerIndex) then
+        C_.look = player.Position
+    elseif N.mouseedge and not game:IsPaused() then
+        local dx, dy = N.mouseedge()
+        if dx ~= 0 or dy ~= 0 then
+            local tl, br = room:GetTopLeftPos(), room:GetBottomRightPos()
+            local p = C_.look + Vector(dx, dy) * C_.pan
+            C_.look = Vector(math.max(tl.X, math.min(br.X, p.X)), math.max(tl.Y, math.min(br.Y, p.Y)))
+        end
+    end
+    N.camlook(C_.look.X, C_.look.Y)
+end
+
 function S.hidden() return S.hideModel or (S.hideUntil ~= nil and game:GetFrameCount() < S.hideUntil) end
 
 addCallback(ModCallbacks.MC_POST_UPDATE, function()
+    do
+        local player = getPlayer()
+        if player and isAatrox(player) then S.roomClearXp(player) end
+    end
     do   -- camera notes for a League-style free camera later: in big rooms (the only ones Isaac's camera moves in),
         -- log where Isaac's camera is next to where the champion is, a few times a room
         local room = game:GetRoom()

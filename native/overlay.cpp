@@ -77,6 +77,22 @@ static void load_one(const std::string& path, const char* script) {
     nlog("pak %s: %d textures in all", path.c_str(), (int)g_tex.size());
 }
 
+// League's move-click arrows are a curved mesh (scripts/export_marker.py): x y z u v per corner, League units
+static std::vector<float> g_marker_mesh;
+static void load_marker_mesh(const std::string& path) {
+    g_marker_mesh.clear();
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { nlog("%s missing (scripts/export_marker.py): flat click arrows", path.c_str()); return; }
+    char magic[4]; unsigned ver = 0, n = 0;
+    if (fread(magic, 1, 4, f) == 4 && memcmp(magic, "ILMK", 4) == 0 && fread(&ver, 4, 1, f) == 1 && fread(&n, 4, 1, f) == 1
+        && n < 100000) {
+        g_marker_mesh.resize((size_t)n * 15);
+        if (fread(g_marker_mesh.data(), 4, g_marker_mesh.size(), f) != g_marker_mesh.size()) g_marker_mesh.clear();
+    }
+    fclose(f);
+    nlog("move marker mesh: %d triangles", (int)(g_marker_mesh.size() / 15));
+}
+
 static void load_pak() {
     g_pak_tried = true;
     glBlendFuncSeparate_ = (PFNBLENDSEP)wglGetProcAddress("glBlendFuncSeparate");
@@ -87,6 +103,7 @@ static void load_pak() {
     load_one(dir + "league_items.pak", "export_items.py");
     // League's ability indicator textures (tg_<name>, scripts/export_targeting.py), drawn by main.lua through fx()
     load_one(dir + "league_targeting.pak", "export_targeting.py");
+    load_marker_mesh(dir + "move_marker.mesh");
 }
 
 static const Tex* tex(const char* name) {
@@ -517,6 +534,27 @@ static void draw_marker(const Marker& m) {
     const float life = 0.45f;
     float k = std::min(1.0f, m.age / life);
     float alpha = k < 0.7f ? 1.0f : 1.0f - (k - 0.7f) / 0.3f;
+    if (!g_marker_mesh.empty()) {
+        // League's mesh: four ribbons that come down out of the air and curve into the ground at the click; the arrow
+        // texture slides down them (its arrow fills v 0.5-0.98, the ribbons v 0.01 at the top to 0.36 at the ground),
+        // so each arrow swoops in from above and sinks into the floor. Seen from League's camera (56 degrees down):
+        // ground depth z shrinks by sin, height y rises by cos.
+        const float elev = 56.0f * 3.14159265f / 180.0f, sz = sinf(elev), cy = cosf(elev);
+        const float s = 0.75f;                   // ~35 points across, like the flat ones
+        float off = 0.93f - 0.79f * k;           // the arrow's tip at the ribbon's top -> its tail under the ground
+        if (m.r < 0.99f || m.g < 0.99f || m.b < 0.99f) glColor4f(m.r * 2.2f, m.g * 0.5f, m.b * 0.5f, alpha);
+        else glColor4f(1, 1, 1, alpha);
+        glBegin(GL_TRIANGLES);
+        for (size_t i = 0; i + 5 <= g_marker_mesh.size(); i += 5) {
+            const float* c = &g_marker_mesh[i];
+            float x, y;
+            map_point(m.x + c[0] * s, m.y + (c[2] * sz - c[1] * cy) * s, x, y);
+            glTexCoord2f(c[3], c[4] + off);
+            glVertex2f(x, y);
+        }
+        glEnd();
+        return;
+    }
     float dist = 16 * (1 - k) + 3, size = 13;          // arrows slide in toward the click point
     if (m.r < 0.99f || m.g < 0.99f || m.b < 0.99f) {
         // the arrow texture is green: use its brightness for a red attack marker

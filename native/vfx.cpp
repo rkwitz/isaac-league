@@ -465,7 +465,7 @@ static void read_shape(const J* s, Shape& sh) {
         sh.ltrans = curve(s->get("birthTranslation"), 3, {0, 0, 0});
         if (const J* a = s->get("emitRotationAngles")) for (auto& x : a->a) sh.angles.push_back(curve(&x, 1, {0}));
         if (const J* a = s->get("emitRotationAxes")) for (auto& x : a->a) { std::array<float, 3> v = {0, 0, 0}; jnums(&x, v.data(), 3); sh.axes.push_back(v); }
-    } else { sh.kind = Shape::POINT; jnums(s->get("emitOffset"), sh.offset, 3); }
+    } else { sh.kind = Shape::POINT; jnums(s->get("emitOffset"), sh.offset, 3); }   // "VfxShapePointDoNotUse" and none
 }
 
 static void read_emitter(const J* e, EmDef& d) {
@@ -938,6 +938,7 @@ void vfx_move(int id, float x_pt, float y_pt, float yaw, bool has_target, float 
     s->x_pt = x_pt; s->y_pt = y_pt; s->yaw = yaw;
     if (has_target) { s->hasTarget = true; s->tx_pt = tx_pt; s->ty_pt = ty_pt; }
 }
+void vfx_set_height(int id, float height) { if (System* s = find_sys(id)) s->height = height; }
 void vfx_stop(int id) { if (System* s = find_sys(id)) s->stopped = true; }
 void vfx_kill(int id) {
     for (size_t i = 0; i < g_live.size(); i++) if (g_live[i]->id == id) { g_live.erase(g_live.begin() + i); return; }
@@ -2074,6 +2075,8 @@ static int l_vfxmove(lua_State* L) {
              tgt ? (float)luaL_checknumber(L, 5) : 0, tgt ? (float)luaL_checknumber(L, 6) : 0);
     return 0;
 }
+// vfxheight(id, h): League units above the ground (a missile on an arc)
+static int l_vfxheight(lua_State* L) { vfx_set_height((int)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2)); return 0; }
 static int l_vfxstop(lua_State* L) { vfx_stop((int)luaL_checknumber(L, 1)); return 0; }
 static int l_vfxkill(lua_State* L) { vfx_kill((int)luaL_checknumber(L, 1)); return 0; }
 static int l_vfxclear(lua_State* L) { (void)L; vfx_clear(); return 0; }
@@ -2082,6 +2085,7 @@ static int l_vfxcount(lua_State* L) { lua_pushnumber(L, (lua_Number)g_live.size(
 void vfx_register(lua_State* L) {
     lua_pushcclosure(L, l_vfx, 0); lua_setfield(L, -2, "vfx");
     lua_pushcclosure(L, l_vfxmove, 0); lua_setfield(L, -2, "vfxmove");
+    lua_pushcclosure(L, l_vfxheight, 0); lua_setfield(L, -2, "vfxheight");
     lua_pushcclosure(L, l_vfxlink, 0); lua_setfield(L, -2, "vfxlink");
     lua_pushcclosure(L, l_vfxstop, 0); lua_setfield(L, -2, "vfxstop");
     lua_pushcclosure(L, l_vfxkill, 0); lua_setfield(L, -2, "vfxkill");

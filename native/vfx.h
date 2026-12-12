@@ -41,6 +41,7 @@ void vfx_register(lua_State* L);            // adds the vfx* functions to the ta
 // Lua-side API, also callable from C (the harness)
 int vfx_spawn(const char* key, float x_pt, float y_pt, float yaw, float scale, int flags, float height,
               const char* bone, float tx_pt, float ty_pt, float target_height);
+void vfx_set_height(int id, float height);
 void vfx_move(int id, float x_pt, float y_pt, float yaw, bool has_target, float tx_pt, float ty_pt);
 void vfx_stop(int id);
 void vfx_kill(int id);
