@@ -66,7 +66,7 @@ function VA.release(T, player)
     dir = dir:Length() > 0.5 and dir:Normalized() or Vector(1, 0)
     local emp = p.wEmp and p.wEmp > 0
     p.wEmp = 0
-    T.playAction("varus_spell1", 1, dir, true)
+    T.playAction("varus_spell1_fire", 1, dir, true)
     T.play("sfx_Varus_VarusQMissile_OnMissileLaunch", 0.9)
     if emp then T.play("sfx_Varus_VarusQEmpoweredFired_OnBuffCast", 0.8) end
     local ctx = { key = "Q", sp = sp, rank = q.rank, player = player, dir = dir, hits = {}, n = 0 }

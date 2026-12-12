@@ -2,7 +2,21 @@
 -- It catches runtime errors in kit code (main.lua logs "ERROR in <callback>"), not feel or balance: enemies stand
 -- still, rooms are an empty 15x9 box, and the native layer answers every call.
 MOCK = { log = {}, errors = {}, callbacks = {}, frame = 0, render = 0, keys = {}, mouse = { false, false, false },
-         dmg = {}, warn = {} }
+         dmg = {}, warn = {}, used = {} }
+-- every one-shot animation the mod started (playAction) and for how many draws the model then showed it
+MOCK.actions = {}
+ISAACLEAGUE_TEST = { action = function(anim, sec)
+    local prev = MOCK.actions[#MOCK.actions]
+    if prev then prev.closed = true end
+    MOCK.actions[#MOCK.actions + 1] = { anim = anim:sub(1, 31), sec = sec, shown = 0, label = MOCK.label or "start" }
+end }
+-- what each input (MOCK.label: Q, W, E, R, auto, move...) set off: model animations, effects and sounds
+function MOCK.use(kind, name)
+    local l = MOCK.label or "start"
+    local u = MOCK.used[l] or { anim = {}, vfx = {}, snd = {} }
+    MOCK.used[l] = u
+    u[kind][name] = (u[kind][name] or 0) + 1
+end
 
 local function enum(name)   -- unknown members get distinct numbers, so any enum the mod reads exists
     local n = 1000
@@ -439,7 +453,9 @@ IsaacLeagueNative = setmetatable({
             if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
             return 0
         end
-        nid = nid + 1; MOCK.sounds = MOCK.sounds or {}; MOCK.sounds[name] = (MOCK.sounds[name] or 0) + 1; return nid
+        nid = nid + 1; MOCK.sounds = MOCK.sounds or {}; MOCK.sounds[name] = (MOCK.sounds[name] or 0) + 1
+        MOCK.use("snd", name)
+        return nid
     end,
     soundplaying = function() return false end,
     soundhas = function(name) if MOCK.knownSnd then return MOCK.knownSnd[name] and 1 or 0 end return 1 end,
@@ -452,7 +468,26 @@ IsaacLeagueNative = setmetatable({
             local w = "unknown effect " .. key
             if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
         end
-        nid = nid + 1; MOCK.vfx = MOCK.vfx or {}; MOCK.vfx[key] = (MOCK.vfx[key] or 0) + 1; return nid
+        nid = nid + 1; MOCK.vfx = MOCK.vfx or {}; MOCK.vfx[key] = (MOCK.vfx[key] or 0) + 1
+        MOCK.use("vfx", key)
+        return nid
+    end,
+    -- the champion model: the animation it shows this frame (an unknown name draws the idle pose in the game)
+    draw = function(x, y, yaw, anim, time, scale, flags)
+        if type(anim) ~= "string" then return end
+        -- another model in his place (Viego's forms: flag 16), or his own shrinking away while a pet body takes over
+        -- (Gnar, Elise, Nidalee: the kit's modelScale hook)
+        MOCK.maxScale = math.max(MOCK.maxScale or 0, scale or 0)
+        local form = ((flags or 0) & 16 ~= 0 and not anim:match("death")) or (scale or 1) < 0.8 * MOCK.maxScale
+        if MOCK.knownAnim and not MOCK.knownAnim[anim] and not form then
+            local w = "unknown animation " .. anim
+            if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
+            return
+        end
+        if MOCK.lastAnim ~= anim then MOCK.lastAnim = anim; MOCK.use("anim", anim) end
+        local act = MOCK.actions[#MOCK.actions]
+        if act and act.anim == anim and not act.closed then act.shown = act.shown + 1 end
+        if act and act.anim ~= anim then act.closed = true end
     end,
     vfxlink = function(key) nid = nid + 1; return nid end,
 }, { __index = function(t, k) return function() return nil end end })

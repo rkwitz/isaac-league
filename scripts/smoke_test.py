@@ -80,6 +80,28 @@ def known_names(champ):
     return vfx, snd
 
 
+def known_anims(champ):
+    """Animation names in <champ>.l3d (scripts/export_model.py), or None when not exported."""
+    p = GEN / f"{champ}.l3d"
+    if not p.is_file():
+        return None
+    with open(p, "rb") as f:
+        assert f.read(4) == b"IL3D"
+        f.read(4)
+        nv, ni, nj, ns, nt, na = struct.unpack("<6I", f.read(24))
+        f.seek(12 + nv * 52 + ni * 2 + ns * 39, 1)
+        for _ in range(nt):
+            w, h = struct.unpack("<2I", f.read(8))
+            f.seek(w * h * 4, 1)
+        names = set()
+        for _ in range(na):
+            name = f.read(32).split(b"\0")[0].decode()
+            frames, _fps = struct.unpack("<If", f.read(8))
+            f.seek(frames * nj * 48, 1)
+            names.add(name)
+    return names
+
+
 def players():
     xml = (REPO / "mod" / "content" / "players.xml").read_text()
     return re.findall(r'<player name="([^"]+)"', xml)
@@ -105,6 +127,9 @@ def run(champ, names):
         g.MOCK.knownVfx = L.table_from({k: True for k in vfx_ok})
     if snd_ok is not None:
         g.MOCK.knownSnd = L.table_from({k: True for k in snd_ok})
+    anim_ok = known_anims(champ)
+    if anim_ok is not None:
+        g.MOCK.knownAnim = L.table_from({k: True for k in anim_ok})
     src = (REPO / "mod" / "main.lua").read_text(encoding="utf-8")
     loader(src)()
     g.DRIVE_CHAMP = champ
@@ -113,6 +138,10 @@ def run(champ, names):
     g.DRIVE_SEQ = L.table_from(SEQ[champ]) if champ in SEQ else None
     L.execute((SMOKE / "drive.lua").read_text())
     M = g.MOCK
+    if "--actions" in sys.argv:
+        for i in range(1, len(M.actions) + 1):
+            a = M.actions[i]
+            print("      action", a.label, a.anim, a.shown)
     errors = list(M.errors.values())
     warn = [M.warn[i] for i in range(1, len(M.warn) + 1)] if len(M.warn) else []
     by = {}
@@ -121,7 +150,46 @@ def run(champ, names):
         by[d.label] = by.get(d.label, 0) + d.amount
     vfx = dict(M.vfx.items()) if M.vfx else {}
     snd = dict(M.sounds.items()) if M.sounds else {}
-    return errors, warn, by, vfx, snd
+    used = {}
+    for label, u in M.used.items():
+        used[label] = {kind: set(u[kind].keys()) for kind in ("anim", "vfx", "snd")}
+    # one-shot animations cut off before the model showed them for a sixth of their length (two draws an update)
+    best = {}
+    for i in range(1, len(M.actions) + 1):
+        a = M.actions[i]
+        want = min(a.sec * 0.17, 0.25) * 120
+        key = (a.label, a.anim)
+        best[key] = max(best.get(key, (0, want))[0], a.shown), want
+    cut = [f"{lab}: {anim} shown {n / 2:.0f} of {want / 2:.0f}+ frames" for (lab, anim), (n, want) in sorted(best.items())
+           if n < want * 0.5 and lab in ("Q", "W", "E", "R") and "attack" not in anim.lower()
+           and not re.search(r"to_?(idle|run|walk)", anim.lower())]   # the settle after a clip: cut by any step
+    return errors, warn, by, vfx, snd, used, cut
+
+
+# the model's own looping clips: playing one of these after a key is not that ability's animation
+def is_locomotion(a):
+    words = re.split(r"[_\d]+", a.lower())
+    return any(w in ("idle", "run", "walk", "idlein", "runin") for w in words) and not any("spell" in w for w in words)
+
+
+def effect_gaps(used):
+    """Per ability key, what it never set off: no animation of its own, no effect, no sound."""
+    gaps = []
+    for k in ("Q", "W", "E", "R"):
+        u = used.get(k)
+        if not u:
+            gaps.append(f"{k}: nothing at all")
+            continue
+        miss = []
+        if not any(not is_locomotion(a) for a in u["anim"]):
+            miss.append("animation")
+        if not u["vfx"]:
+            miss.append("effect")
+        if not u["snd"]:
+            miss.append("sound")
+        if miss:
+            gaps.append(f"{k}: no {', no '.join(miss)}")
+    return gaps
 
 
 def main():
@@ -130,9 +198,9 @@ def main():
     bad = 0
     for champ in want:
         try:
-            errors, warn, by, vfx, snd = run(champ, names)
+            errors, warn, by, vfx, snd, used, cut = run(champ, names)
         except Exception as e:   # noqa: BLE001  (a load error: report it like the others)
-            errors, warn, by, vfx, snd = [f"LOAD: {e}"], [], {}, {}, {}
+            errors, warn, by, vfx, snd, used, cut = [f"LOAD: {e}"], [], {}, {}, {}, {}, []
         dmg = "  ".join(f"{k} {v:.0f}" for k, v in sorted(by.items()))
         print(f"{champ}: {'OK' if not errors else 'ERRORS'} | damage by input: {dmg or 'none'} | "
               f"{len(vfx)} effects, {len(snd)} sounds")
@@ -140,6 +208,15 @@ def main():
             print("   ", e)
         for w in warn:
             print("    mock:", w)
+        for gp in effect_gaps(used) if not errors else []:
+            print("    gap:", gp)
+        for c in cut:
+            print("    cut:", c)
+        if "--effects" in sys.argv:
+            for k in ("Q", "W", "E", "R"):
+                u = used.get(k, {"anim": set(), "vfx": set(), "snd": set()})
+                print(f"    {k} anim: {', '.join(sorted(u['anim'])) or '-'}")
+                print(f"    {k} vfx:  {', '.join(sorted(u['vfx'])) or '-'}")
         if "-v" in sys.argv or errors:
             pass
         bad += bool(errors)

@@ -476,7 +476,7 @@ local kit = T.define("aphelios", {
             local p = AP.p(T)
             local w = ctx.weapon
             p.qcd[w] = T.frames(AP.qCd(T, w))
-            T.playAction("aphelios_" .. AP.L[w] .. "_spell1", 1, ctx.dir, true)
+            T.playAction("aphelios_" .. AP.L[w] .. (AP.L[w] == "a" and "_spell1_activate" or "_spell1"), 1, ctx.dir, true)   -- Calibrum has no plain A_Spell1
             if w == "calibrum" then AP.moonshot(T, ctx)
             elseif w == "severum" then AP.onslaught(T, ctx)
             elseif w == "gravitum" then AP.eclipse(T, ctx)

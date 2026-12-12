@@ -39,3 +39,16 @@ Almost every mismatch so far had one of these causes:
 3. Check the spell data for motion: missile speed, travel time, `mMissileSpec`, height curves, and the bone it starts on. The kit drives these through `vfx()` options and `moveVfx`.
 4. Use League's own numbers (bins, `data_json`), never ones chosen by eye. Note the source field in a comment next to the number.
 5. After an export run, regenerate `docs/VFX_COVERAGE.md` (`python scripts/vfx_coverage.py`) so the top of the list stays the next thing to build.
+
+## Checking that every ability's effects play
+
+`python scripts/smoke_test.py` plays every champion through every ability (see the script) and, besides errors, reports:
+
+- `mock: unknown animation|effect|sound NAME`: the kit asks for a clip, effect or sound its exported files don't have,
+  so nothing plays in the game. Clip names come from `<champ>.l3d` (the .l3d keeps 31 characters of a name).
+- `gap: Q: no animation, no effect, no sound`: an ability that set off none of that kind.
+- `cut: Q: CLIP shown N of M+ frames`: an ability's clip replaced before it was on screen for a sixth of its length
+  (Pantheon's Q thrust was replaced the same frame by the auto attack it let start). Short dash clips cut by the
+  test's close-range target are expected.
+
+`--effects` lists each key's clips and effects; `--actions` lists every clip started and how long it was shown.

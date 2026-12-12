@@ -37,7 +37,7 @@ local kit = T.define("malphite", {
     Q = {
         name = "Seismic Shard", spell = "SeismicShard",
         kind = "target",
-        cd = 8, cost = { 70, 75, 80, 85, 90, 95 }, cast = 0.25, anim = "malphite_glacial_spell2", range = 625, speed = 1200,
+        cd = 8, cost = { 70, 75, 80, 85, 90, 95 }, cast = 0.25, anim = "malphite_spell2", range = 625, speed = 1200,
         vfx = { mis = "Malphite_Q_mis", hit = "Malphite_Q_tar" },
         dv = { SpeedSteal = { 20, 20, 25, 30, 35, 40, 45 }, SlowDuration = 3, BaseDamage = { 20, 70, 120, 170, 220, 270, 320 }, Effect1Amount = { 20, 70, 120, 170, 220, 270, 320 }, Effect2Amount = { 20, 20, 25, 30, 35, 40, 45 }, Effect3Amount = 3 },
         calc = {

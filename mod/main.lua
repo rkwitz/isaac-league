@@ -298,13 +298,23 @@ local function clearLine(room, a, b, flying, radius)
     if len < 1 then return true end
     local px, py = -d.Y / len * radius, d.X / len * radius
     local n = math.ceil(len / 10)
+    local W, prev = room:GetGridWidth(), nil
     for i = 0, n do
         local p = a + d * (i / n)
-        if blocked(room, room:GetGridIndex(p), flying)
+        local ci = room:GetGridIndex(p)
+        if blocked(room, ci, flying)
             or blocked(room, room:GetGridIndex(Vector(p.X + px, p.Y + py)), flying)
             or blocked(room, room:GetGridIndex(Vector(p.X - px, p.Y - py)), flying) then
             return false
         end
+        -- crossing a cell corner: both cells beside it must be open (two rocks set corner to corner leave no gap)
+        if prev and ci ~= prev and ci >= 0 and prev >= 0 then
+            local dx, dy = ci % W - prev % W, math.floor(ci / W) - math.floor(prev / W)
+            if dx ~= 0 and dy ~= 0 and (blocked(room, prev + dx, flying) or blocked(room, prev + dy * W, flying)) then
+                return false
+            end
+        end
+        prev = ci
     end
     return true
 end
@@ -361,7 +371,17 @@ local function findPath(room, from, to, flying)
             end
         end
     end
-    if not found then return nil end
+    if not found then
+        -- no way there (a spot walled off by rocks set corner to corner, or behind poop): League walks you to the
+        -- reachable point nearest it. Heading straight at it instead pinned him in the gap or against the poop.
+        local best, bd = nil, math.huge
+        for i in pairs(closed) do
+            local d = room:GetGridPosition(i):Distance(to)
+            if d < bd then best, bd = i, d end
+        end
+        if not best or best == start then return {} end   -- already as close as he can get
+        goal, exact = best, false
+    end
     local cells, c = {}, goal
     while c ~= start do table.insert(cells, 1, c); c = came[c] end
     local path = {}
@@ -388,7 +408,8 @@ local function followPath(player, goal)
         S.path, S.pathGoal, S.pathFrame, S.pathFlying, S.stuck = findPath(room, player.Position, goal, flying), goal, frame, flying, 0
     end
     local path = S.path
-    if not path or #path == 0 then return goal, true end   -- unreachable: head straight at it
+    if not path then return goal, true end   -- off the grid: head straight at it
+    if #path == 0 then return player.Position, true end   -- unreachable, and he's as close as he can get: stop
     -- pull the path tight: aim at the farthest waypoint in a clear straight line, with room for his whole body
     -- (a thinner check let shortcuts graze rock corners and pin him there)
     if frame >= (S.pathRawUntil or -1) then
@@ -746,9 +767,24 @@ local function dirTo(from, to)
 end
 
 -- One-shot animation on the 3D model: anim name, playback rate, facing direction, whether moving cancels it.
-local function playAction(anim, rate, dir, interruptible)
+-- filler: a swing or a settle (not an ability's own clip). An ability's clip is shown for at least S.abilityShown
+-- before an attack clip or a step replaces it: an instant spell (Pantheon's Q thrust) let the next auto attack start
+-- the same frame, so its clip never showed (scripts/smoke_test.py reports such clips as "cut:")
+local function playAction(anim, rate, dir, interruptible, filler)
+    local cur = S.action
+    if cur and cur.ability and cur.t < S.abilityShown(cur) and anim ~= cur.anim and anim:find("attack")
+        and not cur.anim:find("attack") then return end
+    -- an intro clip (Quinn's spell4_idlein, Yuumi's spell4_in, Sion's spell4_runin) that a kit follows with its loop
+    -- in the same moment: the loop waits for the intro to finish instead of replacing it before it was ever shown
+    if cur and cur.ability and not filler and cur.t == 0 and anim ~= cur.anim and S.isIntro(cur.anim)
+        and not cur.queued then
+        cur.queued = { anim, rate, dir, interruptible }
+        return
+    end
     S.action = { anim = anim, t = 0, len = ANIM_LEN[anim] or 1, rate = rate or 1, dir = dir,
-                 interruptible = interruptible }
+                 interruptible = interruptible, ability = not filler }
+    local th = rawget(_G, "ISAACLEAGUE_TEST")   -- scripts/smoke_test.py: checks every action is actually shown
+    if th then th.action(anim, S.action.len / (rate or 1)) end
 end
 
 -- League's own sounds: scripts/extract_sounds.py turns Aatrox's Wwise events into Isaac sounds (content/sounds.xml),
@@ -3664,6 +3700,11 @@ function T.airborne(e)   -- the knock-up an enemy is in (Yasuo's Last Breath), o
 end
 function T.addGold(n, pos) if LI and LI.addGold then LI.addGold(n, pos) end end
 T.playAction = playAction   -- (anim, rate, dir, interruptible): a one-off clip outside a cast (Jax's Counter Strike)
+function S.abilityShown(act) return math.min(act.len, 0.3) end
+function S.isIntro(a)
+    return (a:match("_in$") or a:match("into$") or a:match("intro") or a:match("runin$") or a:match("idlein$")
+        or a:match("startup$") or a:match("_start$")) ~= nil
+end
 function T.vfx(key, o) return vfx(key, o) end
 -- League's events that a champion's bank doesn't have (e.g. no _OnHit for an empowered attack) stay silent
 local function playKnown(name, vol)
@@ -4385,7 +4426,7 @@ function T.drawPets(scale)
     if not native or not native.drawExtra then return end
     for _, pet in ipairs(T.pets()) do
         local s = Isaac.WorldToScreen(pet.pos)
-        native.drawExtra(pet.model, pet.id, s.X, s.Y, pet.yaw, pet.anim, pet.time, scale * (pet.o.scale or 1), pet.flags)
+        native.drawExtra(pet.model, pet.id, s.X, s.Y, pet.yaw, pet.anim and pet.anim:sub(1, 31), pet.time, scale * (pet.o.scale or 1), pet.flags)
     end
 end
 
@@ -5012,6 +5053,7 @@ local function autoAttack(player)
     end
     local t = S.attackTarget
     if not validTarget(t) or busy() then return end
+    if S.action and S.action.ability and S.action.t < S.abilityShown(S.action) then return end   -- the spell's clip first
     if kit().noAttack and kit().noAttack() then return end   -- a kit that can't attack right now (Kayle's R)
     if player.Position:Distance(t.Position) > autoReach(player, t) or S.attackCooldown > 0 then return end
     local interval = math.max(6, math.floor((player.MaxFireDelay + 1) * C.autoDelayPerTear / (1 + LI.stat("as"))))
@@ -5048,7 +5090,7 @@ local function autoAttack(player)
     end
     S.attackCooldown = interval
     S.attackAnim = C.attackAnimFrames
-    playAction(anim, (IMPACT[anim] or 10) / 30 / (windup / FPS), dir, true)
+    playAction(anim, (IMPACT[anim] or 10) / 30 / (windup / FPS), dir, true, true)
 end
 
 local function rankUp(k)
@@ -5210,7 +5252,9 @@ local FOLLOW = {
 local function updateModel(player, moving)
     local speed = player.Velocity:Length() * FPS / LU
     local act = S.action
-    if act and act.interruptible and moving and not dashing() then S.action, act = nil, nil end
+    if act and act.interruptible and moving and not dashing() and not (act.ability and act.t < S.abilityShown(act)) then
+        S.action, act = nil, nil
+    end
     local k = kit()
     local xAnim, xTime, xFlags, xFace
     if k.pose and not act then xAnim, xTime, xFlags, xFace = k.pose(player, 1 / FPS, moving) end
@@ -5223,7 +5267,8 @@ local function updateModel(player, moving)
         if A.hitstop == 0 then act.t = act.t + act.rate / FPS end
         if act.t >= act.len then
             S.action = nil
-            if FOLLOW[act.anim] and not moving then playAction(FOLLOW[act.anim], 1, act.dir, true) end
+            if act.queued then playAction(table.unpack(act.queued)) end
+            if not act.queued and FOLLOW[act.anim] and not moving then playAction(FOLLOW[act.anim], 1, act.dir, true, true) end
         end
     else
         local anim, cycle = locomotion(moving, speed)
@@ -5238,7 +5283,7 @@ local function updateModel(player, moving)
         end
         local tr = not moving and TRANS[model.anim .. ">" .. anim]
         if tr and ANIM_LEN[tr] then
-            playAction(tr, 1, nil, true)
+            playAction(tr, 1, nil, true, true)
             model.anim, model.time, model.flags = tr, 0, 2
             return
         end
@@ -5270,9 +5315,9 @@ local function updateModel(player, moving)
     -- after a spawn-in, every 15 updates, what the model plays and where Isaac's body is
     if S.hideUntil and game:GetFrameCount() - S.hideUntil < 120 and game:GetFrameCount() % 15 == 0 then
         local sp = player:GetSprite()
-        log(string.format("spawn look: f%d anim %s t %.2f flags %d yaw %.2f scale %.2f | pos %.1f,%.1f vel %.2f | isaac %s %s",
+        log(string.format("spawn look: f%d anim %s t %.2f flags %d yaw %.2f scale %.2f | pos %.1f,%.1f vel %.2f | isaac walking %s %s",
             game:GetFrameCount() - S.hideUntil, tostring(model.anim), model.time or 0, model.flags or 0, model.yaw,
-            model.scale, player.Position.X, player.Position.Y, player.Velocity:Length(), tostring(sp:GetAnimation()),
+            model.scale, player.Position.X, player.Position.Y, player.Velocity:Length(), tostring(sp:IsPlaying("WalkDown")),
             tostring(player:IsExtraAnimationFinished())))
     end
 end
@@ -5338,6 +5383,20 @@ end
 
 -- each champion's death clip, when it isn't <champ>_death (Kog'Maw ships only his Mordekaiser-ult one)
 C.deathAnim = { kogmaw = "kogmaw_death_for_mordekaiser" }
+-- the death clip: the kit's own, <champ>_death, or whatever death clip the model has (Ahri's is just "death"; 57
+-- champions' <champ>_death didn't exist, so they died in their idle pose)
+function S.deathAnim()
+    local want = C.deathAnim[CHAMP] or CHAMP .. "_death"
+    local kd = kit()
+    local own = kd.def and kd.def.anims and kd.def.anims.len   -- this model's clips (ANIM_LEN holds every kit's)
+    if not own or own[want] then return want end
+    if own.death then return "death" end
+    local best
+    for a in pairs(own) do
+        if a:match("death") and not a:match("to") and (not best or #a < #best) then best = a end
+    end
+    return best or want
+end
 -- The 3D model, sent every frame from MC_POST_RENDER: MC_POST_PLAYER_RENDER skips frames while Isaac blinks
 -- through its invincibility after a hit, which made the model and HUD flicker (League shows no such blink)
 local function drawModel(player)
@@ -5347,7 +5406,7 @@ local function drawModel(player)
         local m = Isaac.WorldToScreen(Input.GetMousePosition(true))   -- lets the DLL measure points -> pixels
         local anim, time, flags = model.anim, model.time, model.flags
         if S.dying then   -- League's death animation, held on its last frame
-            anim, time, flags = (C.deathAnim[CHAMP] or CHAMP .. "_death"), (Isaac.GetFrameCount() - S.dying) / 60, 2 | 16   -- 16: League hides the death clip's submeshes
+            anim, time, flags = S.deathAnim(), (Isaac.GetFrameCount() - S.dying) / 60, 2 | 16   -- 16: League hides the death clip's submeshes
         end
         if native.model then native.model(CHAMP) end   -- which champion's model and HUD the DLL draws
         VFX_MODEL.scale = model.scale * C.modelScale
@@ -5355,6 +5414,7 @@ local function drawModel(player)
         -- champion's own submeshes the form replaces (export_model: FORM_SUBMESHES), its skeleton still carries effects
         local skin = kit().skin and kit().skin()
         if S.hidden() then flags = flags | 32 end   -- 32: not drawn yet (spawning in); effects still follow him
+        anim = anim and anim:sub(1, 31)   -- the .l3d keeps 31 characters of a clip's name (Volibear's long ones)
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)
         if skin and native.drawExtra then native.drawExtra(skin, 0, p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags & ~16) end
         if A.K and S.T.drawPets then S.T.drawPets(C.modelScale) end
@@ -6909,6 +6969,9 @@ local function onRender()
     end
     if native and on then
         if game:IsPaused() then return end
+        -- a continued run renders its room under the loading screen before MC_POST_GAME_STARTED (and MC_POST_NEW_LEVEL
+        -- doesn't fire for it): the HUD and champion flashed over the loading screen. Nothing until the run has started.
+        if not runStarted then return end
         local gf = game:GetFrameCount()
         if gf ~= S.renderGameFrame then S.renderGameFrame, S.stalledRenders = gf, 0
         else S.stalledRenders = (S.stalledRenders or 0) + 1 end
@@ -7050,7 +7113,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     S.action = nil
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
-    if continued then loadRun() else S.greet, S.spawnWait, S.hideModel = 20, 1, true end
+    if continued then loadRun(); S.levelFade = true else S.greet, S.spawnWait, S.hideModel = 20, 1, true end   -- levelFade: see onRender
     -- Isaac's round ground shadow would show from the first drawn frame (before MC_POST_UPDATE hides him): hide it now
     if not continued and isAatrox(player) then player.Visible, S.hidIsaac = false, true end
     LI.start(continued, continued and readSave() or nil)

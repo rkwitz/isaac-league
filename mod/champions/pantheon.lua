@@ -321,6 +321,7 @@ local kit = T.define("pantheon", {
         end,
         speedMult = function(T)
             local p = T.state().p
+            if not p then return 1 end   -- Isaac's stat cache runs before the kit's reset on a new run
             if p.eCh then return 1 - D.E.dv.SelfSlow end
             if p.qHold then return 1 - D.Q.dv.SelfSlow end
             return 1
