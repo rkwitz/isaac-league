@@ -165,7 +165,7 @@ function SL.abduct(T, rc, player, aim)
     T.play("sfx_Sylas_SylasE2_OnCast", 0.8)
     T.play("sfx_Sylas_SylasE2_OnMissileCast", 0.7)
     T.vo("vo_Sylas_SylasE_cast3D", 0.4)
-    T.launch(ctx, { dir = dir, range = SL.E2_RANGE, speed = SL.E2_SPEED, width = 120, vfx = "Sylas_E_chain", height = 50,
+    T.launch(ctx, { dir = dir, range = SL.E2_RANGE, speed = SL.E2_SPEED, width = 60, vfx = "Sylas_E_chain", height = 50,
         onArrive = function(T, c, e)
             if e.isGrid or not T.validTarget(e) then return end
             T.stun(e, 0.5)

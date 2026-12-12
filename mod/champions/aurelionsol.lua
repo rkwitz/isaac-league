@@ -310,7 +310,7 @@ local kit = T.define("aurelionsol", {
     Q = {
         name = "Breath of Light", spell = "AurelionSolQ",
         kind = "custom", onPress = true, cdAfter = true,
-        cd = 3, cost = { 35, 40, 45, 50, 55, 60 }, cast = 0, range = 750, width = 140,
+        cd = 3, cost = { 35, 40, 45, 50, 55, 60 }, cast = 0, range = 750, width = 70,   -- the beam hits BeamWidth / 2 from its centre; the indicator was twice that
         snd = { cast = "sfx_AurelionSol_AurelionSolQ_OnCast", mis = false, hit = false },
         dv = { AngularDegreesPerSec = 180, BeamWidth = 140, MaxChannelDuration = { 3.25, 3.25, 3.25, 3.25, 3.25, 9999, 9999 }, BurstAfter = 1, ManaCostPerSecond = { 25, 30, 35, 40, 45, 50, 55 }, RankDamagePerSecond = { 30, 45, 60, 75, 90, 105, 120 }, APPerSecond = 0.55, RankBurstDamage = { 50, 60, 70, 80, 90, 100, 110 }, BurstAPRatio = 0.3, BeamSegments = 6, WProcCooldown = 1, QMassStolen = 2, DistancePerMass = 0.375, QMaxHealthTrueDamagePerStack = 0.00031, MonsterDamageCap = 300, AOEModifier = 0.5 },
         calc = {

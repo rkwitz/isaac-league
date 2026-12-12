@@ -6,7 +6,7 @@ local D
 
 local LS = {}
 LS.P_AS, LS.P_HITS, LS.P_WINDOW = 0.4, 2, 3         -- wiki: 40% for the next 2 attacks within 3 s
-LS.Q_WIDTH, LS.Q_MARK, LS.Q_RECAST_COST = 120, 3, 25 -- wiki: 120 wide; mark 3 s; Resonating Strike 25 energy
+LS.Q_WIDTH, LS.Q_MARK, LS.Q_RECAST_COST = 60, 3, 25 -- wiki: 120 wide (60 centre to edge, as the bin); mark 3 s; Resonating Strike 25 energy
 LS.Q_DASH = 1350                                     -- bin DashSpeed; the wiki adds his move speed
 LS.W_RANGE, LS.W_WINDOW, LS.W_RECAST_COST = 700, 3, 25
 LS.E_WINDOW, LS.E_RECAST_COST, LS.E2_RADIUS = 3, 25, 550   -- wiki: Cripple 25 energy, 550 around him

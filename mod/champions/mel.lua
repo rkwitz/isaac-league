@@ -314,7 +314,7 @@ local kit = T.define("mel", {
             T.play("sfx_Mel_MelE_OnMissileLaunch", 0.8)
             ctx.hits = {}
             local m
-            m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = 40, pierce = true, height = 60, vfx = "Mel_E_primary_mis",
+            m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = 70, pierce = true, height = 60, vfx = "Mel_E_primary_mis",
                 spec = { dmg = { calc = "Damage", type = "magic" },
                     onHit = function(T, c, e)
                         if not T.validTarget(e) then return end

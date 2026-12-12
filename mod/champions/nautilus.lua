@@ -5,7 +5,7 @@ local T = ...
 local D
 
 local NA = {}
-NA.Q_RANGE, NA.Q_WIDTH, NA.Q_SPEED = 1122, 180, 2000   -- wiki: 1122 range, 90 radius, 2000 speed
+NA.Q_RANGE, NA.Q_WIDTH, NA.Q_SPEED = 1122, 90, 2000   -- wiki: 1122 range, 90 radius (centre to edge), 2000 speed
 NA.Q_STUN, NA.Q_PULL = 1, 0.9                          -- wiki: a 1 s stun; the two meet over 0.9 s
 NA.W_RADIUS, NA.W_SPLIT = 250, 1.25                    -- wiki: 250 around the target; half now, half 1.25 s later
 NA.E_WAVES = { { 0, 0, 350 }, { 0.297, 215, 465 }, { 0.561, 350, 590 } }   -- wiki: delay (s), inner, outer

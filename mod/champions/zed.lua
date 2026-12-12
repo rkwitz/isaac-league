@@ -344,7 +344,7 @@ local kit = T.define("zed", {
     E = {
         name = "Shadow Slash", spell = "ZedE",
         kind = "self",
-        cd = { 5, 5, 4.5, 4, 3.5, 3, 3 }, cost = 40, cast = 0.25, anim = "zed_spell2", radius = 315,
+        cd = { 5, 5, 4.5, 4, 3.5, 3, 3 }, cost = 40, cast = 0.25, anim = "zed_spell2", radius = 290,
         vfx = { hit = "Zed_E_tar" },
         snd = { cast = "sfx_Zed_ZedE_cast", hit = "sfx_Zed_ZedE_hit" },
         vo = "vo_Zed_ZedE_cast3D", voChance = 0.3,

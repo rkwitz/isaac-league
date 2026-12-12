@@ -6,7 +6,7 @@ local D
 
 local GA = {}
 GA.P_RADIUS, GA.P_AS = 250, 0.4                    -- wiki: 250 around the target; +40% attack speed while it's up
-GA.Q_RANGE, GA.Q_SIDE, GA.Q_WIDTH, GA.Q_SPEED = 825, 250, 120, 1400   -- wiki: blasts start 250 to either side
+GA.Q_RANGE, GA.Q_SIDE, GA.Q_WIDTH, GA.Q_SPEED = 825, 250, 60, 1400   -- wiki: blasts start 250 to either side; width centre to edge (bin 60)
 GA.Q_TORNADO, GA.Q_TICK = 150, 0.5                 -- wiki: tornado radius 150, a tick every 0.5 s
 GA.W_RMIN, GA.W_RMAX, GA.W_FULL = 175, 350, 1.25   -- wiki: radius grows 175-350 over the first 1.25 s
 GA.E_RANGE, GA.E_SPEED = 650, 2300                 -- wiki: 250-650, 2300

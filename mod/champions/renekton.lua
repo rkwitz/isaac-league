@@ -93,7 +93,7 @@ local kit = T.define("renekton", {
     Q = {
         name = "Cull the Meek", spell = "RenektonCleave",
         kind = "self",
-        cd = 7, cast = 0, anim = "renekton_spell1", radius = 400,
+        cd = 7, cast = 0, anim = "renekton_spell1", radius = 325,
         dv = { BaseDamage = { 30, 60, 90, 120, 150, 180, 210 }, BaseADRatio = 1, BaseMinionHeal = { 1, 2, 3, 4, 5, 6, 7 }, MinionHealADRatio = 0.02, ChampHeal = { 4, 12, 20, 28, 36, 44, 52 }, ChampionHealADRatio = 0.17, BasicHealCap = { 25, 50, 75, 100, 125, 150, 175 }, EmpoweredBaseDamage = { 45, 90, 135, 180, 225, 270, 315 }, EmpoweredADRatio = 1.4, EmpoweredHealCap = { 100, 200, 300, 400, 500, 600, 700 }, EmpoweredHealMultiplier = 3, Range = 400, UltimateRangeMod = 1.2, MinionFuryGain = 2.5, ChampionFuryGain = 10, FuryGainCap = 30 },
         calc = {
             BasicDamage = function(T, v, c) return v("BaseDamage") + v("BaseADRatio") * T.bonusAd() end,
@@ -177,7 +177,7 @@ local kit = T.define("renekton", {
     E = {
         name = "Slice and Dice", spell = "RenektonSliceAndDice",
         kind = "custom",
-        cd = { 16, 16, 14.5, 13, 11.5, 10, 10 }, cast = 0, range = 450, width = 100, cdAfter = true,
+        cd = { 16, 16, 14.5, 13, 11.5, 10, 10 }, cast = 0, range = 450, width = 50, cdAfter = true,
         dv = { BaseDamage = { 10, 40, 70, 100, 130, 160, 190 }, BaseADRatio = 0.9, EnragedBaseDamage = { 25, 70, 115, 160, 205, 250, 295 }, EnragedADRatio = 1.35, EnragedArmorShred = { 22.5, 25, 27.5, 30, 32.5, 35, 37.5 }, ShredTimer = 4, MinionRageGeneration = 2, ChampionRageGeneration = 10, FuryMax = 30, DiceTimer = 4, BaseDashSpeed = 750 },
         calc = {
             BasicDamage = function(T, v, c) return v("BaseDamage") + v("BaseADRatio") * T.bonusAd() end,

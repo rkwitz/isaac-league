@@ -214,7 +214,7 @@ local kit = T.define("nilah", {
     E = {
         name = "Slipstream", spell = "NilahE",
         kind = "target",
-        cd = 0.5, cost = 40, cast = 0.15, anim = "spell3a", range = 550, width = 100,
+        cd = 0.5, cost = 40, cast = 0.15, anim = "spell3a", range = 550, width = 50,   -- NilahE mLineWidth (centre to edge)
         charges = 2, chargeCd = "AmmoRechargeTime",
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Nilah_NilahE_cast3D",

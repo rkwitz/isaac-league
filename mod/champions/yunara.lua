@@ -6,7 +6,7 @@ local T = ...
 local D
 
 local YU = {}
-YU.W_WIDTH = 120                   -- wiki (the bins give the bead 60)
+YU.W_WIDTH = 60                    -- centre to edge: the bins give the bead 60 (the wiki 120 is edge to edge)
 YU.E_MIN, YU.E_MAX = 225, 450      -- Untouchable Shadow's dash (wiki)
 YU.BOUNCE_SPEED = 2500             -- the spread bolts (a guess: the attack's own missile speed)
 

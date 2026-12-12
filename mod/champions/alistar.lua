@@ -52,7 +52,7 @@ local kit = T.define("alistar", {
     Q = {
         name = "Pulverize", spell = "Pulverize",
         kind = "self",
-        cd = { 15, 14, 13, 12, 11, 10, 9 }, cost = { 50, 55, 60, 65, 70, 75 }, cast = 0.25, anim = "alistar_spell1", radius = 375,
+        cd = { 15, 14, 13, 12, 11, 10, 9 }, cost = { 50, 55, 60, 65, 70, 75 }, cast = 0.25, anim = "alistar_spell1", radius = 365,
         vfx = { cast = "Alistar_Q_cas" },
         dv = { BaseDamage = { 20, 60, 100, 140, 180, 220, 260 }, APRatio = 0.8, AoERadius = 375, KnockupDuration = 1 },
         calc = {

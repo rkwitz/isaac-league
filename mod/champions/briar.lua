@@ -420,7 +420,7 @@ local kit = T.define("briar", {
         fire = function(T, ctx)
             local sp = ctx.sp
             T.play("sfx_Briar_BriarR_OnMissileLaunch", 0.8)
-            local m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = 320, height = 40, vfx = "Briar_R_Mis",
+            local m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = 160, height = 40, vfx = "Briar_R_Mis",
                 onArrive = function(T, c, t) BR.rHit(T, c, t) end })
             m.onEnd = function(T, c, pos) T.vfx("Briar_R_Mis_Expire", { pos = pos }) end
         end,

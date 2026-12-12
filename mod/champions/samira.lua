@@ -261,7 +261,7 @@ local kit = T.define("samira", {
             p.eDash = {}
             T.buff("WildRush", { as = T.val(sp.dv.BonusAttackSpeed, ctx.rank), seconds = sp.dv.AttackSpeedDuration })
             T.vfx("Samira_Q_Attack_Speed_Buff", { model = true, track = sp.dv.AttackSpeedDuration })
-            T.dash(ctx, player.Position + ctx.dir * T.lu(sp.dv.DashTotalDistance), sp.dv.DashSpeed, { hitPath = true, width = 80,
+            T.dash(ctx, player.Position + ctx.dir * T.lu(sp.dv.DashTotalDistance), sp.dv.DashSpeed, { hitPath = true, width = 50,   -- SamiraE mLineWidth
                 spec = { onHit = function(T, c, e)
                     if e.isGrid or not T.validTarget(e) then return end
                     SA.hit(T, player, e, T.calc(sp, "DashDamage", c.rank), "magic")

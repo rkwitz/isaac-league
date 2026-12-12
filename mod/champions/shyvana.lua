@@ -454,7 +454,7 @@ local kit = T.define("shyvana", {
     E = {
         name = "Molten Burst", spell = "ShyvanaE",
         kind = "custom",
-        cd = { 12, 12, 11, 10, 9, 8, 8 }, cast = 0.25, anim = "spell3", range = 800, speed = 1500, width = 150,
+        cd = { 12, 12, 11, 10, 9, 8, 8 }, cast = 0.25, anim = "spell3", range = 800, speed = 1500, width = 75,   -- ShyvanaE mMissileWidth (centre to edge)
         snd = { cast = false, hit = false },
         dv = { BaseDamage = { 35, 50, 65, 80, 95, 110, 125 }, BaseDamagePerSecond = { 0, 10, 20, 30, 40, 50, 60 }, GroundLingerDuration = 2, GroundRadius = 150, TrailRadius = 75, SlowDuration = 2, SlowAmount = 0.3, DragonGroundRadius = 300, DragonTrailRadius = 100, DragonCastRangeScale = 0.4, RepeatExplosionDelay = 0.25, DamageAPRatio = { 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85 }, MaxHealthDamage = 0.05, DamageDragonMod = 1.25 },
         calc = {

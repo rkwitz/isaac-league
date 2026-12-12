@@ -8,12 +8,12 @@ local D
 local AM = {}
 AM.Q1_RADIUS, AM.Q1_EDGE = 400, 275      -- wiki: the sweep reaches 400; its outer edge is past 275 (135 wide)
 AM.Q1_ANGLE = 180                        -- wiki
-AM.Q2_RANGE, AM.Q2_WIDTH = 650, 80       -- wiki
+AM.Q2_RANGE, AM.Q2_WIDTH = 650, 40       -- wiki 80 is edge to edge; the toolkit takes centre to edge (bin line 40)
 AM.LOCK = 0.225                          -- wiki: each ability's lockout
 AM.W_BRACE, AM.W_RADIUS = 0.5, 325       -- wiki
 AM.E_RADIUS = 325                        -- wiki
 AM.E_SLOW = 0.5                          -- 99% decaying to nothing over 1 s: its average for the second
-AM.R_RANGE, AM.R_WIDTH = 1250, 130       -- wiki
+AM.R_RANGE, AM.R_WIDTH = 1250, 65       -- wiki 130 edge to edge; centre to edge as the bin
 AM.R_BEHIND = 60                         -- she lands just past the target (guess)
 AM.MONSTER_FLAT = 75                     -- Q's +75 against monsters (Isaac's non-champion enemies)
 

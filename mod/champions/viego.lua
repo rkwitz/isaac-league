@@ -404,7 +404,7 @@ local kit = T.define("viego", {
     Q = {
         name = "Blade of the Ruined King", spell = "ViegoQ",
         kind = "custom",
-        cd = { 5, 5, 4.5, 4, 3.5, 3, 3 }, cast = 0.25, anim = "viego_spell1", range = 600, width = 125,
+        cd = { 5, 5, 4.5, 4, 3.5, 3, 3 }, cast = 0.25, anim = "viego_spell1", range = 600, width = 70,   -- ViegoQ mLineWidth (centre to edge)
         snd = { cast = false, hit = false },
         dv = { Damage = { 10, 25, 40, 55, 70, 85, 100 }, ActiveADRatio = 0.7, ActiveCritMod = 0.6, PercentHealthOnHit = { 1, 2, 3, 4, 5, 6, 7 }, MinDamageOnHit = { 5, 10, 15, 20, 25, 30, 35 }, MonsterCapOnHit = 80, RectangleRange = 600, RectangleWidth = 125, HealModVsMinions = 1, HealModVsMonsters = 1.25, HealModVsChamps = 1.5, MarkDuration = 4, HealthCritMod = 0.7, SecondAttackAPRatio = 0.15 },
         calc = {

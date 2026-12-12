@@ -8,7 +8,7 @@ local D
 local KA = {}
 KA.DASH_SPEED = 1025                 -- wiki: 1025 with tier-1 boots (tier 0 isn't given)
 KA.DASH_T = 0.8                      -- wiki: the range factor without boots
-KA.Q_RANGE, KA.Q_WIDTH, KA.Q_SPEED = 1200, 80, 2400   -- wiki
+KA.Q_RANGE, KA.Q_WIDTH, KA.Q_SPEED = 1200, 40, 2400   -- wiki; width centre to edge (KalistaMysticShot mLineWidth 40)
 KA.SPEAR_SEC = 4                     -- Rend: spears linger 4 s (the tooltip)
 KA.W_MS = 560                        -- KalistaSpawn's bin
 KA.W_LAPS = 3                        -- the tooltip: three laps
@@ -251,7 +251,7 @@ local kit = T.define("kalista", {
     Q = {
         name = "Pierce", spell = "KalistaMysticShot",
         kind = "line",
-        cd = 9, cost = { 60, 65, 70, 75, 80, 85 }, cast = 0.25, anim = "kalista_spell1", range = 1200, width = 80, speed = 2400,
+        cd = 9, cost = { 60, 65, 70, 75, 80, 85 }, cast = 0.25, anim = "kalista_spell1", range = 1200, width = 40, speed = 2400,
         vfx = { cast = "Kalista_Q_mis_Precast" },
         snd = { hit = false, mis = false },
         vo = "vo_Kalista_KalistaMysticShot_cast3D", voChance = 0.3,

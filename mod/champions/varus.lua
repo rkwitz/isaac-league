@@ -6,10 +6,10 @@ local D
 
 local VA = {}
 VA.Q_MIN, VA.Q_MAX, VA.Q_GROW = 825, 1525, 1.25   -- wiki: 825 growing to 1525 over 1.25 s (damage too)
-VA.Q_WIDTH, VA.Q_SPEED = 140, 1900                -- wiki
+VA.Q_WIDTH, VA.Q_SPEED = 70, 1900                 -- wiki 140 edge to edge; centre to edge (bin 70)
 VA.W_WINDOW = 5.5                                 -- wiki: the empowered Q must follow within 5.5 s
 VA.E_DELAY = 0.5                                  -- wiki: the arrows land after 0.5 s
-VA.R_RANGE, VA.R_WIDTH, VA.R_SPEED, VA.R_HOP = 1370, 240, 1500, 0.4   -- wiki; the hop delay is a guess
+VA.R_RANGE, VA.R_WIDTH, VA.R_SPEED, VA.R_HOP = 1370, 120, 1500, 0.4   -- wiki (240 edge to edge: 120 centre to edge); the hop delay is a guess
 VA.FX = { "Varus_W_counter_01", "Varus_W_counter_02", "Varus_W_counter_03" }
 
 -- 0-1: how far Piercing Arrow has drawn (full at 1.25 s)

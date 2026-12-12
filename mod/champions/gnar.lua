@@ -38,7 +38,7 @@ local MINI = {}
 local MEGA = {
     Q = { name = "Boulder Toss", spell = "GnarBigQ", cast = 0.5, kind = "line", range = GN.BQ_RANGE, width = GN.BQ_WIDTH,
           tip = "League's tooltip text (taken out of the history)" },
-    W = { name = "Wallop", spell = "GnarBigW", cast = GN.W_CAST, kind = "line", range = 550, width = 100,
+    W = { name = "Wallop", spell = "GnarBigW", cast = GN.W_CAST, kind = "line", range = 550, width = 80,   -- GnarBigW mLineWidth
           tip = "League's tooltip text (taken out of the history)" },
     E = { name = "Crunch", spell = "GnarBigE", cast = 0.25, kind = "circle", range = 675, radius = 375,
           tip = "League's tooltip text (taken out of the history)" },
