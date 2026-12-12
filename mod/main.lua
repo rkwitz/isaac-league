@@ -162,6 +162,51 @@ local function gridTarget(index)
     return t
 end
 
+-- Abilities break poop and TNT the way attacks and Isaac's tears do: every ability hit shape (lines, cones, areas,
+-- missile paths, dash paths) also hurts the breakable grid cells inside it. A cell is hurt at most every 10 frames, so
+-- a lingering area breaks it a stage at a time like tears do, not all at once.
+S.poopHurt = {}
+function S.breakPoop(inside, x0, y0, x1, y1)
+    local room = game:GetRoom()
+    local W, n = room:GetGridWidth(), room:GetGridSize()
+    local now = game:GetFrameCount()
+    local a, b = room:GetGridIndex(Vector(math.min(x0, x1), math.min(y0, y1))), room:GetGridIndex(Vector(math.max(x0, x1), math.max(y0, y1)))
+    local c0, r0 = a >= 0 and a % W or 0, a >= 0 and a // W or 0
+    local c1, r1 = b >= 0 and b % W or W - 1, b >= 0 and b // W or n // W - 1
+    for r = r0, r1 do
+        for c = c0, c1 do
+            local i = r * W + c
+            local g = room:GetGridEntity(i)
+            if g and BREAKABLE[g:GetType()] and g.CollisionClass ~= GridCollisionClass.COLLISION_NONE
+                and now - (S.poopHurt[i] or -99) >= 10 and inside(room:GetGridPosition(i)) then
+                S.poopHurt[i] = now
+                g:Hurt(4)   -- about one tear: a stage of poop
+            end
+        end
+    end
+end
+function S.poopCircle(pos, r)
+    r = r + 14   -- the poop's own size, as attacks count it
+    S.breakPoop(function(p) return p:Distance(pos) <= r end, pos.X - r, pos.Y - r, pos.X + r, pos.Y + r)
+end
+function S.poopLine(from, dir, len, width)
+    if width < 1 then return end   -- a lobbed visual (width 1 League unit): it lands somewhere, it doesn't sweep
+    local w, to = width + 14, from + dir * len
+    S.breakPoop(function(p)
+        local rel = p - from
+        local along = rel:Dot(dir)
+        return along >= -14 and along <= len + 14 and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= w
+    end, math.min(from.X, to.X) - w, math.min(from.Y, to.Y) - w, math.max(from.X, to.X) + w, math.max(from.Y, to.Y) + w)
+end
+function S.poopCone(from, dir, range, angleDeg)
+    local r, cosHalf = range + 14, math.cos(math.rad(angleDeg / 2))
+    S.breakPoop(function(p)
+        local rel = p - from
+        local l = rel:Length()
+        return l <= r and (l < 1 or rel:Dot(dir) / l >= cosHalf)
+    end, from.X - r, from.Y - r, from.X + r, from.Y + r)
+end
+
 local function validTarget(e)
     if e == nil then return false end
     if e.isGrid then return e:Exists() end
@@ -773,6 +818,7 @@ end
 -- Voice lines, one at a time like League. "2D" lines (move/attack chatter, only you hear them) never talk over
 -- another line; "3D" lines (abilities, kills, death) cut off chatter but not each other. Aatrox's long move lines
 -- run up to 17 s, so the check is the sound itself, not a timer.
+S.VO_VOLUME = 0.6   -- the champion's voice lines, under the effects (Ryan: a little quieter than 1.0)
 local function vo(name, chance, force)
     if chance and math.random() > chance then return end
     local N = IsaacLeagueNative   -- a line this champion doesn't have (Lux has no Move2DLong): stay quiet
@@ -782,7 +828,7 @@ local function vo(name, chance, force)
         if not force and (S.voIs3D or not name:find("3D")) then return end
         S.sndStop(cur)
     end
-    local id = play(name, 1.0)
+    local id = play(name, S.VO_VOLUME)
     if id then S.voId, S.voIs3D, S.voCount = id, name:find("3D") ~= nil, (S.voCount or 0) + 1 end
 end
 
@@ -1401,14 +1447,14 @@ end
 -- run that goes to the Dark Room or the Chest (10 floors) reaches 18 around its final boss:
 --   floor:  1  2  3  4  5   6   7   8   9   10
 --   level:  3  5  7  8  10  12  13  15  16  18   (at the end of the floor)
--- Three quarters of a floor's XP comes from its enemies (about 50 kills a floor, bigger enemies worth more, Isaac's
+-- Three quarters of a floor's XP comes from its enemies (about 20 kills a floor in Ryan's runs; 50 left him level 1 at the first boss), bigger enemies worth more, Isaac's
 -- champion enemies double), a quarter from clearing its boss room. Earlier tuning paid every boss segment as a boss
 -- and reached level 7 on the first floor.
 ----------------------------------------------------------------------------------------------------
 -- Isaac's head (~30 px above his feet) against a champion's (League's 175-unit health bar height at C.modelScale)
 S.ISAAC_HEIGHT = 30 / (175 * 0.2 * 1.7)
 S.ISAAC_SCENES = { "Pickup", "LiftItem", "HideItem", "UseItem", "Happy", "Sad" }   -- Isaac's player.anm2 names
-S.XP = { killsPerFloor = 50, bossShare = 0.25, minibossShare = 0.08 }
+S.XP = { killsPerFloor = 20, bossShare = 0.25, minibossShare = 0.08 }
 -- AB+ stages 1-12: Basement, Caves, Depths, Womb (two each), Blue Womb, Sheol/Cathedral, Dark Room/Chest, Void
 S.FLOOR_OF_STAGE = { 1, 2, 3, 4, 5, 6, 7, 8, 8.5, 9, 10, 10 }
 function S.floorXp()
@@ -3024,6 +3070,7 @@ local function qFires(player)
         local mid = f.from + f.dir * (f.len / 2)
         fx("q_beam", mid, { dir = f.dir, w = XRD.Q.width, h = f.len / LU, life = 0.35, add = true })
     end
+    S.poopLine(f.from, f.dir, f.len, lu(XRD.Q.width))
     local rank, perp = A.rank.Q, Vector(-f.dir.Y, f.dir.X)
     local dmg = (at(XRD.Q.base, rank) + XRD.Q.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
     local hit = 0
@@ -3091,6 +3138,7 @@ local function wLands(player, z)
     local rank = A.rank.W
     local dmg = (at(XRD.W.base, rank) + XRD.W.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
     local direct = false
+    S.poopCircle(z.pos, lu(XRD.W.radius))
     for _, e in ipairs(enemiesNear(z.pos, lu(XRD.W.radius) + 40)) do
         local dist = e.Position:Distance(z.pos)
         if dist <= lu(XRD.W.radius) + (e.Size or 10) then
@@ -3243,6 +3291,7 @@ local function rLands(player, sh)
     local bonus = XR.bonusAd(player)
     local dmg = (at(XRD.R.base, rr) + XRD.R.ap * bonus + R.ramp) * DMG_PER_LEAGUE
     local champs, hit = 0, 0
+    S.poopCircle(sh.pos, lu(XRD.R.radius))
     for _, e in ipairs(enemiesNear(sh.pos, lu(XRD.R.radius) + 40)) do
         if e.Position:Distance(sh.pos) <= lu(XRD.R.radius) + (e.Size or 10) then
             xrHit(player, e, dmg, MAGIC)
@@ -3958,6 +4007,7 @@ function T.clamp(from, to, range)
 end
 function T.inCone(from, dir, range, angleDeg)
     local out = {}
+    S.poopCone(from, dir, lu(range), angleDeg)
     local cosHalf = math.cos(math.rad(angleDeg / 2))
     for _, e in ipairs(enemiesNear(from, lu(range) + 40)) do
         local rel = e.Position - from
@@ -3968,6 +4018,7 @@ function T.inCone(from, dir, range, angleDeg)
 end
 function T.inLine(from, dir, len, width)   -- width: centre to edge, as League's mLineWidth
     local out = {}
+    S.poopLine(from, dir, len, width)
     for _, e in ipairs(enemiesNear(from + dir * (len / 2), len / 2 + width + 40)) do
         local along, side = S.bodyLine(e, from, dir)   -- feet to head, not just the feet
         if along > -e.Size and along <= len + e.Size and side <= width + e.Size then
@@ -4079,6 +4130,7 @@ local function updateMissiles(player)
                     end
                 end
             else
+                S.poopLine(m.pos, m.dir, step, m.width)
                 local e = firstInLine(m.pos, m.dir, step, m.width)
                 if e then
                     m.pos = m.pos + m.dir * math.max(0, (e.Position - m.pos):Dot(m.dir))
@@ -4123,6 +4175,7 @@ local function updateZones()
             if z.onLand then z.onLand(T, z.ctx, z) end
             if not z.every and z.spec ~= false then
                 z.ctx.hits = {}
+                S.poopCircle(z.pos, z.radius)
                 for _, e in ipairs(enemiesNear(z.pos, z.radius)) do T.hit(z.ctx, e, z.mult, z.spec) end
             end
         end
@@ -4133,6 +4186,7 @@ local function updateZones()
                 z.ctx.hits = {}
                 if z.onTick then z.onTick(T, z.ctx, z) end
                 if z.spec ~= false then
+                    S.poopCircle(z.pos, z.radius)
                     for _, e in ipairs(enemiesNear(z.pos, z.radius)) do T.hit(z.ctx, e, z.mult, z.spec) end
                 end
             end
@@ -4380,6 +4434,7 @@ local function kindFire(ctx)
         for _, e in ipairs(T.inCone(player.Position, ctx.dir, sp.range, sp.angle or 50)) do T.hit(ctx, e) end
     elseif kind == "self" then
         if sp.radius and sp.dmg then
+            S.poopCircle(player.Position, lu(sp.radius))
             for _, e in ipairs(enemiesNear(player.Position, lu(sp.radius))) do T.hit(ctx, e) end
         end
     elseif kind == "dash" then
@@ -4387,6 +4442,7 @@ local function kindFire(ctx)
             { hitPath = sp.dmg ~= nil and not sp.dmgAtEnd, target = ctx.target, width = sp.width,
               onEnd = function(_, c, pos)
                   if sp.dmgAtEnd and sp.radius then
+                      S.poopCircle(pos, lu(sp.radius))
                       for _, e in ipairs(enemiesNear(pos, lu(sp.radius))) do T.hit(c, e) end
                   elseif sp.dmgAtEnd and c.target then T.hit(c, c.target) end
                   if sp.onArrive then sp.onArrive(T, c, pos) end
@@ -5328,6 +5384,89 @@ function S.throughDoor(pos)
     return pos
 end
 
+-- Minimap travel: click a room on the minimap and he walks there, room by room, through the doors on the way. He
+-- only crosses rooms that are clear: walking into one with enemies stops him there (its doors are shut anyway).
+-- The route is a breadth-first search over the rooms you know about (the ones the minimap shows), neighbours being
+-- rooms whose cells touch; in each room he heads for the door into the next room of the route.
+function S.roomCells()
+    local level = game:GetLevel()
+    local cellOf, rooms = {}, level:GetRooms()
+    local curIdx = level:GetCurrentRoomDesc().SafeGridIndex
+    for i = 0, rooms.Size - 1 do
+        local d = rooms:Get(i)
+        if d and d.GridIndex >= 0 and (d.VisitedCount > 0 or d.DisplayFlags ~= 0 or d.SafeGridIndex == curIdx) then
+            local shape = 1
+            pcall(function() shape = d.Data.Shape end)
+            local cw = (shape == 6 or shape == 7 or shape >= 8) and 2 or 1
+            local ch = (shape == 4 or shape == 5 or shape >= 8) and 2 or 1
+            for dy = 0, ch - 1 do
+                for dx = 0, cw - 1 do
+                    local missing = (shape == 9 and dx == 0 and dy == 0) or (shape == 10 and dx == 1 and dy == 0)
+                        or (shape == 11 and dx == 0 and dy == 1) or (shape == 12 and dx == 1 and dy == 1)
+                    if not missing then cellOf[d.GridIndex + dx + dy * 13] = d.SafeGridIndex end
+                end
+            end
+        end
+    end
+    return cellOf
+end
+-- the room after the current one on the way to goal (a SafeGridIndex), or nil when there's no known way
+function S.nextRoomToward(goal)
+    local cellOf = S.roomCells()
+    local start = game:GetLevel():GetCurrentRoomDesc().SafeGridIndex
+    local prev, queue, qi = { [start] = start }, { start }, 1
+    local cellsOf = {}
+    for c, r in pairs(cellOf) do cellsOf[r] = cellsOf[r] or {}; table.insert(cellsOf[r], c) end
+    while qi <= #queue do
+        local r = queue[qi]; qi = qi + 1
+        if r == goal then break end
+        for _, c in ipairs(cellsOf[r] or {}) do
+            local col = c % 13
+            for _, n in ipairs({ col > 0 and c - 1 or -1, col < 12 and c + 1 or -1, c - 13, c + 13 }) do
+                local nr = n >= 0 and cellOf[n]
+                if nr and prev[nr] == nil then prev[nr] = r; queue[#queue + 1] = nr end
+            end
+        end
+    end
+    if prev[goal] == nil or goal == start then return nil end
+    local r = goal
+    while prev[r] ~= start do r = prev[r] end
+    return r
+end
+function S.mapGoto(col, row)
+    if not col or col < 0 or col > 12 or row < 0 or row > 12 then return end
+    local goal = S.roomCells()[math.floor(row) * 13 + math.floor(col)]
+    if not goal then return end
+    if goal == game:GetLevel():GetCurrentRoomDesc().SafeGridIndex then S.travel = nil; return end
+    S.travel = { goal = goal }
+    S.attackTarget, S.attackMove, S.hold = nil, nil, nil
+    log("map travel to room", goal)
+end
+function S.tickTravel(player)
+    local t = S.travel
+    if not t then return end
+    local level, room = game:GetLevel(), game:GetRoom()
+    local here = level:GetCurrentRoomDesc().SafeGridIndex
+    if here == t.goal or not room:IsClear() then   -- arrived, or a fight: stand here
+        S.travel = nil
+        if t.room ~= nil then S.moveTarget = nil end
+        return
+    end
+    if t.room == here and S.moveTarget then return end   -- already heading for this room's door
+    local nextR = S.nextRoomToward(t.goal)
+    local door
+    for slot = 0, DoorSlot.NUM_DOOR_SLOTS - 1 do
+        local d = room:GetDoor(slot)
+        if d and d:IsOpen() and nextR then
+            local td = level:GetRoomByIdx(d.TargetRoomIndex)
+            if d.TargetRoomIndex == nextR or (td and td.SafeGridIndex == nextR) then door = d; break end
+        end
+    end
+    if not door then log("map travel: no open door toward", t.goal); S.travel = nil; return end
+    t.room = here
+    S.attackTarget, S.moveTarget, S.doorGoal = nil, door.Position, door.Position
+end
+
 local function onPlayerUpdate(_, player)
     if player.Index ~= getPlayer().Index or not isAatrox(player) then return end
     local ci = player.ControllerIndex
@@ -5350,6 +5489,7 @@ local function onPlayerUpdate(_, player)
     if rightDown and (S.hudHold or (not S.rightWasDown and LI.hudClick())) then S.hudHold, rightDown = true, false end
     if not Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.hudHold = nil end
     if rightDown then
+        S.travel = nil   -- a move or attack order of his own ends minimap travel
         local pos = mouseWorld()
         local enemy = enemyAt(pos)
         -- League: a voice line now and then on move/attack orders, but never back to back: after one, orders stay
@@ -5379,9 +5519,10 @@ local function onPlayerUpdate(_, player)
         end
     end
     S.rightWasDown = rightDown
+    S.tickTravel(player)
 
     if Input.IsButtonTriggered(Keyboard.KEY_S, ci) then
-        S.moveTarget, S.attackTarget, S.hold, S.attackMove, S.attackMoveArmed = nil, nil, nil, nil, nil
+        S.moveTarget, S.attackTarget, S.hold, S.attackMove, S.attackMoveArmed, S.travel = nil, nil, nil, nil, nil, nil
     end
     -- League's other orders. A then left-click: attack-move (the enemy nearest the cursor, or walk there and
     -- attack whatever comes into range on the way). H: hold position (stop, still attack in range, never chase).
@@ -5390,7 +5531,11 @@ local function onPlayerUpdate(_, player)
     if rightDown or S.aiming then S.attackMoveArmed = nil end
     if rightDown then S.hold, S.attackMove = nil, nil end
     local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
-    if leftDown and not S.leftWasDown and LI.overHud() then leftDown = false end   -- a click on the shop or HUD
+    if leftDown and not S.leftWasDown and LI.overHud() then   -- a click on the shop or HUD (the minimap: travel)
+        local idx, _, col, row = native.hit()
+        if idx == 22 then S.mapGoto(col, row) end
+        leftDown = false
+    end
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
         S.attackMoveArmed, S.hold = nil, nil
         local pos = mouseWorld()
@@ -5405,7 +5550,7 @@ local function onPlayerUpdate(_, player)
     end
     S.leftWasDown = leftDown
     if Input.IsButtonTriggered(Keyboard.KEY_H, ci) then
-        S.moveTarget, S.attackTarget, S.path, S.attackMove, S.hold = nil, nil, nil, nil, true
+        S.moveTarget, S.attackTarget, S.path, S.attackMove, S.hold, S.travel = nil, nil, nil, nil, true, nil
     end
     if S.moveTarget == nil then S.attackMove = nil end
     if S.hold and validTarget(S.attackTarget) and player.Position:Distance(S.attackTarget.Position) > autoReach(player, S.attackTarget) then
@@ -6295,8 +6440,9 @@ do
     -- right-click on an inventory slot sells it; true when the click was on the HUD's items
     function LI.hudClick()
         if not (native and native.hit) then return false end
-        local idx = native.hit()
+        local idx, _, col, row = native.hit()
         if idx and idx >= 7 and idx <= 12 then L.sell(idx - 6); return true end
+        if idx == 22 then S.mapGoto(col, row); return true end
         return idx ~= nil and idx >= 0
     end
 

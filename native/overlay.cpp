@@ -148,6 +148,8 @@ static std::vector<ShopEntry> g_shop;
 static ShopSel g_shop_sel;
 static std::string g_shop_msg;
 static float g_shop_px[4], g_gold_px[4], g_buy_px[4], g_close_px[4];
+// the minimap as last drawn: its frame (x, y, size) and the floor grid inside it (origin x, y, cell, first col, row)
+static float g_map_px[3], g_map_grid[5];
 static std::vector<int> g_shop_events;   // pairs: kind, index
 
 static std::vector<Ground> g_ground;
@@ -905,15 +907,17 @@ static void draw_hud(int w, int h, HDC dc) {
 
     // portrait ring with the level badge, left of the bar
     float rs = s, rx = px - 118 * rs, ry = py + ph - 167 * rs;
-    // measured from the ring art: portrait opening centred at (72, 78) radius 52; XP groove on the right at radius
-    // 70.5-75 from 32 deg (bottom) up to -57 deg (top); level badge centred at (108.5, 135)
+    // measured from the ring art: portrait opening centred at (72, 78) radius 52; level badge centred at (108.5, 135).
+    // The XP groove is not concentric with the portrait: a circle fitted to its see-through pixels is centred at
+    // (76.9, 76.5), 65.7-71.5 out, from 36 deg (bottom) to -77 deg (top). (The first guess, centred on the portrait,
+    // sat high and outside the groove.)
     image("portrait", rx + (72 - 52) * rs, ry + (78 - 52) * rs, 104 * rs, 104 * rs);
     image("ring", rx, ry, 161 * rs, 167 * rs);
     // experience: League's purple bar filling the ring's right-hand groove from the bottom up
     {
-        float cx = rx + 72 * rs, cy = ry + 78 * rs, r0 = 70.5f * rs, r1 = 75.0f * rs;
+        float cx = rx + 76.9f * rs, cy = ry + 76.5f * rs, r0 = 66.0f * rs, r1 = 71.2f * rs;
         float frac = std::max(0.0f, std::min(1.0f, g_hud.xp));
-        const float a0 = 32.0f * 3.14159265f / 180, a1 = -57.0f * 3.14159265f / 180;
+        const float a0 = 35.5f * 3.14159265f / 180, a1 = -76.5f * 3.14159265f / 180;
         glDisable(GL_TEXTURE_2D);
         glBegin(GL_TRIANGLE_STRIP);
         int seg = 48, n = (int)(seg * frac + 0.5f);
@@ -946,9 +950,11 @@ static void room_color(const Room& r) {
 }
 
 static void draw_minimap(int w, int h) {
+    g_map_px[2] = 0;
     if (g_rooms.empty()) return;
     float s = hud_scale(w, h);
     float size = 250 * s, x0 = w - size - 6 * s, y0 = h - size - 6 * s;
+    g_map_px[0] = x0; g_map_px[1] = y0; g_map_px[2] = size;
     // frame: League's dark square with a gold edge
     glDisable(GL_TEXTURE_2D);
     glColor4f(0.02f, 0.06f, 0.07f, 0.88f);
@@ -975,6 +981,7 @@ static void draw_minimap(int w, int h) {
     cell = std::min(cell, 34 * s);
     float ox = x0 + (size - cell * (maxc - minc + 1)) / 2, oy = y0 + (size - cell * (maxr - minr + 1)) / 2;
     float gap = std::max(1.0f, cell * 0.08f);
+    g_map_grid[0] = ox; g_map_grid[1] = oy; g_map_grid[2] = cell; g_map_grid[3] = (float)minc; g_map_grid[4] = (float)minr;
     // L rooms: one quadrant missing (9 top-left, 10 top-right, 11 bottom-left, 12 bottom-right). Every edge that
     // doesn't touch another cell of the same room gets the gap, and the "you are here" outline follows those edges,
     // so an L room reads as an L (it was a square outline around it).
@@ -1444,6 +1451,15 @@ static int l_hit(lua_State* L) {
     if (g_wnd && GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
         if (g_shop_vis && inside(g_shop_px, p.x, p.y)) idx = 21;   // the shop window
         if (idx < 0 && inside(g_gold_px, p.x, p.y)) idx = 20;      // the gold counter
+        if (idx < 0 && g_map_px[2] > 0 && p.x >= g_map_px[0] && p.x <= g_map_px[0] + g_map_px[2] &&
+            p.y >= g_map_px[1] && p.y <= g_map_px[1] + g_map_px[2] && g_map_grid[2] > 0) {
+            // the minimap: also the floor-grid cell under the cursor (column, row on the 13-wide grid)
+            lua_pushnumber(L, 22);
+            lua_pushnumber(L, 0);
+            lua_pushnumber(L, floorf((p.x - g_map_grid[0]) / g_map_grid[2]) + g_map_grid[3]);
+            lua_pushnumber(L, floorf((p.y - g_map_grid[1]) / g_map_grid[2]) + g_map_grid[4]);
+            return 4;
+        }
         for (int i = 0; i < 7 && idx < 0; i++) {
             const float* b = g_plus_px[i];
             if (b[2] > 0 && p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3]) { idx = i; plus = 1; }
