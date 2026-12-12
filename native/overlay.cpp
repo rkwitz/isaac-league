@@ -115,7 +115,7 @@ static const Tex* tex(const char* name) {
 // Commands from Lua
 // ------------------------------------------------------------------------------------------------
 struct Ground { std::string kind; float x, y, dx, dy, len, width, r, g, b, a; };
-struct Marker { float x, y, age, r = 1, g = 1, b = 1; };
+struct Marker { float x, y, age, r = 1, g = 1, b = 1, unit = 0.4f; };   // unit: screen points per League unit
 struct Slot { std::string icon; float cd, cdmax; int flags; std::string label; int rank = 0, maxrank = 0; bool set = false;
               std::string tip_title, tip_body; };
 struct Hud { bool set = false; int level; float hp, maxhp, shield, xp; int points; float grey = 0, mana = 0, maxmana = 0; };
@@ -186,7 +186,8 @@ static int l_ground(lua_State* L) {
 static int l_marker(lua_State* L) {
     if (g_markers.size() < 8)
         g_markers.push_back({(float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2), (float)luaL_checknumber(L, 3),
-                             (float)luaL_optnumber(L, 4, 1), (float)luaL_optnumber(L, 5, 1), (float)luaL_optnumber(L, 6, 1)});
+                             (float)luaL_optnumber(L, 4, 1), (float)luaL_optnumber(L, 5, 1), (float)luaL_optnumber(L, 6, 1),
+                             (float)luaL_optnumber(L, 7, 0.4)});
     return 0;
 }
 
@@ -531,19 +532,21 @@ static void draw_marker(const Marker& m) {
     const Tex* t = tex("move_arrow");
     if (!t) return;
     bind(t);
-    const float life = 0.45f;
+    const float life = g_marker_mesh.empty() ? 0.45f : 0.4f;
     float k = std::min(1.0f, m.age / life);
     float alpha = k < 0.7f ? 1.0f : 1.0f - (k - 0.7f) / 0.3f;
     if (!g_marker_mesh.empty()) {
-        // League's mesh: four ribbons that come down out of the air and curve into the ground at the click; the arrow
-        // texture slides down them (its arrow fills v 0.5-0.98, the ribbons v 0.01 at the top to 0.36 at the ground),
-        // so each arrow swoops in from above and sinks into the floor. Seen from League's camera (56 degrees down):
-        // ground depth z shrinks by sin, height y rises by cos.
+        // League's Cursor_Moveto (Global.wad, emitter "cursor"): movement_indicator4.scb at birthScale 2, a single
+        // particle living 0.4 s, its texture scrolling at uvScrollRate (0, -2) a second (wrapping). The mesh is four
+        // ribbons that come down out of the air and curve into the ground at the click; the arrow (texture v 0.5-0.98)
+        // slides down them (ribbon v 0.01 at the top to 0.36 at the ground) and sinks into the floor. Seen from
+        // League's camera (56 degrees down): ground depth z shrinks by sin, height y rises by cos.
         const float elev = 56.0f * 3.14159265f / 180.0f, sz = sinf(elev), cy = cosf(elev);
-        const float s = 0.75f;                   // ~35 points across, like the flat ones
-        float off = 0.93f - 0.79f * k;           // the arrow's tip at the ribbon's top -> its tail under the ground
+        const float s = 2.0f * m.unit;
+        float off = 1.0f - 2.0f * std::min(m.age, 0.4f);   // v offset 1 -> 0.2 (= 0 -> -0.8, wrapped)
         if (m.r < 0.99f || m.g < 0.99f || m.b < 0.99f) glColor4f(m.r * 2.2f, m.g * 0.5f, m.b * 0.5f, alpha);
         else glColor4f(1, 1, 1, alpha);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);   // League's scroll wraps
         glBegin(GL_TRIANGLES);
         for (size_t i = 0; i + 5 <= g_marker_mesh.size(); i += 5) {
             const float* c = &g_marker_mesh[i];
@@ -553,6 +556,7 @@ static void draw_marker(const Marker& m) {
             glVertex2f(x, y);
         }
         glEnd();
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         return;
     }
     float dist = 16 * (1 - k) + 3, size = 13;          // arrows slide in toward the click point

@@ -676,6 +676,24 @@ local function enemiesNear(pos, radius)
     return out
 end
 
+-- Where a line skill meets an enemy. League tests the ground circle under the target (its feet), and so did this mod,
+-- but Isaac's camera is close to top-down: an enemy's body is drawn up the screen from its feet (flyers higher
+-- still), so a beam aimed through the body passed "behind" the feet and missed. The target counts from its feet up to
+-- the top of its body: a few points up that column, the one nearest the line. Returns along, side (world px).
+function S.bodyLine(e, from, dir)
+    local perp = Vector(-dir.Y, dir.X)
+    local lift = (e.PositionOffset and e.PositionOffset.Y or 0)   -- flyers are drawn above their shadow
+    local h = (e.Size or 10) * 2   -- body height on screen, about two collision radii
+    local bestAlong, bestSide = 0, math.huge
+    for i = 0, 3 do
+        local p = e.Position + Vector(0, math.min(0, lift) * i / 3 - h * i / 3)
+        local rel = p - from
+        local side = math.abs(rel:Dot(perp))
+        if side < bestSide then bestAlong, bestSide = rel:Dot(dir), side end
+    end
+    return bestAlong, bestSide
+end
+
 local function dirTo(from, to)
     local d = to - from
     if d:Length() < 0.01 then return Vector(0, 1) end
@@ -1035,8 +1053,8 @@ local function updateW(player)
                 m.pos = m.pos + m.dir * (step / 3)
                 if m.vfx and VFX[m.vfx] then VFX[m.vfx].pos = m.pos end
                 m.travelled = m.travelled + step / 3
-                for _, e in ipairs(enemiesNear(m.pos, lu(K.W.width) / 2 + 40)) do
-                    if e.Position:Distance(m.pos) <= lu(K.W.width) / 2 + e.Size then
+                for _, e in ipairs(enemiesNear(m.pos, lu(K.W.width) + 40)) do
+                    if e.Position:Distance(m.pos) <= lu(K.W.width) + e.Size then   -- mLineWidth is the radius (was halved)
                         bladeHit(player, e, wDamage(player), true)
                         local rank = A.rank.W
                         play("sfx_Aatrox_AatroxW_OnHit")
@@ -1303,6 +1321,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     end
     if H.hp <= 0 then
         H.hp, H.dead = 0, true
+        if LI.onPlayerDeath then LI.onPlayerDeath() end
         S.dying = Isaac.GetFrameCount()
         local dn = "sfx_" .. cname() .. "_Death3D_cast"
         if not (IsaacLeagueNative and IsaacLeagueNative.soundhas) or (IsaacLeagueNative.soundhas(dn) or 0) > 0 then play(dn) end
@@ -1860,7 +1879,7 @@ local function updatePykeE(player)
                     local rel = e.Position - ph.pos
                     local along = rel:Dot(dir)
                     if along >= -e.Size and along <= seg + e.Size
-                            and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= lu(PKD.E.width) / 2 + e.Size then
+                            and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= lu(PKD.E.width) + e.Size then   -- mLineWidth: centre to edge
                         ph.hit[h] = true
                         bladeHit(player, e, pdmg(at(PKD.E.base, A.rank.E), PKD.E.ratio, player), true)
                         if e:Exists() then e:AddFreeze(EntityRef(player), frames(PKD.E.stun)) end
@@ -2436,7 +2455,7 @@ local function updateE_(player)
                 local rel = e.Position - m.pos
                 local along = rel:Dot(m.dir)
                 if along >= -e.Size and along <= step + e.Size
-                        and math.abs(rel.X * m.dir.Y - rel.Y * m.dir.X) <= lu(KGD.E.width) / 2 + e.Size then
+                        and math.abs(rel.X * m.dir.Y - rel.Y * m.dir.X) <= lu(KGD.E.width) + e.Size then   -- mLineWidth: centre to edge
                     m.hit[h] = true
                     kgHit(player, e, (at(KGD.E.base, rank) + KGD.E.ap * KG.bonusAd(player)) * DMG_PER_LEAGUE, true, MAGIC)
                     play("sfx_KogMaw_KogMawVoidOozeMissile_hit", 0.8)
@@ -3009,9 +3028,8 @@ local function qFires(player)
     local dmg = (at(XRD.Q.base, rank) + XRD.Q.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
     local hit = 0
     for _, e in ipairs(enemiesNear(f.from, f.len + 60)) do
-        local rel = e.Position - f.from
-        local along, side = rel:Dot(f.dir), math.abs(rel:Dot(perp))
-        if along >= -e.Size and along <= f.len + e.Size and side <= lu(XRD.Q.width) / 2 + e.Size then
+        local along, side = S.bodyLine(e, f.from, f.dir)   -- feet to head, not just the feet
+        if along >= -e.Size and along <= f.len + e.Size and side <= lu(XRD.Q.width) + e.Size then   -- 72.5 is centre to edge (League: 145 wide); it was halved
             xrHit(player, e, dmg, MAGIC)
             if not e.isGrid then vfx("Xerath_Q_tar", { follow = e, height = midHeight(e) }) end
             hit = hit + 1
@@ -3951,9 +3969,8 @@ end
 function T.inLine(from, dir, len, width)   -- width: centre to edge, as League's mLineWidth
     local out = {}
     for _, e in ipairs(enemiesNear(from + dir * (len / 2), len / 2 + width + 40)) do
-        local rel = e.Position - from
-        local along = rel:Dot(dir)
-        if along > -e.Size and along <= len + e.Size and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= width + e.Size then
+        local along, side = S.bodyLine(e, from, dir)   -- feet to head, not just the feet
+        if along > -e.Size and along <= len + e.Size and side <= width + e.Size then
             out[#out + 1] = e
         end
     end
@@ -5574,20 +5591,14 @@ local function groundQ(stage, pos, dir, col)
 end
 
 local function drawMarkers()
-    -- move click: League's green arrows for half a second
+    -- move click: League's green arrows (Cursor_Moveto, 0.4 s), sized in League units at the champion's scale so
+    -- they keep League's size next to him. League has no marker for an attack click (Global.wad has only this one):
+    -- clicking an enemy shows nothing extra.
     if S.clickPos then
         local age = (game:GetFrameCount() - S.clickFrame) / FPS
-        if age < 0.5 then
+        if age < 0.4 then
             local c = Isaac.WorldToScreen(S.clickPos)
-            native.marker(c.X, c.Y, age)
-        end
-    end
-    -- attack click: League's arrows in red, closing in on the target
-    if S.clickTarget and validTarget(S.clickTarget) then
-        local age = (game:GetFrameCount() - S.clickFrame) / FPS
-        if age < 0.5 then
-            local c = Isaac.WorldToScreen(S.clickTarget.Position)
-            native.marker(c.X, c.Y, age, 1, 0.25, 0.2)
+            native.marker(c.X, c.Y, age, 1, 1, 1, lu(1) * C.modelScale * screenScale(S.clickPos))
         end
     end
 end
@@ -6147,7 +6158,7 @@ do
     function LI.stat(k)
         local v = 0
         for _, s in ipairs(L.inv) do local st = ITEMS[s.id].stats[k]; if st then v = v + st end end
-        return v
+        return v + (L.stackStat and L.stackStat(k) or 0)
     end
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
     function LI.haste()   -- League items' AH plus Isaac's Tears stat (mod/isaac_items.lua)
@@ -6173,7 +6184,45 @@ do
         if pos and n >= 1 then L.texts[#L.texts + 1] = { pos = pos, s = "+" .. math.floor(n + 0.5), t0 = Isaac.GetFrameCount() } end
     end
     LI.addGold = L.addGold   -- kits' own gold (T.addGold: Twisted Fate's Loaded Dice)
+    -- Takedowns (League: killing or helping kill a champion). Isaac has no champions; what counts is what the kits
+    -- already treat as one (isChampion: bosses and minibosses, and Isaac's coloured champion enemies), plus enemies
+    -- three times the floor's usual HP or more (S.killXp's scale). A boss made of parts counts once per room.
+    function LI.isTakedown(npc)
+        if npc:IsBoss() then
+            local key = game:GetLevel():GetCurrentRoomIndex() .. ":" .. game:GetFrameCount() // 900
+            if L.bossTakedown == key then return false end
+            L.bossTakedown = key
+            return true
+        end
+        if isChampion(npc) then return true end
+        local typical = 10 + 4 * (math.min(game:GetLevel():GetStage(), 11) - 1)
+        return npc.MaxHitPoints >= 3 * typical
+    end
+    -- the takedown stacks items keep: Glory (Dark Seal 10 max, Mejai's 25), Gluttonous Greaves' omnivamp (10)
+    function L.takedown(npc)
+        local glory = L.has(3041) and 25 or (L.has(1082) and 10 or 0)
+        if glory > 0 then L.glory = math.min(glory, (L.glory or 0) + 1) end   -- the item text: one per takedown
+        if L.has(3008) then L.slay = math.min(10, (L.slay or 0) + 1) end
+        if glory > 0 or L.has(3008) then
+            LI.changed = true
+            log("takedown:", npc.Type .. "." .. npc.Variant, "| glory", L.glory or 0, "| greaves stacks", L.slay or 0)
+        end
+    end
+    function LI.onPlayerDeath()   -- League: dying costs Glory (5 with Dark Seal, 10 with Mejai's)
+        if (L.glory or 0) > 0 then L.glory = math.max(0, L.glory - (L.has(3041) and 10 or 5)); LI.changed = true end
+    end
+    -- the stats takedown stacks add (LI.stat adds them in)
+    function L.stackStat(k)
+        if k == "ap" and (L.glory or 0) > 0 then
+            if L.has(3041) then return 5 * math.min(L.glory, 25) end
+            if L.has(1082) then return 4 * math.min(L.glory, 10) end
+        end
+        if k == "msPct" and L.has(3041) and (L.glory or 0) >= 10 then return 0.1 end
+        if k == "ls" and L.has(3008) then return 0.006 * (L.slay or 0) end
+        return 0
+    end
     function LI.onKill(npc)
+        if LI.isTakedown(npc) then L.takedown(npc) end
         if npc:IsBoss() then return   -- the boss pays League's 300 once, when its room is clear (LI.stands)
         elseif npc:IsChampion() then L.addGold(49, npc.Position)
         elseif npc.MaxHitPoints >= 10 then L.addGold(20, npc.Position)
@@ -6686,9 +6735,9 @@ do
     function LI.start(continued, t)
         L.inv, L.rooms, L.levelKey, L.texts, L.fightGold = {}, {}, nil, {}, 0
         L.bleed, L.sterak, L.potion, L.ichor, L.msBuff, L.wraith, L.momentum = nil, nil, nil, 0, nil, nil, 0
-        L.gold = 500
+        L.gold, L.glory, L.slay = 500, 0, 0
         if continued and t and t.gold then
-            L.gold = t.gold
+            L.gold, L.glory, L.slay = t.gold, t.glory or 0, t.slay or 0
             for i = 1, 6 do
                 local id = t["i" .. i]
                 if id and ITEMS[id] then L.inv[#L.inv + 1] = { id = id, cd = 0, stacks = t["n" .. i] or 0 } end
@@ -6697,7 +6746,7 @@ do
         LI.changed = true
     end
     function LI.save(t)
-        t.gold = math.floor(L.gold)
+        t.gold, t.glory, t.slay = math.floor(L.gold), L.glory or 0, L.slay or 0
         for i, s in ipairs(L.inv) do t["i" .. i] = s.id; t["n" .. i] = s.stacks or 0 end
     end
     LI.plan, LI.buy, LI.sell, LI.addGold, LI.useActive = L.plan, L.buy, L.sell, L.addGold, L.useActive
