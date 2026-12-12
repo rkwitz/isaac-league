@@ -194,16 +194,24 @@ local kit = T.define("missfortune", {
             local pos = T.clamp(player.Position, ctx.aim, sp.range)
             local every = 1 / sp.dv.TicksPerSecond
             local n = sp.dv.BaseDuration * sp.dv.TicksPerSecond
+            -- MissFortune_E_Hit is an empty placeholder in League's data (it played nothing: the E looked invisible):
+            -- her script rains E_Hit_Dirt impacts (a bullet falling, dirt, a blast ring) across the area instead
+            local function rain(k)
+                for _ = 1, k do
+                    local a, d = math.random() * 2 * math.pi, T.lu(sp.radius) * math.sqrt(math.random()) * 0.9
+                    T.vfx("MissFortune_E_Hit_Dirt", { pos = pos + Vector(math.cos(a) * d, math.sin(a) * d) })
+                end
+            end
             T.zone(ctx, pos, { radius = sp.radius, seconds = sp.dv.BaseDuration + 2 * every, every = every, spec = false,
-                vfx = "MissFortune_E_Hit",
                 onLand = function(T, c, z)
                     z.n = 0
-                    T.vfx("MissFortune_E_Hit_Dirt", { pos = pos, track = sp.dv.BaseDuration })
+                    rain(3)
                     T.play("sfx_MissFortune_MissFortuneScattershot_ground_buffactivate", 0.8)
                 end,
                 onTick = function(T, c, z)
                     z.n = z.n + 1
                     if z.n > n then z.left = 0; return end
+                    rain(3)
                     local dmg = T.calc(sp, "TotalDamagePerSecond", r) * every
                     local slow = T.calc(sp, "TotalSlowAmount", r)
                     for _, e in ipairs(T.enemiesNear(pos, T.lu(sp.radius))) do

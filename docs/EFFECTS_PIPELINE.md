@@ -52,3 +52,14 @@ Almost every mismatch so far had one of these causes:
   test's close-range target are expected.
 
 `--effects` lists each key's clips and effects; `--actions` lists every clip started and how long it was shown.
+
+## Checking that effects draw something
+
+`python scripts/vfx_visible.py` (after `sh native/build.sh`, which also builds `build/native/vfx_harness.exe`) plays
+every effect each ability starts in the native renderer with no model and no GL, and reports `INVISIBLE` abilities
+(nothing they start draws a particle) and `empty` effects. Two renderer rules came out of it (Miss Fortune's E):
+
+- Child systems (`childParticleSetDefinition`) start where each particle is and ride it. Many emitters have no
+  texture and exist only to start children (her E's musket ball and falling bullets).
+- An effect key whose system has no emitters is a League placeholder for a script's choice or a skin's version: its
+  named variants play instead (`E_Hit` -> `E_Hit_Dirt`, `R_Buff` -> `R_Buff_Back` / `_L_Hand` / `_R_Hand`).

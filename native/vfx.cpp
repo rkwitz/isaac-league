@@ -374,6 +374,11 @@ struct EmDef {
     float trailCutoff = 0;      // mCutoff: the ribbon stops this far (League units) from its head; 0 = no limit
     Curve trailTiling;          // mBirthTilingSize: x = League units per texture repeat along the ribbon (0 = stretch)
     std::vector<FieldDef> fields;
+    // child systems (childParticleSetDefinition): each particle starts these effects where it is, and they ride it.
+    // Many emitters have no texture of their own and exist only for this (Miss Fortune's E: a musket ball shot up,
+    // bullets raining down), so without it those effects drew nothing.
+    std::vector<std::string> children;
+    bool childOnDeath = false;
     // emission end: lifetime, or for a single burst the particle lifetime (League's rewrite)
     float emissionEnd() const {
         if (!single) return hasLifetime ? lifetime : INFINITY;
@@ -480,6 +485,12 @@ static void read_emitter(const J* e, EmDef& d) {
     d.emitterLinger = jf(e, "emitterLinger", 0);
     d.lingerType = (int)jf(e, "lingerType", 0); if (d.lingerType > 3) d.lingerType = 3;
     d.single = jb(e, "isSingleParticle");
+    if (const J* c = e->get("childParticleSetDefinition")) {
+        if (const J* ids = c->get("childrenIdentifiers"))
+            for (auto& id : ids->a)
+                if (const J* k = id.get("effectKey")) { if (k->t == J::STR && !k->s.empty()) d.children.push_back(k->s); }
+    }
+    d.childOnDeath = jb(e, "childEmitOnDeath");
     if (!d.single && d.rate.maximum() == 0) d.disabled = true;   // can never emit
     d.bVel = curve(e->get("birthVelocity"), 3, {0, 0, 0});
     d.bAcc = curve(e->get("birthAcceleration"), 3, {0, 0, 0});
@@ -836,6 +847,7 @@ struct Particle {
     float frame[9];
     float anchor[3], bound[3], placed[3], drift[3], travel[3];
     float roll;
+    bool childSpawned;   // its child systems started (memset to false at birth)
     UvState uv[2];
     float depth;   // for back-to-front sorting
 };
@@ -865,7 +877,14 @@ struct System {
     float snapX = 0, snapY = 0, snapYaw = 0, snapScale = 1;
     std::vector<EmState> es;
     std::vector<Particle> parts;
+    int group = 0;                 // a stand-in for an empty system (stand_ins): the first one's id, which Lua holds
+    int parentId = 0;              // a child system: the system and particle it rides (0: none)
+    uint32_t parentSerial = 0;
+    int childCount = 0;            // children this system has started (capped)
 };
+// child systems waiting to start: they're started after the frame's simulation loop, which they'd disturb
+struct ChildSpawn { std::string key; float x_pt, y_pt, height, yaw, scale; int parentId; uint32_t serial; bool ride; };
+static std::vector<ChildSpawn> g_child_queue;
 static std::vector<std::unique_ptr<System>> g_live;
 static int g_next_id = 1;
 static float g_sp = sinf(56 * DEG), g_cp = cosf(56 * DEG);
@@ -909,12 +928,55 @@ static System* find_sys(int id) {
     return nullptr;
 }
 
+// An effect key whose system has no emitters draws nothing: League keeps such placeholders for a script's choice or a
+// skin's own version (Miss Fortune's E_Hit stands for E_Hit_Dirt / E_Hit_Water, Akali's E_Run for _Dust / _Snow /
+// _Water, Riven's R_Buff for _Back / _L_Hand / _R_Hand). Play its named variants instead: a terrain choice takes the
+// dirt one, anything else every variant except a sound, a child piece or a later stage.
+static bool has_emitters(const SysDef* d) { if (!d) return false; for (auto& e : d->ems) if (!e.disabled) return true; return false; }
+static const std::vector<std::string>& stand_ins(const std::string& key) {
+    static std::unordered_map<std::string, std::vector<std::string>> cache;
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    auto lower = [](std::string v) { for (auto& c : v) c = (char)tolower((unsigned char)c); return v; };
+    std::string pre = lower(key) + "_";
+    std::vector<std::string> all, ground;
+    for (auto& kv : g_resolver) {
+        std::string k = lower(kv.first);
+        if (k.compare(0, pre.size(), pre) != 0 || !has_emitters(resolve(kv.first.c_str()))) continue;
+        std::string rest = k.substr(pre.size());
+        if (rest.find("sound") != std::string::npos || rest.find("child") != std::string::npos ||
+            rest.find("finale") != std::string::npos || rest.find("explode") != std::string::npos) continue;
+        if (rest == "dirt" || rest == "dust") ground.push_back(kv.first);
+        else if (rest == "water" || rest == "snow" || rest == "grass") continue;
+        else all.push_back(kv.first);
+    }
+    auto& out = cache[key];
+    out = ground.empty() ? all : std::vector<std::string>{ground.front()};
+    std::sort(out.begin(), out.end());
+    if (out.size() > 4) out.resize(4);
+    return out;
+}
+static int spawn_one(const SysDef* d, float x_pt, float y_pt, float yaw, float scale, int flags, float height,
+                     const char* bone, float tx_pt, float ty_pt, float theight);
 int vfx_spawn(const char* key, float x_pt, float y_pt, float yaw, float scale, int flags, float height,
               const char* bone, float tx_pt, float ty_pt, float theight) {
     if (!g_loaded) return 0;
     const SysDef* d = resolve(key);
     if (!d) { static int warned = 0; if (warned++ < 20) vlog("vfx: no system for effect key %s", key); return 0; }
-    if (g_live.size() >= 200) g_live.erase(g_live.begin());
+    if (!has_emitters(d)) {
+        int first = 0;
+        for (auto& k : stand_ins(key)) {
+            int id = spawn_one(resolve(k.c_str()), x_pt, y_pt, yaw, scale, flags, height, bone, tx_pt, ty_pt, theight);
+            if (!first) first = id; else if (System* s = find_sys(id)) s->group = first;
+        }
+        return first;
+    }
+    return spawn_one(d, x_pt, y_pt, yaw, scale, flags, height, bone, tx_pt, ty_pt, theight);
+}
+static int spawn_one(const SysDef* d, float x_pt, float y_pt, float yaw, float scale, int flags, float height,
+                     const char* bone, float tx_pt, float ty_pt, float theight) {
+    if (!d) return 0;
+    if (g_live.size() >= 400) g_live.erase(g_live.begin());   // child systems (queue_children) add many short ones
     auto s = std::make_unique<System>();
     s->id = g_next_id++;
     s->def = d;
@@ -932,19 +994,33 @@ int vfx_spawn(const char* key, float x_pt, float y_pt, float yaw, float scale, i
     g_live.push_back(std::move(s));
     return id;
 }
+// these act on the system and on the stand-ins started with it (System::group)
 void vfx_move(int id, float x_pt, float y_pt, float yaw, bool has_target, float tx_pt, float ty_pt) {
-    System* s = find_sys(id);
-    if (!s) return;
-    s->x_pt = x_pt; s->y_pt = y_pt; s->yaw = yaw;
-    if (has_target) { s->hasTarget = true; s->tx_pt = tx_pt; s->ty_pt = ty_pt; }
+    if (id <= 0) return;
+    for (auto& s : g_live) if (s->id == id || s->group == id) {
+        s->x_pt = x_pt; s->y_pt = y_pt; s->yaw = yaw;
+        if (has_target) { s->hasTarget = true; s->tx_pt = tx_pt; s->ty_pt = ty_pt; }
+    }
 }
-void vfx_set_height(int id, float height) { if (System* s = find_sys(id)) s->height = height; }
-void vfx_stop(int id) { if (System* s = find_sys(id)) s->stopped = true; }
+void vfx_set_height(int id, float height) { if (id > 0) for (auto& s : g_live) if (s->id == id || s->group == id) s->height = height; }
+void vfx_stop(int id) { if (id > 0) for (auto& s : g_live) if (s->id == id || s->group == id) s->stopped = true; }
 void vfx_kill(int id) {
-    for (size_t i = 0; i < g_live.size(); i++) if (g_live[i]->id == id) { g_live.erase(g_live.begin() + i); return; }
+    if (id <= 0) return;
+    for (size_t i = 0; i < g_live.size();) { if (g_live[i]->id == id || g_live[i]->group == id) g_live.erase(g_live.begin() + i); else i++; }
 }
 void vfx_clear() { g_live.clear(); }
 int vfx_live() { return (int)g_live.size(); }
+// diagnostics for a harness: live particles in all, and those of emitters with something to draw (a texture or mesh)
+int vfx_particles(int* drawable) {
+    int n = 0, d = 0;
+    for (auto& s : g_live) for (auto& p : s->parts) {
+        n++;
+        const EmDef& e = s->def->ems[p.em];
+        if (e.uv.tex >= 0 || e.mesh >= 0) d++;
+    }
+    if (drawable) *drawable = d;
+    return n;
+}
 
 // ---- spawn shapes ------------------------------------------------------------------------------
 static void sample_shape(const Shape& sh, float phase, float* off, float* turn, bool& turned) {
@@ -1126,6 +1202,21 @@ static bool orbit_of(const Particle& p, float age, float* m) {
     return true;
 }
 
+// a particle's place in its system's engine world (as look_of places it)
+static void particle_world(const System& s, const EmDef& e, const Particle& p, float* out) {
+    float pl[3] = {p.placed[0], p.placed[1], p.placed[2]};
+    if (!e.particleLocal) turn3(p.frame, pl);
+    for (int a = 0; a < 3; a++) out[a] = pl[a] + p.anchor[a] + p.bound[a];
+}
+static void queue_children(System& s, const EmDef& e, const Particle& p, bool ride) {
+    if (e.children.empty() || s.childCount >= 96) return;
+    float w[3]; particle_world(s, e, p, w);
+    for (auto& k : e.children) {
+        if (s.childCount++ >= 96) break;
+        g_child_queue.push_back({k, -w[0] * s.kpt, w[2] * g_sp * s.kpt, w[1], s.follow ? g_mf.yaw : s.yaw, s.scale, s.id, p.serial, ride});
+    }
+}
+
 static void step_system(System& s, float dt) {
     const SysDef& d = *s.def;
     s.age += dt;
@@ -1184,7 +1275,10 @@ static void step_system(System& s, float dt) {
     for (size_t pi = 0; pi < s.parts.size();) {
         Particle& p = s.parts[pi];
         float age = now - p.birth;
-        if (age >= p.life) { s.parts[pi] = s.parts.back(); s.parts.pop_back(); continue; }
+        if (age >= p.life) {
+            if (d.ems[p.em].childOnDeath) queue_children(s, d.ems[p.em], p, false);
+            s.parts[pi] = s.parts.back(); s.parts.pop_back(); continue;
+        }
         const EmDef& e = d.ems[p.em];
         float pdt = p.fresh ? 0 : dt;
         float th = age01(p, now);
@@ -1259,6 +1353,7 @@ static void step_system(System& s, float dt) {
             p.travel[a] = travel[a];
         }
         p.fresh = false;
+        if (!p.childSpawned && !e.childOnDeath && !e.children.empty()) { p.childSpawned = true; queue_children(s, e, p, true); }
         pi++;
     }
 }
@@ -1340,9 +1435,24 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
             s.snapPos.assign(mf.skin_pos, mf.skin_pos + mf.verts * 3);
             s.snapX = mf.x_pt; s.snapY = mf.y_pt; s.snapYaw = mf.yaw; s.snapScale = mf.scale;
         }
+        if (s.parentId) {   // a child rides its parent's particle while that particle lives
+            System* par = find_sys(s.parentId);
+            const Particle* pp = nullptr;
+            if (par) for (auto& q : par->parts) if (q.serial == s.parentSerial) { pp = &q; break; }
+            if (pp) {
+                float w[3]; particle_world(*par, par->def->ems[pp->em], *pp, w);
+                s.x_pt = -w[0] * s.kpt; s.y_pt = w[2] * g_sp * s.kpt; s.height = w[1];
+            } else s.parentId = 0;   // the particle is gone: the child stays where it was
+        }
         step_system(s, dt * s.timescale);
         if (system_done(s)) { g_live.erase(g_live.begin() + i); continue; }
         i++;
+    }
+    std::vector<ChildSpawn> q;
+    q.swap(g_child_queue);
+    for (auto& c : q) {
+        int id = vfx_spawn(c.key.c_str(), c.x_pt, c.y_pt, c.yaw, c.scale, 0, c.height, "", NAN, 0, 0);
+        if (System* cs = find_sys(id)) if (c.ride) { cs->parentId = c.parentId; cs->parentSerial = c.serial; }
     }
 }
 

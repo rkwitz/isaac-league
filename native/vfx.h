@@ -52,3 +52,4 @@ void vfx_frame(const VfxModelFrame& mf, double dt);   // simulate one frame (ani
 void vfx_draw(bool ground, int w, int h);              // into the bound framebuffer (the model's MSAA target)
 void vfx_draw_distortion(int w, int h);                // on the final back buffer, after compositing
 int vfx_live();                                        // live systems (diagnostics)
+int vfx_particles(int* drawable);                      // live particles; *drawable: those with a texture or mesh

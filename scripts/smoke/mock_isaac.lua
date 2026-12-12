@@ -467,7 +467,7 @@ IsaacLeagueNative = setmetatable({
         if MOCK.knownVfx and not MOCK.knownVfx[key] then
             local w = "unknown effect " .. key
             if not MOCK.warn[w] then MOCK.warn[w] = true; MOCK.warn[#MOCK.warn + 1] = w end
-        end
+        end   -- whether a known effect actually draws anything: scripts/vfx_visible.py
         nid = nid + 1; MOCK.vfx = MOCK.vfx or {}; MOCK.vfx[key] = (MOCK.vfx[key] or 0) + 1
         MOCK.use("vfx", key)
         return nid
