@@ -692,7 +692,7 @@ local function adMult() return A.R.active > 0 and (1 + at(K.R.adAmp, rankR())) o
 local function ad(player) return player.Damage * adMult() end
 
 -- League health (see the Health section): H.hp / H.shield in League HP
-local H = { hp = 650, shield = 0, buffer = 0, iframes = 0, dead = false }
+local H = { hp = 650, shield = 0, buffer = 0, iframes = 0, dead = false, lostMax = 0 }
 local function maxHp(player)
     -- base + per level (Aatrox 650 + 114); Isaac heart containers past the starting 3 add BLOOD_WELL_HP per half
     -- heart, except for Pyke, whose passive turns extra health into AD
@@ -701,6 +701,7 @@ local function maxHp(player)
     local bonus = (player and not hpToAd) and (player:GetMaxHearts() - 6) * BLOOD_WELL_HP or 0
     if not hpToAd then bonus = bonus + LI.itemHp() end   -- League items (Pyke's become AD)
     if kit().extraHp then bonus = bonus + kit().extraHp() end   -- toolkit kits: health buffs (Nasus's R)
+    bonus = bonus - (H.lostMax or 0)   -- heart containers Isaac took (devil deals): see syncHealth
     return math.max(100, b.hp + b.hpLvl * (A.level - 1) + bonus)
 end
 
@@ -1516,6 +1517,23 @@ function S.spawnIn(player)
 end
 
 local function syncHealth(player)
+    -- Heart containers Isaac takes away (devil deals, Abaddon...) come off League max HP for good, BLOOD_WELL_HP a
+    -- half heart, and the containers go back: Isaac's own hearts are only bookkeeping, and two deals on 3 containers
+    -- killed the champion at full League HP. Before, a deal showed nowhere (Ryan, 2026-12-13).
+    local mhNow = player:GetMaxHearts()
+    if H.lastMaxHearts and mhNow < H.lastMaxHearts and not H.dead then
+        local lost = H.lastMaxHearts - mhNow
+        player:AddMaxHearts(lost, true)
+        player:AddHearts(lost)
+        local before = maxHp(player)
+        H.lostMax = (H.lostMax or 0) + lost * BLOOD_WELL_HP
+        local after = maxHp(player)
+        H.hp = math.min(H.hp, after)
+        DMGTXT[#DMGTXT + 1] = { pos = player.Position, amount = math.floor(before - after + 0.5),
+            t0 = Isaac.GetFrameCount(), col = { 0.75, 0.08, 0.08 } }   -- the max HP it cost, in blood red
+        log("lost", lost, "half-heart containers: max HP", math.floor(before), "->", math.floor(after))
+    end
+    H.lastMaxHearts = player:GetMaxHearts()
     local maxh = player:GetEffectiveMaxHearts()
     if H.dead then
         -- still standing a while after the killing blow: an extra life (or a blocked hit) brought him back
@@ -7145,7 +7163,8 @@ local function saveSettings() saveRun() end
 
 function saveRun()
     local t = { novanilla = autoAatrox and 1 or 0, lvol = math.floor(S.leagueVol * 100 + 0.5), level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
-                rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield) }
+                rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield),
+                lostmax = math.floor(H.lostMax or 0) }
     LI.save(t)   -- gold and League items
     local parts = {}
     for k, v in pairs(t) do parts[#parts + 1] = k .. "=" .. v end
@@ -7157,6 +7176,7 @@ local function loadRun()
     if not t.level then return end
     A.level, A.xp = t.level, t.xp or 0
     A.rank = { Q = t.rq or 0, W = t.rw or 0, E = t.re or 0, R = t.rr or 0 }
+    H.lostMax = t.lostmax or 0
     H.hp, H.shield = t.hp or maxHp(nil), t.shield or 0
     log("continued run: level", A.level, "ranks", A.rank.Q, A.rank.W, A.rank.E, A.rank.R, "hp", H.hp)
 end
@@ -7189,6 +7209,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     reset()
     resetKit()
     S.action = nil
+    H.lostMax, H.lastMaxHearts = 0, nil
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
     if continued then loadRun(); S.levelFade = true else S.greet, S.spawnWait, S.hideModel = 20, 1, true end   -- levelFade: see onRender
