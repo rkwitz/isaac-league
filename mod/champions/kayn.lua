@@ -273,11 +273,30 @@ function KY.endWalk(T)
     local ds = T.state().dash
     if ds then ds.grid = EntityGridCollisionClass.GRIDCOLL_GROUND end
     player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND
-    -- out in a rock or past the room's walls (Shadow Step goes through anything): back to the nearest open floor
+    -- out in a rock or past the room's walls (Shadow Step goes through anything): he walks back to the nearest open
+    -- floor (KY.exitTick) instead of jumping there (Ryan, 2026-12-13: he teleported in from out of bounds)
     if KY.blocked(player.Position) then
         local room = T.room()
-        player.Position = room:FindFreeTilePosition(room:GetClampedPosition(player.Position, 0), 0)
+        p.exit = room:FindFreeTilePosition(room:GetClampedPosition(player.Position, 0), 0)
+        player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE
     end
+end
+function KY.exitTick(T, player)
+    local p = KY.p(T)
+    local to = p.exit
+    if not to then return end
+    if p.walk then p.exit = nil return end   -- a new Shadow Step took over
+    local d = to - player.Position
+    local len = d:Length()
+    if not KY.blocked(player.Position) or len < 2 then   -- on open floor: back to walking normally
+        p.exit = nil
+        player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND
+        return
+    end
+    local step = math.max(4, player.MoveSpeed * 5)   -- about his own walking pace, per update
+    player.Position = player.Position + d * (math.min(len, step) / len)
+    player.Velocity = Vector(0, 0)
+    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE
 end
 function KY.walkTick(T, player)
     local p = KY.p(T)
@@ -553,6 +572,7 @@ local kit = T.define("kayn", {
             KY.orbTick(T, player)
             KY.reachTick(T, player)
             KY.walkTick(T, player)
+            KY.exitTick(T, player)
             KY.insideTick(T, player)
         end,
         newRoom = function(T, player)
