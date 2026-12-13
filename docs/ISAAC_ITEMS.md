@@ -18,7 +18,7 @@ How the kinds work:
 - **multi**: Multi-shot: each extra tear is an extra auto attack bouncing to another enemy near the target at half damage.
 - **fam_shoot**: Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s).
 - **fam**: Familiar or orbital with its own AI: works as in Isaac.
-- **active**: Space-bar active item: works as in Isaac.
+- **active**: G-key active item: works as in Isaac.
 - **pickup**: Pickups, keys, coins, bombs, chests or map: works as in Isaac.
 - **bombs**: Bomb modifier: their bombs (D) work as in Isaac.
 - **flight**: Movement: works as in Isaac (right-click movement keeps Speed and flight).
@@ -67,39 +67,39 @@ reach their autos' reach but not their skillshots.
 | 30 | Mom's Heels | Range up | Range is attack reach and how far skillshots fly |
 | 31 | Mom's Lipstick | Range up, love heart | Range is attack reach and how far skillshots fly |
 | 32 | Wire Coat Hanger | Tears up | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
-| 33 | Bible | Flight for the room | Space-bar active item: works as in Isaac |
-| 34 | Book Of Belial | Damage up for the room | Space-bar active item: works as in Isaac (the damage is AD and AP for the room) |
-| 35 | Necronomicon | Damages the whole room | Space-bar active item: works as in Isaac |
-| 36 | Poop | Spawns poop | Space-bar active item: works as in Isaac |
-| 37 | Mr Boom | Drops a big bomb | Space-bar active item: works as in Isaac |
-| 38 | Tammy's Head | Ring of tears | Space-bar active item: works as in Isaac |
-| 39 | Mom's Bra | Petrifies the room | Space-bar active item: works as in Isaac |
-| 40 | Kamikaze | Explodes on Isaac | Space-bar active item: works as in Isaac |
-| 41 | Mom's Pad | Fears the room | Space-bar active item: works as in Isaac |
-| 42 | Bob's Rotten Head | Throwable poison head | Space-bar active item: works as in Isaac |
+| 33 | Bible | Flight for the room | G-key active item: works as in Isaac |
+| 34 | Book Of Belial | Damage up for the room | G-key active item: works as in Isaac (the damage is AD and AP for the room) |
+| 35 | Necronomicon | Damages the whole room | G-key active item: works as in Isaac |
+| 36 | Poop | Spawns poop | G-key active item: works as in Isaac |
+| 37 | Mr Boom | Drops a big bomb | G-key active item: works as in Isaac |
+| 38 | Tammy's Head | Ring of tears | G-key active item: works as in Isaac |
+| 39 | Mom's Bra | Petrifies the room | G-key active item: works as in Isaac |
+| 40 | Kamikaze | Explodes on Isaac | G-key active item: works as in Isaac |
+| 41 | Mom's Pad | Fears the room | G-key active item: works as in Isaac |
+| 42 | Bob's Rotten Head | Throwable poison head | G-key active item: works as in Isaac |
 | 43 | Pills Here | Random pill | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 44 | Teleport | Random room | Space-bar active item: works as in Isaac |
-| 45 | Yum Heart | Heals a heart | Space-bar active item: works as in Isaac (heals a heart's share of League HP) |
+| 44 | Teleport | Random room | G-key active item: works as in Isaac |
+| 45 | Yum Heart | Heals a heart | G-key active item: works as in Isaac (heals a heart's share of League HP) |
 | 46 | Lucky Foot | Luck up, better pills | Luck rolls the chance of every tear effect on their hits, as in Isaac |
-| 47 | Doctor's Remote | Calls a missile | Space-bar active item: works as in Isaac |
+| 47 | Doctor's Remote | Calls a missile | G-key active item: works as in Isaac |
 | 48 | Cupid's Arrow | Piercing tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (the hit tear pierces into enemies behind) |
-| 49 | Shoop Da Whoop | Fires a laser | Space-bar active item: works as in Isaac |
+| 49 | Shoop Da Whoop | Fires a laser | G-key active item: works as in Isaac |
 | 50 | Steven | Damage up | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 51 | Pentagram | Damage up, devil deals | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 52 | Dr Fetus | Fires bombs | Weapon: every 2nd auto and each ability (1.2 s apart) also fires one of their Dr. Fetus bombs at the target; their own blasts don't hurt the champion |
 | 53 | Magneto | Pulls pickups | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 54 | Treasure Map | Reveals the map | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 55 | Mom's Eye | Chance to shoot backwards | Multi-shot: each extra tear is an extra auto attack bouncing to another enemy near the target at half damage (50% (+Luck) chance of one extra bounce hit) |
-| 56 | Lemon Mishap | Pee creep | Space-bar active item: works as in Isaac |
+| 56 | Lemon Mishap | Pee creep | G-key active item: works as in Isaac |
 | 57 | Distant Admiration | Fly orbital | Familiar or orbital with its own AI: works as in Isaac |
-| 58 | Book Of Shadows | Shield for 10 s | Space-bar active item: works as in Isaac |
+| 58 | Book Of Shadows | Shield for 10 s | G-key active item: works as in Isaac |
 | 60 | Ladder | Cross one-tile gaps | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
 | 61 | Tarot Card | Doubles card effects | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 62 | Charm Vampire | Heal on kills | Familiar or orbital with its own AI: works as in Isaac (kills heal League HP as in Isaac) |
-| 63 | Battery | Active charges more | Space-bar active item: works as in Isaac (also charges their Isaac active as in Isaac) |
+| 63 | Battery | Active charges more | G-key active item: works as in Isaac (also charges their Isaac active as in Isaac) |
 | 64 | Steam Sale | Shop half price | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 65 | Anarchist Cookbook | Troll bombs around | Space-bar active item: works as in Isaac |
-| 66 | Hourglass | Slows enemies | Space-bar active item: works as in Isaac |
+| 65 | Anarchist Cookbook | Troll bombs around | G-key active item: works as in Isaac |
+| 66 | Hourglass | Slows enemies | G-key active item: works as in Isaac |
 | 67 | Sister Maggy | Shooting baby (double damage) | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 68 | Technology | Laser tears | Weapon: every auto and each ability (1.2 s apart) also fires their Technology laser at the target |
 | 69 | Chocolate Milk | Charged tears | Charge: 30% of autos land a charged hit, +75% damage |
@@ -110,67 +110,67 @@ reach their autos' reach but not their skillshots.
 | 74 | Quarter | 25 coins | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 75 | Phd | Good pills, heals | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 76 | Xray Vision | Shows secret rooms | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 77 | My Little Unicorn | Invincible dash | Space-bar active item: works as in Isaac |
-| 78 | Book Revelations | Soul heart, horsemen | Space-bar active item: works as in Isaac |
+| 77 | My Little Unicorn | Invincible dash | G-key active item: works as in Isaac |
+| 78 | Book Revelations | Soul heart, horsemen | G-key active item: works as in Isaac |
 | 79 | Mark | Damage, speed, soul heart | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 80 | Pact | Damage and tears up | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (and Tears) |
 | 81 | Dead Cat | Nine lives | Extra life / revive: Isaac's revive brings the champion back at full League HP |
 | 82 | Lord Of The Pit | Flight | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
-| 83 | The Nail | Soul heart, damage up for the room | Space-bar active item: works as in Isaac |
-| 84 | We Need Go Deeper | Digs to the next floor | Space-bar active item: works as in Isaac |
-| 85 | Deck Of Cards | Random card | Space-bar active item: works as in Isaac |
-| 86 | Monstro's Tooth | Monstro stomps enemies | Space-bar active item: works as in Isaac |
+| 83 | The Nail | Soul heart, damage up for the room | G-key active item: works as in Isaac |
+| 84 | We Need Go Deeper | Digs to the next floor | G-key active item: works as in Isaac |
+| 85 | Deck Of Cards | Random card | G-key active item: works as in Isaac |
+| 86 | Monstro's Tooth | Monstro stomps enemies | G-key active item: works as in Isaac |
 | 87 | Loki's Horns | Chance of four-way tears | Multi-shot: each extra tear is an extra auto attack bouncing to another enemy near the target at half damage (25% (+Luck) chance of three extra bounce hits) |
 | 88 | Little Chubby | Launched chomping familiar | Familiar or orbital with its own AI: works as in Isaac (launches in their facing direction) |
 | 89 | Spider Bite | Slowing tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 90 | Small Rock | Damage up, tears and speed down | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (tears down lowers attack speed and haste) |
 | 91 | Spelunker Hat | Shows nearby rooms | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 92 | Super Bandage | Heart container + soul hearts | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
-| 93 | Gamekid | Invincible, eats enemies | Space-bar active item: works as in Isaac |
+| 93 | Gamekid | Invincible, eats enemies | G-key active item: works as in Isaac |
 | 94 | Sack Of Pennies | Coin-dropping familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 95 | Robo Baby | Laser baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 96 | Little Chad | Heart-dropping familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 97 | Book Of Sin | Random pickup | Space-bar active item: works as in Isaac |
+| 97 | Book Of Sin | Random pickup | G-key active item: works as in Isaac |
 | 98 | Relic | Soul-heart familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 99 | Little Gish | Slowing-shot baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 100 | Little Steven | Homing-shot baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 101 | Halo | All stats up | Its stats apply through the League stat mapping (Damage = AD and AP, Tears = attack speed and ability haste, Range = reach, Shot Speed = missile speed, Speed, hearts = HP) |
-| 102 | Mom's Bottle Pills | Random pill | Space-bar active item: works as in Isaac |
+| 102 | Mom's Bottle Pills | Random pill | G-key active item: works as in Isaac |
 | 103 | Common Cold | Poison tears chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 104 | Parasite | Tears split on hit | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (two split tears fly on from the target) |
-| 105 | D6 | Rerolls pedestals | Space-bar active item: works as in Isaac |
+| 105 | D6 | Rerolls pedestals | G-key active item: works as in Isaac |
 | 106 | Mr Mega | Bigger bombs | Bomb modifier: their bombs (D) work as in Isaac |
-| 107 | Pinking Shears | Body flies and attacks | Space-bar active item: works as in Isaac |
+| 107 | Pinking Shears | Body flies and attacks | G-key active item: works as in Isaac |
 | 108 | Wafer | Hits cost half a heart | Damage protection: works as in Isaac (blocked hits cost no League HP) (every hit costs at most half a heart's share of League HP) |
 | 109 | Money Is Power | Damage per coin | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 110 | Mom's Contacts | Freezing tears chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 111 | Bean | Poison fart | Space-bar active item: works as in Isaac |
+| 111 | Bean | Poison fart | G-key active item: works as in Isaac |
 | 112 | Guardian Angel | Faster orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 113 | Demon Baby | Auto-targeting baby | Familiar or orbital with its own AI: works as in Isaac |
 | 114 | Mom's Knife | Knife weapon | Weapon: every auto and ability hit also cuts through enemies in a line behind the target (75% damage) |
 | 115 | Ouija Board | Spectral tears | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect (League missiles already ignore rocks) |
-| 116 | Nine Volt | Active charges faster | Space-bar active item: works as in Isaac |
+| 116 | Nine Volt | Active charges faster | G-key active item: works as in Isaac |
 | 117 | Dead Bird | Birds attack when hurt | Familiar or orbital with its own AI: works as in Isaac |
 | 118 | Brimstone | Blood laser weapon | Weapon: every 3rd auto and each ability (1.2 s apart) fires their Brimstone beam at the target |
 | 119 | Blood Bag | Two heart containers... (heals) | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
 | 120 | Odd Mushroom Rate | Tears up, damage down | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns (damage down lowers AD) |
 | 121 | Odd Mushroom Damage | Damage and range up, speed down | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 122 | Whore Of Babylon | Damage and speed up at low health | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (triggers on Isaac's hearts, which League HP keeps full: rarely) |
-| 123 | Monster Manual | Temporary familiar | Space-bar active item: works as in Isaac |
-| 124 | Dead Sea Scrolls | Random active effect | Space-bar active item: works as in Isaac |
+| 123 | Monster Manual | Temporary familiar | G-key active item: works as in Isaac |
+| 124 | Dead Sea Scrolls | Random active effect | G-key active item: works as in Isaac |
 | 125 | Bobby Bomb | Homing bombs | Bomb modifier: their bombs (D) work as in Isaac |
-| 126 | Razor Blade | Damage up for the room, costs health | Space-bar active item: works as in Isaac |
-| 127 | Forget Me Now | Rerolls the floor | Space-bar active item: works as in Isaac |
+| 126 | Razor Blade | Damage up for the room, costs health | G-key active item: works as in Isaac |
+| 127 | Forget Me Now | Rerolls the floor | G-key active item: works as in Isaac |
 | 128 | Forever Alone | Fly orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 129 | Bucket Lard | Heart container | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
-| 130 | Pony | Flight, charge | Space-bar active item: works as in Isaac |
+| 130 | Pony | Flight, charge | G-key active item: works as in Isaac |
 | 131 | Bomb Bag | Bomb-dropping familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 132 | Lump Of Coal | Tears gain damage with distance | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect (point-blank tears don't travel: no bonus) |
-| 133 | Guppy's Paw | Heart container into soul hearts | Space-bar active item: works as in Isaac |
+| 133 | Guppy's Paw | Heart container into soul hearts | G-key active item: works as in Isaac |
 | 134 | Guppy's Tail | Chests and nothing | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 135 | Iv Bag | Health into coins | Space-bar active item: works as in Isaac |
-| 136 | Best Friend | Decoy | Space-bar active item: works as in Isaac |
-| 137 | Remote Detonator | Detonate bombs | Space-bar active item: works as in Isaac |
+| 135 | Iv Bag | Health into coins | G-key active item: works as in Isaac |
+| 136 | Best Friend | Decoy | G-key active item: works as in Isaac |
+| 137 | Remote Detonator | Detonate bombs | G-key active item: works as in Isaac |
 | 138 | Stigmata | Damage up, heart container | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (plus HP) |
 | 139 | Mom's Purse | Two trinkets | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 140 | Bob's Curse | Poison bombs | Bomb modifier: their bombs (D) work as in Isaac |
@@ -178,9 +178,9 @@ reach their autos' reach but not their skillshots.
 | 142 | Scapular | Soul heart at low health | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 143 | Speed Ball | Speed and shot speed up | Speed is move speed (and Shot Speed) |
 | 144 | Bum Friend | Bum familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 145 | Guppy's Head | Blue flies | Space-bar active item: works as in Isaac |
-| 146 | Prayer Card | Eternal heart | Space-bar active item: works as in Isaac |
-| 147 | Notched Axe | Breaks rocks | Space-bar active item: works as in Isaac |
+| 145 | Guppy's Head | Blue flies | G-key active item: works as in Isaac |
+| 146 | Prayer Card | Eternal heart | G-key active item: works as in Isaac |
+| 147 | Notched Axe | Breaks rocks | G-key active item: works as in Isaac |
 | 148 | Infestation | Blue flies when hurt | Familiar or orbital with its own AI: works as in Isaac |
 | 149 | Ipecac | Explosive poison tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (Ipecac's explosion goes off on each hit enemy; it doesn't hurt the champion) |
 | 150 | Tough Love | Tooth tears chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
@@ -189,17 +189,17 @@ reach their autos' reach but not their skillshots.
 | 153 | Mutant Spider | Quad shot | Multi-shot: each extra tear is an extra auto attack bouncing to another enemy near the target at half damage (+3 bounce hits) |
 | 154 | Chemical Peel | Damage up | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 155 | Peeper | Eye familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 156 | Habit | Active charges when hurt | Space-bar active item: works as in Isaac |
+| 156 | Habit | Active charges when hurt | G-key active item: works as in Isaac |
 | 157 | Bloody Lust | Damage up when hurt | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
-| 158 | Crystal Ball | Reveals map, soul heart | Space-bar active item: works as in Isaac |
+| 158 | Crystal Ball | Reveals map, soul heart | G-key active item: works as in Isaac |
 | 159 | Spirit Night | Flight, spectral | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
-| 160 | Crack The Sky | Light beams | Space-bar active item: works as in Isaac |
+| 160 | Crack The Sky | Light beams | G-key active item: works as in Isaac |
 | 161 | Ankh | Revive as ??? | Extra life / revive: Isaac's revive brings the champion back at full League HP |
 | 162 | Celtic Cross | Chance of shield when hurt | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 163 | Ghost Baby | Spectral-shot baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
-| 164 | Candle | Throws blue flame | Space-bar active item: works as in Isaac |
+| 164 | Candle | Throws blue flame | G-key active item: works as in Isaac |
 | 165 | Cat Nine Tails | Damage and shot speed up | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (plus Shot Speed) |
-| 166 | D20 | Rerolls pickups | Space-bar active item: works as in Isaac |
+| 166 | D20 | Rerolls pickups | G-key active item: works as in Isaac |
 | 167 | Harlequin Baby | Double-shot baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 168 | Epic Fetus | Rocket strikes | Weapon: each ability (1.2 s apart) calls a rocket strike on the target (8x damage) a moment later; it doesn't hurt the champion |
 | 169 | Polyphemus | Huge damage, tears down | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (the hit tear also carries on into the next enemy) |
@@ -208,24 +208,24 @@ reach their autos' reach but not their skillshots.
 | 172 | Sacrificial Dagger | Dagger orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 173 | Mitre | Spirit hearts more often | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 174 | Rainbow Baby | Random-effect shots | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
-| 175 | Dad's Key | Opens doors | Space-bar active item: works as in Isaac |
+| 175 | Dad's Key | Opens doors | G-key active item: works as in Isaac |
 | 176 | Stem Cells | Heart container, shot speed up | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) (plus Shot Speed) |
-| 177 | Portable Slot | Slot machine | Space-bar active item: works as in Isaac |
+| 177 | Portable Slot | Slot machine | G-key active item: works as in Isaac |
 | 178 | Holy Water | Creep orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 179 | Fate | Flight, eternal heart | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
 | 180 | Black Bean | Fart when hurt | Familiar or orbital with its own AI: works as in Isaac |
-| 181 | White Pony | Flight, charge with beams | Space-bar active item: works as in Isaac |
+| 181 | White Pony | Flight, charge with beams | G-key active item: works as in Isaac |
 | 182 | Sacred Heart | Huge damage, homing | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (homing: their autos already lock on) |
 | 183 | Tooth Picks | Tears and shot speed up | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns (plus Shot Speed) |
 | 184 | Holy Grail | Flight, heart container | Movement: works as in Isaac (right-click movement keeps Speed and flight) (plus HP) |
 | 185 | Dead Dove | Flight, spectral | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
-| 186 | Blood Rights | Damage the room for health | Space-bar active item: works as in Isaac |
+| 186 | Blood Rights | Damage the room for health | G-key active item: works as in Isaac |
 | 187 | Guppy's Hairball | Growing swing familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 188 | Abel | Mirror-shot familiar | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 189 | Smb Super Fan | All stats up | Its stats apply through the League stat mapping (Damage = AD and AP, Tears = attack speed and ability haste, Range = reach, Shot Speed = missile speed, Speed, hearts = HP) |
 | 190 | Pyro | 99 bombs | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 191 | 3 Dollar Bill | Rainbow tear effects | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (its random effect each room comes along) |
-| 192 | Telepathy Book | Homing for the room | Space-bar active item: works as in Isaac |
+| 192 | Telepathy Book | Homing for the room | G-key active item: works as in Isaac |
 | 193 | Meat | Damage up, heart container | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 194 | Magic 8 Ball | Shot speed up, soul heart | Shot Speed is how fast autos' and abilities' missiles fly |
 | 195 | Mom's Coin Purse | Pills | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
@@ -238,7 +238,7 @@ reach their autos' reach but not their skillshots.
 | 202 | Midas Touch | Golden touch | Familiar or orbital with its own AI: works as in Isaac (contact Midas freeze as in Isaac) |
 | 203 | Humbleing Bundle | Double pickups | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 204 | Fanny Pack | Pickups when hurt | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 205 | Sharp Plug | Charge active with health | Space-bar active item: works as in Isaac |
+| 205 | Sharp Plug | Charge active with health | G-key active item: works as in Isaac |
 | 206 | Guillotine | Damage up, orbital head | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (and the head orbital) |
 | 207 | Ball Of Bandages | Orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 208 | Champion Belt | Damage up, champion enemies | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
@@ -313,23 +313,23 @@ reach their autos' reach but not their skillshots.
 | 279 | Big Fan | Large orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 280 | Sissy Longlegs | Charm spiders | Familiar or orbital with its own AI: works as in Isaac |
 | 281 | Punching Bag | Decoy | Familiar or orbital with its own AI: works as in Isaac |
-| 282 | How To Jump | Jump | Space-bar active item: works as in Isaac |
-| 283 | D100 | Rerolls everything | Space-bar active item: works as in Isaac |
-| 284 | D4 | Rerolls your items | Space-bar active item: works as in Isaac |
-| 285 | D10 | Rerolls enemies | Space-bar active item: works as in Isaac |
-| 286 | Blank Card | Uses your card | Space-bar active item: works as in Isaac |
-| 287 | Book Of Secrets | Reveals the map | Space-bar active item: works as in Isaac |
-| 288 | Box Of Spiders | Blue spiders | Space-bar active item: works as in Isaac |
-| 289 | Red Candle | Throws red flame | Space-bar active item: works as in Isaac |
-| 290 | The Jar | Stores hearts | Space-bar active item: works as in Isaac |
-| 291 | Flush | Turns enemies to poop | Space-bar active item: works as in Isaac |
-| 292 | Satanic Bible | Black heart, devil deal | Space-bar active item: works as in Isaac |
-| 293 | Head Of Krampus | Brimstone cross | Space-bar active item: works as in Isaac |
-| 294 | Butter Bean | Knockback fart | Space-bar active item: works as in Isaac |
-| 295 | Magic Fingers | Damage the room for coins | Space-bar active item: works as in Isaac |
-| 296 | Converter | Soul hearts into a container | Space-bar active item: works as in Isaac |
-| 297 | Blue Box | Pandora's box | Space-bar active item: works as in Isaac |
-| 298 | Unicorn Stump | Invincible | Space-bar active item: works as in Isaac |
+| 282 | How To Jump | Jump | G-key active item: works as in Isaac |
+| 283 | D100 | Rerolls everything | G-key active item: works as in Isaac |
+| 284 | D4 | Rerolls your items | G-key active item: works as in Isaac |
+| 285 | D10 | Rerolls enemies | G-key active item: works as in Isaac |
+| 286 | Blank Card | Uses your card | G-key active item: works as in Isaac |
+| 287 | Book Of Secrets | Reveals the map | G-key active item: works as in Isaac |
+| 288 | Box Of Spiders | Blue spiders | G-key active item: works as in Isaac |
+| 289 | Red Candle | Throws red flame | G-key active item: works as in Isaac |
+| 290 | The Jar | Stores hearts | G-key active item: works as in Isaac |
+| 291 | Flush | Turns enemies to poop | G-key active item: works as in Isaac |
+| 292 | Satanic Bible | Black heart, devil deal | G-key active item: works as in Isaac |
+| 293 | Head Of Krampus | Brimstone cross | G-key active item: works as in Isaac |
+| 294 | Butter Bean | Knockback fart | G-key active item: works as in Isaac |
+| 295 | Magic Fingers | Damage the room for coins | G-key active item: works as in Isaac |
+| 296 | Converter | Soul hearts into a container | G-key active item: works as in Isaac |
+| 297 | Blue Box | Pandora's box | G-key active item: works as in Isaac |
+| 298 | Unicorn Stump | Invincible | G-key active item: works as in Isaac |
 | 299 | Taurus | Speed builds up | Speed is move speed |
 | 300 | Aries | Ramming damage | Speed is move speed (and contact damage) |
 | 301 | Cancer | Tears up, shot-block chance | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
@@ -354,10 +354,10 @@ reach their autos' reach but not their skillshots.
 | 320 | Bluebabys Only Friend | Controlled fly | Familiar or orbital with its own AI: works as in Isaac (moves with the movement keys) |
 | 321 | Samson's Chains | Ball and chain | Familiar or orbital with its own AI: works as in Isaac |
 | 322 | Mongo Baby | Copies another baby | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
-| 323 | Isaac's Tears | Tear burst | Space-bar active item: works as in Isaac |
-| 324 | Undefined | Teleports to a secret room | Space-bar active item: works as in Isaac |
-| 325 | Scissors | Headless body | Space-bar active item: works as in Isaac |
-| 326 | Breath Of Life | Invincibility hold | Space-bar active item: works as in Isaac |
+| 323 | Isaac's Tears | Tear burst | G-key active item: works as in Isaac |
+| 324 | Undefined | Teleports to a secret room | G-key active item: works as in Isaac |
+| 325 | Scissors | Headless body | G-key active item: works as in Isaac |
+| 326 | Breath Of Life | Invincibility hold | G-key active item: works as in Isaac |
 | 327 | Polaroid | Invincible at half a heart | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 328 | Negative | Damage room at half a heart | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 329 | Ludovico Technique | Controllable tear | Weapon: every auto and ability hit also strikes every enemy close to the target (40% damage) |
@@ -369,7 +369,7 @@ reach their autos' reach but not their skillshots.
 | 335 | Soul | Orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 336 | Dead Onion | Spectral, piercing, range | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (plus Range) |
 | 337 | Broken Watch | Room speed changes | Room or floor effect: works as in Isaac |
-| 338 | Boomerang | Throwable boomerang | Space-bar active item: works as in Isaac |
+| 338 | Boomerang | Throwable boomerang | G-key active item: works as in Isaac |
 | 339 | Safety Pin | Range and shot speed up, black heart | Range is attack reach and how far skillshots fly (plus Shot Speed) |
 | 340 | Caffeine Pill | Speed up, smaller | Speed is move speed |
 | 341 | Torn Photo | Tears and shot speed up | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns (plus Shot Speed) |
@@ -378,17 +378,17 @@ reach their autos' reach but not their skillshots.
 | 344 | Match Book | Bombs | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 345 | Synthoil | Damage and range up | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (and Range) |
 | 346 | Snack | Heart container | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
-| 347 | Diplopia | Duplicates items | Space-bar active item: works as in Isaac |
-| 348 | Placebo | Uses your pill | Space-bar active item: works as in Isaac |
-| 349 | Wooden Nickel | Coin chance | Space-bar active item: works as in Isaac |
+| 347 | Diplopia | Duplicates items | G-key active item: works as in Isaac |
+| 348 | Placebo | Uses your pill | G-key active item: works as in Isaac |
+| 349 | Wooden Nickel | Coin chance | G-key active item: works as in Isaac |
 | 350 | Toxic Shock | Poisons the room | Room or floor effect: works as in Isaac |
-| 351 | Mega Bean | Huge fart | Space-bar active item: works as in Isaac |
-| 352 | Glass Cannon | Huge shot, hurts you | Space-bar active item: works as in Isaac |
+| 351 | Mega Bean | Huge fart | G-key active item: works as in Isaac |
+| 352 | Glass Cannon | Huge shot, hurts you | G-key active item: works as in Isaac |
 | 353 | Bomber Boy | Cross bombs | Bomb modifier: their bombs (D) work as in Isaac |
 | 354 | Crack Jacks | Trinket | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 355 | Mom's Pearls | Range and luck up | Range is attack reach and how far skillshots fly (plus Luck) |
-| 356 | Car Battery | Doubles actives | Space-bar active item: works as in Isaac |
-| 357 | Box Of Friends | Copies familiars | Space-bar active item: works as in Isaac |
+| 356 | Car Battery | Doubles actives | G-key active item: works as in Isaac |
+| 357 | Box Of Friends | Copies familiars | G-key active item: works as in Isaac |
 | 358 | The Wiz | Diagonal double shot | Multi-shot: each extra tear is an extra auto attack bouncing to another enemy near the target at half damage (+1 bounce hit) |
 | 359 | 8 Inch Nails | Damage and knockback | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself (plus Damage) |
 | 360 | Incubus | Shoots your tears | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) (fires the champion's own Isaac tears at 75% damage at their attack rate) |
@@ -413,11 +413,11 @@ reach their autos' reach but not their skillshots.
 | 379 | Pupula Duplex | Wide tears | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect |
 | 380 | Pay To Play | Coins open locks | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 381 | Eden's Blessing | Item next run, tears up | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
-| 382 | Friend Ball | Catch an enemy | Space-bar active item: works as in Isaac |
-| 383 | Tear Detonator | Splits tears | Space-bar active item: works as in Isaac (their point-blank tears are already gone) |
+| 382 | Friend Ball | Catch an enemy | G-key active item: works as in Isaac |
+| 383 | Tear Detonator | Splits tears | G-key active item: works as in Isaac (their point-blank tears are already gone) |
 | 384 | Lil Gurdy | Charging familiar | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 385 | Bumbo | Coin familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 386 | D12 | Rerolls rocks | Space-bar active item: works as in Isaac |
+| 386 | D12 | Rerolls rocks | G-key active item: works as in Isaac |
 | 387 | Censer | Slowing aura | Familiar or orbital with its own AI: works as in Isaac |
 | 388 | Key Bum | Bum familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 389 | Rune Bag | Runes | Familiar or orbital with its own AI: works as in Isaac |
@@ -427,7 +427,7 @@ reach their autos' reach but not their skillshots.
 | 393 | Serpent's Kiss | Poison touch and tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 394 | Marked | Aimed tears | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect |
 | 395 | Tech X | Laser rings | Weapon: every 2nd auto and each ability fires their Tech X ring toward the target |
-| 396 | Ventricle Razor | Portals | Space-bar active item: works as in Isaac |
+| 396 | Ventricle Razor | Portals | G-key active item: works as in Isaac |
 | 397 | Tractor Beam | Tears follow a beam | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect |
 | 398 | God's Flesh | Shrinking tears chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 399 | Maw Of Void | Black ring after shooting | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect (needs Isaac's own tear streaks) |
@@ -437,7 +437,7 @@ reach their autos' reach but not their skillshots.
 | 403 | Spider Mod | Enemy health bars | Familiar or orbital with its own AI: works as in Isaac |
 | 404 | Farting Baby | Farting familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 405 | Gb Bug | Rerolling fly | Familiar or orbital with its own AI: works as in Isaac |
-| 406 | D8 | Rerolls stats | Space-bar active item: works as in Isaac |
+| 406 | D8 | Rerolls stats | G-key active item: works as in Isaac |
 | 407 | Purity | Stat aura | Its stats apply through the League stat mapping (Damage = AD and AP, Tears = attack speed and ability haste, Range = reach, Shot Speed = missile speed, Speed, hearts = HP) |
 | 408 | Athame | Black ring when hurt | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 409 | Empty Vessel | Flight with no red hearts | Movement: works as in Isaac (right-click movement keeps Speed and flight) |
@@ -450,35 +450,35 @@ reach their autos' reach but not their skillshots.
 | 416 | Deep Pockets | Coins | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 417 | Succubus | Damage aura familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 418 | Fruit Cake | Random tear effect per tear | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 419 | Teleport 2 | Teleport to unexplored | Space-bar active item: works as in Isaac |
+| 419 | Teleport 2 | Teleport to unexplored | G-key active item: works as in Isaac |
 | 420 | Black Powder | Pentagram | Familiar or orbital with its own AI: works as in Isaac |
-| 421 | Kidney Bean | Charm fart | Space-bar active item: works as in Isaac |
-| 422 | Glowing Hour Glass | Rewind the room | Space-bar active item: works as in Isaac |
+| 421 | Kidney Bean | Charm fart | G-key active item: works as in Isaac |
+| 422 | Glowing Hour Glass | Rewind the room | G-key active item: works as in Isaac |
 | 423 | Circle Of Protection | Aura that reflects shots | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 424 | Sack Head | Sacks replace pickups | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 425 | Night Light | Slows shots in a cone | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 426 | Obsessed Fan | Follows your path | Familiar or orbital with its own AI: works as in Isaac |
-| 427 | Mine Crafter | Places a TNT | Space-bar active item: works as in Isaac |
+| 427 | Mine Crafter | Places a TNT | G-key active item: works as in Isaac |
 | 428 | Pjs | Heals and soul hearts | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
 | 429 | Head Of The Keeper | Coin chance on hit | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 430 | Papa Fly | Shooting fly | Familiar or orbital with its own AI: works as in Isaac |
 | 431 | Multidimensional Baby | Duplicates tears | Familiar or orbital with its own AI: works as in Isaac (only Isaac's own tears go through it) |
 | 432 | Glitter Bombs | Pickup bombs | Bomb modifier: their bombs (D) work as in Isaac |
 | 433 | My Shadow | Black hearts, charm shadow | Familiar or orbital with its own AI: works as in Isaac |
-| 434 | Jar Of Flies | Stores flies | Space-bar active item: works as in Isaac |
+| 434 | Jar Of Flies | Stores flies | G-key active item: works as in Isaac |
 | 435 | Lil Loki | Four-way shooter | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 436 | Milk | Tears up when hurt | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
-| 437 | D7 | Restart the room | Space-bar active item: works as in Isaac |
+| 437 | D7 | Restart the room | G-key active item: works as in Isaac |
 | 438 | Binky | Tears up, smaller | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
-| 439 | Mom's Box | Trinket | Space-bar active item: works as in Isaac |
-| 440 | Kidney Stone | Builds up, bursts | Space-bar active item: works as in Isaac |
-| 441 | Mega Satans Breath | Huge laser | Space-bar active item: works as in Isaac |
+| 439 | Mom's Box | Trinket | G-key active item: works as in Isaac |
+| 440 | Kidney Stone | Builds up, bursts | G-key active item: works as in Isaac |
+| 441 | Mega Satans Breath | Huge laser | G-key active item: works as in Isaac |
 | 442 | Dark Princess Crown | Tears up at a full heart | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
 | 443 | Apple | Razor tears chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 444 | Lead Pencil | Barrage every 15 tears | Changes only the flight pattern of Isaac's own tears, which the champion doesn't fire: no effect (counts Isaac's own tear shots) |
 | 445 | Dog Tooth | Damage and speed up, finds secrets | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder (plus Speed) |
 | 446 | Dead Tooth | Poison aura while shooting | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 447 | Linger Bean | Poop cloud | Space-bar active item: works as in Isaac |
+| 447 | Linger Bean | Poop cloud | G-key active item: works as in Isaac |
 | 448 | Shard Of Glass | Damage up when hurt, bleed | Damage is the champion's AD, and its bonus is ability power too: autos and every ability hit harder |
 | 449 | Metal Plate | Shot-block chance | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 450 | Eye Of Greed | Coin tear every 20 | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
@@ -506,22 +506,22 @@ reach their autos' reach but not their skillshots.
 | 472 | King Baby | Babies follow it | Familiar or orbital with its own AI: works as in Isaac |
 | 473 | Big Chubby | Big chomper | Familiar or orbital with its own AI: works as in Isaac |
 | 474 | Tonsil | Shot-block familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 475 | Plan C | Kill the room, then die | Space-bar active item: works as in Isaac |
-| 476 | D1 | Duplicate a pickup | Space-bar active item: works as in Isaac |
-| 477 | Void | Absorb actives | Space-bar active item: works as in Isaac |
-| 478 | Pause | Freeze the room | Space-bar active item: works as in Isaac |
-| 479 | Smelter | Absorb trinket | Space-bar active item: works as in Isaac |
-| 480 | Compost | Flies and spiders | Space-bar active item: works as in Isaac |
-| 481 | Dataminer | Random stats, glitched | Space-bar active item: works as in Isaac |
-| 482 | Clicker | Change character | Space-bar active item: works as in Isaac (changing character ends League controls) |
-| 483 | Mama Mega | Bomb the floor | Space-bar active item: works as in Isaac |
-| 484 | Wait What | Shockwave | Space-bar active item: works as in Isaac |
-| 485 | Crooked Penny | Duplicate or lose | Space-bar active item: works as in Isaac |
-| 486 | Dull Razor | Fake hurt | Space-bar active item: works as in Isaac |
-| 487 | Potato Peeler | Containers into meat | Space-bar active item: works as in Isaac |
-| 488 | Metronome | Random item effect | Space-bar active item: works as in Isaac |
-| 489 | Dinf | Choose a die | Space-bar active item: works as in Isaac |
-| 490 | Eden's Soul | Two items | Space-bar active item: works as in Isaac |
+| 475 | Plan C | Kill the room, then die | G-key active item: works as in Isaac |
+| 476 | D1 | Duplicate a pickup | G-key active item: works as in Isaac |
+| 477 | Void | Absorb actives | G-key active item: works as in Isaac |
+| 478 | Pause | Freeze the room | G-key active item: works as in Isaac |
+| 479 | Smelter | Absorb trinket | G-key active item: works as in Isaac |
+| 480 | Compost | Flies and spiders | G-key active item: works as in Isaac |
+| 481 | Dataminer | Random stats, glitched | G-key active item: works as in Isaac |
+| 482 | Clicker | Change character | G-key active item: works as in Isaac (changing character ends League controls) |
+| 483 | Mama Mega | Bomb the floor | G-key active item: works as in Isaac |
+| 484 | Wait What | Shockwave | G-key active item: works as in Isaac |
+| 485 | Crooked Penny | Duplicate or lose | G-key active item: works as in Isaac |
+| 486 | Dull Razor | Fake hurt | G-key active item: works as in Isaac |
+| 487 | Potato Peeler | Containers into meat | G-key active item: works as in Isaac |
+| 488 | Metronome | Random item effect | G-key active item: works as in Isaac |
+| 489 | Dinf | Choose a die | G-key active item: works as in Isaac |
+| 490 | Eden's Soul | Two items | G-key active item: works as in Isaac |
 | 491 | Acid Baby | Pills poison | Familiar or orbital with its own AI: works as in Isaac |
 | 492 | Yo Listen | Finds secrets | Familiar or orbital with its own AI: works as in Isaac |
 | 493 | Adderline | Speed when hurt | Speed is move speed |
@@ -535,39 +535,39 @@ reach their autos' reach but not their skillshots.
 | 501 | Greed's Gullet | HP per coin | Heart containers are League max HP (red hearts heal, soul/black hearts are a shield) |
 | 502 | Large Zit | Creep shots | Familiar or orbital with its own AI: works as in Isaac (fires on its own timer) |
 | 503 | Little Horn | Instant-kill chance | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 504 | Brown Nugget | Shooting poop fly | Space-bar active item: works as in Isaac |
+| 504 | Brown Nugget | Shooting poop fly | G-key active item: works as in Isaac |
 | 505 | Poke Go | Charm an enemy each room | Room or floor effect: works as in Isaac |
 | 506 | Backstabber | Back hits bleed | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 507 | Sharp Straw | Damage room for hearts | Space-bar active item: works as in Isaac |
+| 507 | Sharp Straw | Damage room for hearts | G-key active item: works as in Isaac |
 | 508 | Mom's Razor | Bleeding orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 509 | Bloodshot Eye | Shooting eye | Familiar or orbital with its own AI: works as in Isaac |
-| 510 | Delirious | Friendly boss | Space-bar active item: works as in Isaac |
+| 510 | Delirious | Friendly boss | G-key active item: works as in Isaac |
 | 511 | Angry Fly | Fly attacks | Familiar or orbital with its own AI: works as in Isaac |
-| 512 | Black Hole | Suck enemies | Space-bar active item: works as in Isaac |
+| 512 | Black Hole | Suck enemies | G-key active item: works as in Isaac |
 | 513 | Bozo | Charm and fear aura | Familiar or orbital with its own AI: works as in Isaac |
-| 514 | Broken Modem | Glitches enemies | Space-bar active item: works as in Isaac |
-| 515 | Mystery Gift | Random item | Space-bar active item: works as in Isaac |
-| 516 | Sprinkler | Rotating shooter | Space-bar active item: works as in Isaac |
+| 514 | Broken Modem | Glitches enemies | G-key active item: works as in Isaac |
+| 515 | Mystery Gift | Random item | G-key active item: works as in Isaac |
+| 516 | Sprinkler | Rotating shooter | G-key active item: works as in Isaac |
 | 517 | Fast Bombs | Place bombs fast | Bomb modifier: their bombs (D) work as in Isaac |
 | 518 | Buddy In A Box | Random familiar | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 519 | Lil Delirium | Changing familiar | Familiar or orbital with its own AI: works as in Isaac |
-| 520 | Jumper Cables | Charge on kills | Space-bar active item: works as in Isaac |
+| 520 | Jumper Cables | Charge on kills | G-key active item: works as in Isaac |
 | 521 | Coupon | Free shop item | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
-| 522 | Telekinesis | Hold shots | Space-bar active item: works as in Isaac |
-| 523 | Moving Box | Move pickups | Space-bar active item: works as in Isaac |
+| 522 | Telekinesis | Hold shots | G-key active item: works as in Isaac |
+| 523 | Moving Box | Move pickups | G-key active item: works as in Isaac |
 | 524 | Technology Zero | Tears joined by lasers | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 525 | Leprocy | Shard orbitals | Familiar or orbital with its own AI: works as in Isaac |
 | 526 | Lil Harbingers | Horsemen familiars | Familiar or orbital with its own AI: works as in Isaac |
-| 527 | Mr Me | Helper | Space-bar active item: works as in Isaac |
+| 527 | Mr Me | Helper | G-key active item: works as in Isaac |
 | 528 | Angelic Prism | Splits tears | Familiar or orbital with its own AI: works as in Isaac (only Isaac's own tears go through it) |
 | 529 | Pop | Bubble tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 530 | Death List | Kill-order reward | Room or floor effect: works as in Isaac |
 | 531 | Haemolacria | Bursting blood tears | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 532 | Lachryphagy | Tears feed each other | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
 | 533 | Trisagion | Piercing light beams | Tear effect: every auto (and each enemy an ability hits, every 2/3 s) also takes an invisible point-blank Isaac tear, so Isaac applies ttheir effect itself |
-| 534 | Schoolbag | Second active slot | Space-bar active item: works as in Isaac |
+| 534 | Schoolbag | Second active slot | G-key active item: works as in Isaac |
 | 535 | Blanket | Shield each boss | Damage protection: works as in Isaac (blocked hits cost no League HP) |
-| 536 | Sacrificial Altar | Sacrifice familiars | Space-bar active item: works as in Isaac |
+| 536 | Sacrificial Altar | Sacrifice familiars | G-key active item: works as in Isaac |
 | 537 | Lil Spewer | Creep familiar | Familiar that fires when Isaac fires: it shoots at whatever the champion last hit (3 s) |
 | 538 | Marbles | Trinkets | Pickups, keys, coins, bombs, chests or map: works as in Isaac |
 | 539 | Mystery Egg | Charmed friend | Familiar or orbital with its own AI: works as in Isaac |
@@ -576,11 +576,11 @@ reach their autos' reach but not their skillshots.
 | 542 | Slipped Rib | Shot-block orbital | Familiar or orbital with its own AI: works as in Isaac |
 | 543 | Hallowed Ground | Protective poop | Familiar or orbital with its own AI: works as in Isaac |
 | 544 | Pointy Rib | Stab orbital | Familiar or orbital with its own AI: works as in Isaac |
-| 545 | Book Of The Dead | Bone familiars | Space-bar active item: works as in Isaac |
+| 545 | Book Of The Dead | Bone familiars | G-key active item: works as in Isaac |
 | 546 | Dad's Ring | Petrify ring | Familiar or orbital with its own AI: works as in Isaac |
 | 547 | Divorce Papers | Damage of hurt | Damage protection: works as in Isaac (blocked hits cost no League HP) |
 | 548 | Jaw Bone | Bone familiar | Familiar or orbital with its own AI: works as in Isaac |
 | 549 | Brittle Bones | Tears up on bone heart loss | Tears is attack speed for autos and ability haste for Q/W/E/R cooldowns |
-| 550 | Broken Shovel | Mom's foot | Space-bar active item: works as in Isaac |
-| 551 | Broken Shovel 2 | Shovel piece | Space-bar active item: works as in Isaac |
-| 552 | Mom's Shovel | Dig | Space-bar active item: works as in Isaac |
+| 550 | Broken Shovel | Mom's foot | G-key active item: works as in Isaac |
+| 551 | Broken Shovel 2 | Shovel piece | G-key active item: works as in Isaac |
+| 552 | Mom's Shovel | Dig | G-key active item: works as in Isaac |

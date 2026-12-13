@@ -11,7 +11,7 @@ Status: draft for Ryan to review. Numbers are starting points to tune in play.
 | Q / W / E / R | Abilities, aimed at the cursor (quick cast) | `Input.IsButtonTriggered(Keyboard.KEY_Q, 0)` etc. |
 | S | Stop | Clears the move target |
 | Ctrl + Q/W/E/R | Rank up that ability with a skill point | League's level-up shortcut |
-| Space | Isaac active item (unchanged) | vanilla |
+| G | Isaac active item (Space is League's centre camera) | `ACTION_ITEM` remapped |
 | D | Place bomb (was E) | `MC_INPUT_ACTION` on `ACTION_BOMB`: true only while D is pressed |
 | F | Use card/pill (was Q) | same on `ACTION_PILLCARD` |
 | Left Ctrl | Drop (unchanged) | vanilla |
@@ -162,7 +162,7 @@ Each level gives one skill point; hold **Ctrl + Q/W/E/R** or click the gold arro
 needs level 2n-1). Hovering an ability on the bar shows its tooltip with the current numbers.
 
 ### Actives, batteries, transformations
-- The Space active stays Isaac's item, so you keep both systems.
+- Isaac's active item is on G (Space centres the camera, as in League), so you keep both systems.
 - Battery items (The Battery, 9 Volt, Car Battery) also shorten Aatrox's cooldowns.
 - Transformations keep their vanilla effects. Leviathan also gives R its darkin wings, purely as flavour.
 

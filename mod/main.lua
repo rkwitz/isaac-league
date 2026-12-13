@@ -495,6 +495,9 @@ local REMAP = {
     [ButtonAction.ACTION_BOMB] = Keyboard.KEY_D,
     [ButtonAction.ACTION_PILLCARD] = Keyboard.KEY_F,
     [ButtonAction.ACTION_RESTART] = Keyboard.KEY_BACKSPACE,
+    -- Isaac's active item: Space is League's centre-camera key (hold it), so the active moves to G, next to the
+    -- D / F summoner keys (Ryan, 2026-12-13)
+    [ButtonAction.ACTION_ITEM] = Keyboard.KEY_G,
 }
 
 local function onInputAction(_, entity, hook, action)
