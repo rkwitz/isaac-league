@@ -889,6 +889,11 @@ static std::vector<std::unique_ptr<System>> g_live;
 static int g_next_id = 1;
 static float g_sp = sinf(56 * DEG), g_cp = cosf(56 * DEG);
 static float g_map_ax = 1, g_map_bx = 0, g_map_ay = 1, g_map_by = 0;
+// The room's scroll: where Isaac draws the world's origin (Isaac.WorldToScreen(0, 0), points), sent by Lua (vfxcam)
+// before it places effects and each render. Effects are simulated in points relative to it, so a system and the
+// particles it already emitted stay on their spot in the room while the camera moves; it is added back only when
+// drawing. (They used to live in screen points: Aatrox W's chains slid with the view: Ryan, 2026-12-13.)
+static float g_cam[2] = {0, 0};
 void vfx_set_mapping(float ax, float bx, float ay, float by) { g_map_ax = ax; g_map_bx = bx; g_map_ay = ay; g_map_by = by; }
 
 // The model as last seen (bones, mesh), for effects that ride it
@@ -1396,6 +1401,7 @@ static void fire_event(const AnimEvent& ev) {
 void vfx_frame(const VfxModelFrame& mf, double dt_in) {
     float dt = (float)std::min(std::max(dt_in, 0.0), 0.1);
     g_mf = mf;
+    g_mf.x_pt -= g_cam[0]; g_mf.y_pt -= g_cam[1];   // the model's feet, relative to the room like the effects
     if (mf.pitch_rad > 0) { g_sp = sinf(mf.pitch_rad); g_cp = cosf(mf.pitch_rad); }
     if (mf.valid && mf.pose && mf.joints > 0) {
         int n = std::min(mf.joints, (int)g_joints.size());
@@ -1650,8 +1656,8 @@ static float g_zref_pt = 0;
 static void project(const System& s, const float* w, float* out) {
     float vx = -w[0], vy = w[1], vz = w[2];   // engine -> the renderer's view space: X mirrored
     float xp = vx * s.kpt, yp = (g_sp * vz - g_cp * vy) * s.kpt;
-    out[0] = xp * g_map_ax + g_map_bx;
-    out[1] = yp * g_map_ay + g_map_by;
+    out[0] = (xp + g_cam[0]) * g_map_ax + g_map_bx;
+    out[1] = (yp + g_cam[1]) * g_map_ay + g_map_by;
     out[2] = (g_sp * vy * s.kpt + g_cp * (vz * s.kpt - g_zref_pt)) * g_map_ay;
 }
 
@@ -2158,8 +2164,8 @@ static int l_vfx(lua_State* L) {
     float height = (float)luaL_optnumber(L, 7, 0);
     const char* bone = luaL_optlstring(L, 8, "", nullptr);
     float tx = NAN, ty = 0, th = 0;
-    if (lua_gettop(L) >= 10) { tx = (float)luaL_checknumber(L, 9); ty = (float)luaL_checknumber(L, 10); th = (float)luaL_optnumber(L, 11, 0); }
-    lua_pushnumber(L, vfx_spawn(key, x, y, yaw, scale, flags, height, bone, tx, ty, th));
+    if (lua_gettop(L) >= 10) { tx = (float)luaL_checknumber(L, 9) - g_cam[0]; ty = (float)luaL_checknumber(L, 10) - g_cam[1]; th = (float)luaL_optnumber(L, 11, 0); }
+    lua_pushnumber(L, vfx_spawn(key, x - g_cam[0], y - g_cam[1], yaw, scale, flags, height, bone, tx, ty, th));
     return 1;
 }
 // Lua: IsaacLeagueNative.vfxlink(key, scale, bone, targetBone) -> id: an effect riding the model from one joint to
@@ -2181,8 +2187,14 @@ static int l_vfxlink(lua_State* L) {
 static int l_vfxmove(lua_State* L) {
     int id = (int)luaL_checknumber(L, 1);
     bool tgt = lua_gettop(L) >= 6;
-    vfx_move(id, (float)luaL_checknumber(L, 2), (float)luaL_checknumber(L, 3), (float)luaL_optnumber(L, 4, 0), tgt,
-             tgt ? (float)luaL_checknumber(L, 5) : 0, tgt ? (float)luaL_checknumber(L, 6) : 0);
+    vfx_move(id, (float)luaL_checknumber(L, 2) - g_cam[0], (float)luaL_checknumber(L, 3) - g_cam[1],
+             (float)luaL_optnumber(L, 4, 0), tgt,
+             tgt ? (float)luaL_checknumber(L, 5) - g_cam[0] : 0, tgt ? (float)luaL_checknumber(L, 6) - g_cam[1] : 0);
+    return 0;
+}
+// vfxcam(x, y): Isaac.WorldToScreen(Vector(0, 0)) now (see g_cam)
+static int l_vfxcam(lua_State* L) {
+    g_cam[0] = (float)luaL_checknumber(L, 1); g_cam[1] = (float)luaL_checknumber(L, 2);
     return 0;
 }
 // vfxheight(id, h): League units above the ground (a missile on an arc)
@@ -2195,6 +2207,7 @@ static int l_vfxcount(lua_State* L) { lua_pushnumber(L, (lua_Number)g_live.size(
 void vfx_register(lua_State* L) {
     lua_pushcclosure(L, l_vfx, 0); lua_setfield(L, -2, "vfx");
     lua_pushcclosure(L, l_vfxmove, 0); lua_setfield(L, -2, "vfxmove");
+    lua_pushcclosure(L, l_vfxcam, 0); lua_setfield(L, -2, "vfxcam");
     lua_pushcclosure(L, l_vfxheight, 0); lua_setfield(L, -2, "vfxheight");
     lua_pushcclosure(L, l_vfxlink, 0); lua_setfield(L, -2, "vfxlink");
     lua_pushcclosure(L, l_vfxstop, 0); lua_setfield(L, -2, "vfxstop");

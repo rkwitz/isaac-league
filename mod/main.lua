@@ -930,6 +930,7 @@ function vfx(key, o)
     if not hasVfx() then return nil end
     o = o or {}
     local N = IsaacLeagueNative
+    S.vfxCam()
     local pos = (o.follow and o.follow:Exists()) and o.follow.Position or o.pos or Vector(0, 0)
     local p = Isaac.WorldToScreen(pos)
     local scale = o.model and VFX_MODEL.scale or 1
@@ -966,9 +967,15 @@ local function tickVfx()
     end
 end
 -- each render: keep world-placed effects on their spot (rooms scroll) and on the entities they follow
+-- the room's scroll for the effects (native vfx.cpp g_cam): they stay put in the room while the camera moves
+function S.vfxCam()
+    local N = IsaacLeagueNative
+    if N and N.vfxcam then local o = Isaac.WorldToScreen(Vector(0, 0)); N.vfxcam(o.X, o.Y) end
+end
 local function placeVfx()
     if not hasVfx() then return end
     local N = IsaacLeagueNative
+    S.vfxCam()
     for id, v in pairs(VFX) do
         if v.follow and v.follow:Exists() then v.pos = v.follow.Position end
         if v.height and N.vfxheight then N.vfxheight(id, v.height) end   -- set by a kit flying it on an arc
