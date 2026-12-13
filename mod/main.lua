@@ -5492,7 +5492,11 @@ local function updateLook(player)
     if base == "Walk" then
         rate = (player.Velocity:Length() * 30 / LU) / C.walkCycleSpeed
     end
-    updateModel(player, base == "Walk")
+    -- the 3D model runs whenever he moves, even inside the 2D sprite's attack window (S.attackAnim): moving after the
+    -- shot cancels the attack's follow-through into the run, as in League. Keyed on the sprite's "Walk" alone, a move
+    -- order right after an attack played the attack clip while he moved, so he slid (Miss Fortune; Ryan 2026-12-13).
+    -- Not during the wind-up (S.swing): that shot still lands, so its clip stays.
+    updateModel(player, base == "Walk" or (S.moving and not S.swing and not S.moveLocked))
     look.acc = look.acc + rate
     while look.acc >= 1 do
         look.sprite:Update()
