@@ -912,22 +912,27 @@ static void draw_hud(int w, int h, HDC dc) {
     // (76.9, 76.5), 65.7-71.5 out, from 36 deg (bottom) to -77 deg (top). (The first guess, centred on the portrait,
     // sat high and outside the groove.)
     image("portrait", rx + (72 - 52) * rs, ry + (78 - 52) * rs, 104 * rs, 104 * rs);
-    image("ring", rx, ry, 161 * rs, 167 * rs);
-    // experience: League's purple bar filling the ring's right-hand groove from the bottom up
+    // experience: League's purple bar filling the ring's right-hand groove from the bottom up. Drawn UNDER the ring,
+    // like League, so the ring's own edges frame it: the groove (measured along rays from that centre) is
+    // see-through from 64 to 72.5 out, between 40 deg (bottom, the level badge) and -58 deg (top, the notch). The
+    // strip runs a little past both ends and edges; the ring's opaque gold covers the overshoot. (Drawn over the ring
+    // out to -76.5 deg it ran past the notch at the top and left a dark band beside it: Ryan, 2026-12-13.)
     {
-        float cx = rx + 76.9f * rs, cy = ry + 76.5f * rs, r0 = 66.0f * rs, r1 = 71.2f * rs;
+        float cx = rx + 76.9f * rs, cy = ry + 76.5f * rs, r0 = 63.0f * rs, r1 = 73.5f * rs;
         float frac = std::max(0.0f, std::min(1.0f, g_hud.xp));
-        const float a0 = 35.5f * 3.14159265f / 180, a1 = -76.5f * 3.14159265f / 180;
+        const float a0 = 42.0f * 3.14159265f / 180, a1 = -60.0f * 3.14159265f / 180;
         glDisable(GL_TEXTURE_2D);
         glBegin(GL_TRIANGLE_STRIP);
-        int seg = 48, n = (int)(seg * frac + 0.5f);
-        for (int k = 0; k <= n; k++) {
-            float a = a0 + (a1 - a0) * k / seg;
+        int seg = 48;
+        float end = frac * seg;
+        for (int k = 0; k <= seg && k <= end + 1; k++) {
+            float a = a0 + (a1 - a0) * std::min((float)k, end) / seg;
             glColor4f(0.45f, 0.22f, 0.85f, 0.95f); glVertex2f(cx + cosf(a) * r0, cy + sinf(a) * r0);
             glColor4f(0.75f, 0.5f, 1.0f, 0.95f);   glVertex2f(cx + cosf(a) * r1, cy + sinf(a) * r1);
         }
         glEnd();
     }
+    image("ring", rx, ry, 161 * rs, 167 * rs);
     snprintf(buf, sizeof buf, "%d", g_hud.level);
     text(dc, num, buf, rx + 108.5f * rs, ry + 135 * rs, 1, 1, 1, 1);
 }
