@@ -20,6 +20,8 @@ isaac-league/
     export_hud.py       cuts the HUD pieces, icons and indicator textures into gfx/generated/<champ>_hud.pak
     export_vfx.py       the champion's League particle systems, their textures and meshes into gfx/generated/<champ>_vfx.pak
     export_items.py     League item icons, the inventory frame and gold counter into gfx/generated/league_items.pak
+    export_shop_ui.py   League's item shop art (frame, class and stat filter buttons, panels) into gfx/generated/league_shop.pak
+    gen_shop_tags.py    each shop item's League class bits and stat-filter categories for main.lua's L.TAGS
     champ_info.py       one champion's numbers out of the extracted bins (stats, spells, calculations, effects, sounds)
     champ_lua.py        writes a first mod/champions/<champ>.lua from those numbers (kinds and extras are then hand-finished)
     add_champion.py     runs every asset step for a champion (extract, model, hud, vfx, sounds, players.xml, select)

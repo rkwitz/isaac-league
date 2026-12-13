@@ -501,6 +501,15 @@ local REMAP = {
 }
 
 local function onInputAction(_, entity, hook, action)
+    -- the League shop: Escape closes it instead of pausing, and its search box takes the keyboard while you type
+    if LI and LI.eatPause then
+        local eat = LI.eatPause(action, hook)
+        if eat ~= nil then return eat end
+        if LI.typing() and action > ButtonAction.ACTION_SHOOTDOWN and action ~= ButtonAction.ACTION_FULLSCREEN then
+            if hook == InputHook.GET_ACTION_VALUE then return 0.0 end
+            return false
+        end
+    end
     local player = getPlayer()
     if not isAatrox(player) then return nil end
     local ci = player.ControllerIndex
@@ -6845,16 +6854,227 @@ do
             L.addGold(300, player.Position)
         end
     end
-    -- the shop's tabs, League's tiers; cheapest first inside each
-    L.TABS = { { "Starter", { starter = true, consumable = true } }, { "Basic", { basic = true } }, { "Epic", { epic = true } },
-               { "Boots", { boots = true } }, { "Legendary", { legendary = true } } }
-    for _, tab in ipairs(L.TABS) do
-        local ids = {}
-        for id, it in pairs(ITEMS) do if tab[2][it.tier] then ids[#ids + 1] = id end end
-        table.sort(ids, function(x, y) return ITEMS[x].cost < ITEMS[y].cost or (ITEMS[x].cost == ITEMS[y].cost and x < y) end)
-        tab.ids = ids
+    -- League's shop, laid out as League's All Items page: class buttons on top, stat filters down the left, items grouped
+    -- by tier (League's AllItemGroupDefinitions: epicness 1 Starter, 2 Basic, 4 Epic, 5 Legendary), cheapest first.
+    -- L.TAGS: each item's class bits and stat-filter categories, from items.bin (scripts/gen_shop_tags.py):
+    -- mItemAttributes 1 Fighter, 2 Marksman, 4 Assassin, 8 Tank, 16 Mage, 32 Support; mCategories as League's stat
+    -- filter buttons group them (StatFilterButtonDefinitions in gameplay/itemshop.bin).
+    L.TAGS = {
+        [1001] = { 32, "ms" },
+        [1004] = { 32, "mana" },
+        [1006] = { 8, "hp" },
+        [1011] = { 56, "hp" },
+        [1018] = { 2, "crit" },
+        [1026] = { 16, "ap" },
+        [1027] = { 24, "mana" },
+        [1028] = { 63, "hp" },
+        [1029] = { 63, "armor" },
+        [1031] = { 9, "armor" },
+        [1033] = { 63, "mr" },
+        [1036] = { 7, "ad" },
+        [1037] = { 7, "ad" },
+        [1038] = { 7, "ad" },
+        [1042] = { 7, "as" },
+        [1043] = { 3, "as onhit" },
+        [1052] = { 48, "ap" },
+        [1053] = { 3, "ad vamp" },
+        [1054] = { 31, "hp" },
+        [1055] = { 7, "hp ad vamp" },
+        [1056] = { 16, "hp mana ap" },
+        [1057] = { 41, "mr" },
+        [1058] = { 16, "ap" },
+        [1082] = { 16, "hp ap" },
+        [1083] = { 7, "ad onhit" },
+        [1086] = { 2, "ad as vamp" },
+        [1120] = { 8, "hp mr armor" },
+        [2003] = { 1, "hp" },
+        [2019] = { 7, "armor ad" },
+        [2020] = { 4, "ad ah apen" },
+        [2021] = { 13, "hp ad" },
+        [2022] = { 63, "ah" },
+        [2065] = { 32, "ap mana ah ms" },
+        [2420] = { 16, "armor ap" },
+        [2421] = { 1, "" },
+        [2501] = { 9, "hp ad" },
+        [2502] = { 8, "hp armor ah" },
+        [2503] = { 16, "ap mana ah" },
+        [2504] = { 8, "hp mr" },
+        [2508] = { 16, "ap" },
+        [2510] = { 16, "hp as ap onhit ah" },
+        [2512] = { 2, "crit as ms ah" },
+        [2517] = { 1, "ad vamp ah" },
+        [2522] = { 16, "ap mana ah" },
+        [2523] = { 2, "ad crit" },
+        [2524] = { 40, "hp mr armor as ms ah" },
+        [2525] = { 8, "hp ms ah" },
+        [2526] = { 32, "hp mana" },
+        [3003] = { 16, "ap mana ah" },
+        [3004] = { 7, "ad mana ah onhit" },
+        [3006] = { 3, "as ms" },
+        [3008] = { 0, "vamp ms" },
+        [3009] = { 35, "ms" },
+        [3020] = { 16, "ms mpen" },
+        [3024] = { 40, "armor mana ah" },
+        [3031] = { 2, "crit ad" },
+        [3032] = { 2, "ad crit as" },
+        [3033] = { 2, "ad crit apen" },
+        [3035] = { 6, "apen ad" },
+        [3036] = { 2, "ad crit apen" },
+        [3041] = { 16, "hp ap ms" },
+        [3044] = { 1, "hp ad ms" },
+        [3046] = { 2, "crit as ms" },
+        [3047] = { 13, "armor ms" },
+        [3050] = { 40, "hp mr armor ah" },
+        [3051] = { 3, "ad as" },
+        [3053] = { 1, "hp ad" },
+        [3057] = { 27, "onhit ah" },
+        [3065] = { 8, "hp mr ah" },
+        [3066] = { 41, "hp ms" },
+        [3067] = { 57, "hp ah" },
+        [3068] = { 8, "hp armor ah" },
+        [3070] = { 63, "mana" },
+        [3071] = { 1, "hp ad ah onhit ms apen" },
+        [3072] = { 3, "ad vamp" },
+        [3073] = { 1, "hp ad as ah ms" },
+        [3074] = { 1, "ad vamp ah onhit" },
+        [3075] = { 40, "hp armor" },
+        [3076] = { 40, "armor" },
+        [3077] = { 13, "ad onhit" },
+        [3078] = { 1, "hp ad as ah onhit ms" },
+        [3082] = { 40, "armor" },
+        [3083] = { 8, "hp" },
+        [3084] = { 8, "hp" },
+        [3085] = { 2, "crit as onhit ms" },
+        [3086] = { 2, "crit as ms" },
+        [3087] = { 2, "ad as ap onhit ms" },
+        [3089] = { 16, "ap" },
+        [3091] = { 3, "mr as onhit" },
+        [3094] = { 2, "crit as ms" },
+        [3095] = { 2, "ad crit as ms" },
+        [3100] = { 16, "ap onhit ms ah" },
+        [3102] = { 16, "mr ap" },
+        [3107] = { 32, "ap mana ah" },
+        [3108] = { 48, "ap ah" },
+        [3109] = { 40, "hp armor ah" },
+        [3110] = { 40, "armor mana ah" },
+        [3111] = { 13, "ms mr" },
+        [3113] = { 48, "ms ap" },
+        [3114] = { 32, "mana" },
+        [3115] = { 18, "as ap onhit ah" },
+        [3116] = { 16, "hp ap" },
+        [3118] = { 16, "ap mana ah" },
+        [3119] = { 8, "hp mana ah" },
+        [3123] = { 7, "ad" },
+        [3124] = { 2, "ad as ap onhit" },
+        [3133] = { 7, "ad ah" },
+        [3134] = { 6, "ad apen" },
+        [3135] = { 16, "mpen ap" },
+        [3137] = { 16, "ap mpen ah" },
+        [3139] = { 3, "mr ad vamp ms" },
+        [3140] = { 2, "mr" },
+        [3142] = { 4, "ad ms apen" },
+        [3143] = { 8, "hp armor" },
+        [3144] = { 2, "as" },
+        [3145] = { 16, "ap" },
+        [3146] = { 20, "ad vamp ap" },
+        [3147] = { 16, "hp ap" },
+        [3152] = { 16, "hp ap ah ms" },
+        [3153] = { 3, "ad as vamp onhit" },
+        [3155] = { 7, "ad mr" },
+        [3156] = { 7, "mr ad vamp ah" },
+        [3157] = { 16, "armor ap" },
+        [3158] = { 52, "ms ah" },
+        [3161] = { 1, "hp ad ah" },
+        [3165] = { 48, "hp ap ah" },
+        [3179] = { 4, "ad ah apen" },
+        [3181] = { 1, "hp ad ms" },
+        [3190] = { 40, "hp mr armor ah" },
+        [3211] = { 8, "hp mr" },
+        [3222] = { 32, "hp mana ah" },
+        [3302] = { 3, "ad as onhit mpen apen" },
+        [3504] = { 32, "as ap mana ms" },
+        [3508] = { 2, "ad crit mana ah onhit" },
+        [3742] = { 9, "hp armor ms" },
+        [3748] = { 9, "hp ad onhit" },
+        [3801] = { 8, "hp" },
+        [3802] = { 16, "ap mana ah" },
+        [3803] = { 24, "hp mana" },
+        [3814] = { 4, "hp ad apen" },
+        [3865] = { 40, "hp mana" },
+        [3916] = { 48, "ap" },
+        [4005] = { 48, "ap mana ah" },
+        [4401] = { 8, "hp mr ms" },
+        [4628] = { 16, "ap ah" },
+        [4629] = { 16, "hp ap ms ah" },
+        [4630] = { 16, "mpen ap" },
+        [4632] = { 16, "mr ap" },
+        [4633] = { 16, "hp ap ah vamp" },
+        [4642] = { 32, "ap mana ah" },
+        [4645] = { 16, "ap mpen" },
+        [4646] = { 16, "ap ms mpen" },
+        [6333] = { 1, "armor ad ah" },
+        [6609] = { 5, "hp ad ah" },
+        [6610] = { 1, "hp ad ah" },
+        [6616] = { 32, "ap mana ah" },
+        [6617] = { 32, "hp ap mana ah" },
+        [6620] = { 32, "hp ap mana ah" },
+        [6621] = { 32, "ap mana" },
+        [6631] = { 1, "hp ad as" },
+        [6653] = { 16, "hp ap" },
+        [6655] = { 16, "ap mana ah" },
+        [6657] = { 16, "hp ap mana" },
+        [6660] = { 8, "hp ah" },
+        [6662] = { 9, "hp armor ah onhit" },
+        [6664] = { 8, "hp mr ah" },
+        [6665] = { 8, "hp mr armor" },
+        [6670] = { 2, "ad crit" },
+        [6672] = { 2, "ad as onhit ms" },
+        [6673] = { 2, "ad crit" },
+        [6675] = { 2, "crit as ms" },
+        [6676] = { 6, "ad crit apen" },
+        [6690] = { 7, "ad ms" },
+        [6692] = { 1, "ad ah" },
+        [6694] = { 4, "ad ah apen" },
+        [6695] = { 4, "ad apen" },
+        [6696] = { 4, "ad apen ah" },
+        [6698] = { 4, "ad ah apen" },
+        [6699] = { 4, "ad ah apen" },
+        [8010] = { 16, "hp ap ah mpen" },
+        [8020] = { 40, "hp mr ah" },
+    }
+    L.GROUPS = { { "STARTER", { starter = true, consumable = true } }, { "BASIC", { basic = true } }, { "EPIC", { epic = true, boots = true } },
+                 { "LEGENDARY", { legendary = true } } }
+    -- League's class buttons, left to right (ItemShop_AllButton, _AttackButton ... _UtilityButton); bit 0 = all items
+    L.CLASSES = { { "all", 0, "All Items" }, { "fighter", 1, "Fighter" }, { "marksman", 2, "Marksman" }, { "assassin", 4, "Assassin" },
+                  { "mage", 16, "Mage" }, { "tank", 8, "Tank" }, { "support", 32, "Support" } }
+    -- League's stat filters, top to bottom
+    L.STATF = { { "ad", "Attack Damage" }, { "crit", "Critical Strike" }, { "as", "Attack Speed" }, { "onhit", "On-Hit Effects" },
+                { "apen", "Armor Penetration" }, { "ap", "Ability Power" }, { "mana", "Mana & Regeneration" },
+                { "mpen", "Magic Penetration" }, { "hp", "Health & Regeneration" }, { "armor", "Armor" }, { "mr", "Magic Resist" },
+                { "ah", "Ability Haste" }, { "ms", "Movement" }, { "vamp", "Life Steal & Omnivamp" } }
+    -- League's quick-buy panels (map11.bin ItemShopGameModeData, CLASSIC): boots, and consumables
+    L.QUICK_BOOTS = { 1001, 3020, 3158, 3006, 3111, 3047, 3009, 3008 }
+    L.QUICK_CONS = { 2003, 3340, 2139, 2055, 2031, 3364, 2140, 3363, 2138 }
+    function L.tier(id)
+        local it = ITEMS[id]
+        if id == 1001 then return "basic" end
+        return it.tier
     end
-    L.tab = 1
+    L.cls, L.statOn, L.invert, L.search, L.typing = 1, {}, false, "", false
+    -- does item id pass the class button, the stat filters (any picked one matches, League's OR) and the search text?
+    function L.shows(id)
+        local tag = L.TAGS[id] or { 0, "" }
+        local bit = L.CLASSES[L.cls][2]
+        if bit ~= 0 and (tag[1] & bit) == 0 then return false end
+        local any, hit = false, false
+        for k in pairs(L.statOn) do
+            any = true
+            if (" " .. tag[2] .. " "):find(" " .. k .. " ", 1, true) then hit = true end
+        end
+        if any and not hit then return false end
+        if L.search ~= "" and not ITEMS[id].name:lower():find(L.search, 1, true) then return false end
+        return true
+    end
     -- what each item builds into (League's "Builds into" row)
     L.INTO = {}
     for id, it in pairs(ITEMS) do
@@ -6870,45 +7090,121 @@ do
     -- League buys only at the fountain; the nearest thing in Isaac is a room with no fight going on
     function L.canShop() return game:GetRoom():IsClear() end
     function L.shopSay(msg) L.shopMsg, L.shopMsgT = msg, Isaac.GetFrameCount() end
+    -- League's Undo: every buy and sell since you came to the shop can be taken back, newest first
+    L.undo = {}
+    function L.snapshot()
+        local inv = {}
+        for i, s in ipairs(L.inv) do inv[i] = { id = s.id, cd = s.cd, stacks = s.stacks, paid = s.paid } end
+        table.insert(L.undo, { inv = inv, gold = L.gold, hpItems = LI.itemHp() })
+        if #L.undo > 20 then table.remove(L.undo, 1) end
+    end
+    function L.shopUndo()
+        local u = table.remove(L.undo)
+        if not u then return end
+        local before = LI.itemHp()
+        L.inv, L.gold = u.inv, u.gold
+        LI.changed = true
+        if not kit().hpToAd and LI.itemHp() < before then H.hp = math.max(1, H.hp - (before - LI.itemHp())) end
+        SFX:Play(SoundEffect.SOUND_PAPER_OUT or SoundEffect.SOUND_MENU_FLIP_LIGHT or SoundEffect.SOUND_PENNYPICKUP, 0.6, 0, false, 1.0)
+        log("shop: undo | gold", math.floor(L.gold))
+    end
     function L.shopBuy(id)
         if not id or not ITEMS[id] then return end
         if not L.canShop() then
             log("shop: can't buy", ITEMS[id].name, "while the room has enemies")
             L.shopSay("You can only buy between fights: clear the room first"); return
         end
+        L.snapshot()
         local res = L.buy(id)
-        if res ~= 0 then log("shop: can't buy", ITEMS[id].name, res, "| gold", math.floor(L.gold)) end
+        if res ~= 0 then table.remove(L.undo); log("shop: can't buy", ITEMS[id].name, res, "| gold", math.floor(L.gold)) end
         if res == 0 then
             SFX:Play(SoundEffect.SOUND_PURCHASE or SoundEffect.SOUND_COIN_SLOT, 0.8, 0, false, 1.0)
             L.shopSay(nil)
-        elseif res == "full" then L.shopSay("Inventory full: right-click one of your items to sell it")
+        elseif res == "full" then L.shopSay("Inventory full: sell one of your items first")
         elseif res == "gold" then L.shopSay("Not enough gold") end
+    end
+    function L.shopSell(i)
+        if not (i and L.inv[i]) then return end
+        L.snapshot()
+        L.sell(i)
+        if not L.inv[i] then L.invSel = nil end
     end
     function L.toggleShop()
         L.shopOpen = not L.shopOpen
         L.shopSay(nil)
+        L.typing, L.invSel = false, nil
+        if L.shopOpen then L.undo = {} end
         SFX:Play(SoundEffect.SOUND_PAPER_IN or SoundEffect.SOUND_MENU_FLIP_LIGHT or SoundEffect.SOUND_PENNYPICKUP, 0.5, 0, false, 1.0)
     end
+    function L.closeShop() if L.shopOpen then L.toggleShop() end end
+    -- Escape closes the shop instead of pausing (onInputAction asks this for Isaac's pause / menu-back actions).
+    -- The press that closed it keeps the pause menu shut until Escape is let go.
+    function LI.eatPause(action, hook)
+        if action ~= ButtonAction.ACTION_PAUSE and action ~= ButtonAction.ACTION_MENUBACK then return nil end
+        if L.shopOpen or L.escHeld then
+            if L.shopOpen and Input.IsButtonPressed(Keyboard.KEY_ESCAPE, 0) then L.closeShop(); L.escHeld = true end
+            if hook == InputHook.GET_ACTION_VALUE then return 0.0 end
+            return false
+        end
+        return nil
+    end
+    -- while you type in the shop's search box, keys spell the search instead of casting (onInputAction)
+    function LI.typing() return L.shopOpen and L.typing end
     -- Shop clicks. The window sends back the index of what was clicked; L.shopIdx says what that was:
-    -- { "grid", id } item grid, { "tab", n }, { "tree", id, key } a node of the build tree, { "into", id } builds-into row.
-    -- Click selects (an item from the grid or the builds-into row becomes the tree's root), double-click or right-click buys.
+    -- { "grid", id } an item in the list or a quick-buy panel, { "cls", n } class button, { "stat", key } stat filter,
+    -- { "tree", id, key } a node of the build tree, { "into", id } builds-into row, { "inv", slot } your inventory.
+    -- Click selects (an item becomes the build tree's root), double-click or right-click buys (sells your own items).
     function L.shopPick(e, buy)
         if not e then return end
-        if e[1] == "tab" then L.tab = e[2]; return end
+        if e[1] == "cls" then L.cls = e[2]; return end
+        if e[1] == "stat" then L.statOn[e[2]] = (not L.statOn[e[2]]) or nil; return end
+        if e[1] == "inv" then
+            if buy then L.shopSell(e[2]) else L.invSel = e[2]; local s = L.inv[e[2]]; if s then L.root, L.selKey = s.id, "" end end
+            return
+        end
         if e[1] == "tree" then L.selKey = e[3]
         else L.root, L.selKey = e[2], "" end
         if buy then L.shopBuy(e[2]) end
     end
+    -- Raw keyboard reads for the search box. Everything else in the mod reads keys through Input, which is gated while
+    -- you type so Q W E R, D, F and the item keys don't fire (Afterbirth+ lets mods replace Input's functions; if it
+    -- refuses, typing still works and the log says so).
+    L.rawTriggered, L.rawPressed = Input.IsButtonTriggered, Input.IsButtonPressed
+    local okGate, errGate = pcall(function()
+        Input.IsButtonPressed = function(b, ci) if L.typing and L.shopOpen and b >= 32 and b < 300 then return false end return L.rawPressed(b, ci) end
+        Input.IsButtonTriggered = function(b, ci) if L.typing and L.shopOpen and b >= 32 and b < 300 then return false end return L.rawTriggered(b, ci) end
+    end)
+    if not okGate then log("shop: can't gate keys while typing:", tostring(errGate)) end
+    local TYPE_KEYS = {}
+    for c = 65, 90 do TYPE_KEYS[#TYPE_KEYS + 1] = { c, string.char(c + 32) } end
+    for c = 48, 57 do TYPE_KEYS[#TYPE_KEYS + 1] = { c, string.char(c) } end
+    TYPE_KEYS[#TYPE_KEYS + 1] = { 32, " " }
+    TYPE_KEYS[#TYPE_KEYS + 1] = { 39, "'" }
     function LI.shopInput(player)
-        if Input.IsButtonTriggered(Keyboard.KEY_P, player.ControllerIndex) then L.toggleShop() end
+        if L.escHeld and not Input.IsButtonPressed(Keyboard.KEY_ESCAPE, 0) then L.escHeld = false end
+        if L.shopOpen and not L.escHeld and Input.IsButtonTriggered(Keyboard.KEY_ESCAPE, 0) then L.closeShop(); L.escHeld = true end
+        if L.shopOpen and L.typing then
+            for _, k in ipairs(TYPE_KEYS) do
+                if L.rawTriggered(k[1], 0) and #L.search < 24 then L.search = L.search .. k[2] end
+            end
+            if L.rawTriggered(Keyboard.KEY_BACKSPACE, 0) then L.search = L.search:sub(1, -2) end
+            if L.rawTriggered(Keyboard.KEY_ENTER, 0) then L.typing = false end
+        elseif not L.typing and Input.IsButtonTriggered(Keyboard.KEY_P, player.ControllerIndex) then L.toggleShop() end
         if not (native and native.shopevents) then return end
         local ev = { native.shopevents() }
         for i = 1, #ev - 1, 2 do
             local kind, idx = ev[i], ev[i + 1]
+            if kind ~= 10 and kind ~= 2 and kind ~= 3 then L.typing = false end
             if kind == 1 then L.toggleShop()
-            elseif kind == 5 then L.shopOpen = false
-            elseif L.shopOpen and (kind == 2 or kind == 3) then L.shopPick(L.shopIdx[idx], kind == 3)
-            elseif L.shopOpen and kind == 4 and L.selId then L.shopBuy(L.selId) end
+            elseif kind == 5 then L.closeShop()
+            elseif L.shopOpen and (kind == 2 or kind == 3) then L.typing = false; L.shopPick(L.shopIdx[idx], kind == 3)
+            elseif L.shopOpen and kind == 4 and L.selId then L.shopBuy(L.selId)
+            elseif L.shopOpen and kind == 6 then L.shopSell(L.invSel)
+            elseif L.shopOpen and kind == 7 then L.shopUndo()
+            elseif L.shopOpen and kind == 8 then L.invert = not L.invert
+            elseif L.shopOpen and kind == 9 then L.statOn = {}
+            elseif L.shopOpen and kind == 10 then L.typing = true
+            elseif L.shopOpen and kind == 11 then L.search, L.typing = "", false end
         end
     end
     -- the build tree of L.root, League's layout: the item on top, its recipe underneath, down to the basic items.
@@ -6934,19 +7230,45 @@ do
         node(L.root, 0, -1, "", false)
         if not L.selId then L.selKey, L.selId = "", L.root end
     end
+    function L.gridItem(id, panel)
+        local it, cost = ITEMS[id], L.plan(id)
+        local flags = (cost <= L.gold and 1 or 0) + (L.root == id and 2 or 0) + (L.has(id) and 4 or 0)
+        local line = ">Cost: " .. cost .. (cost ~= it.cost and (" (" .. it.cost .. ", your components count)") or "")
+        L.shopIdx[native.shopitem("item_" .. id, cost, flags, it.name, L.tipBody(id, line), panel or 0)] = { "grid", id }
+    end
     function L.drawShop()
         if not (L.shopOpen and native.shop) then return end
         local msg = L.shopMsg
         if msg and Isaac.GetFrameCount() - (L.shopMsgT or 0) > 150 then msg, L.shopMsg = nil, nil end
         if not msg and not L.canShop() then msg = "Fight going on: you can buy once the room is clear" end
-        native.shop(msg or "")
+        native.shop(msg or "", L.search, L.typing and 1 or 0, (L.invert and 1 or 0) + (#L.undo > 0 and 2 or 0) + (L.invSel and L.inv[L.invSel] and 4 or 0))
         L.shopIdx = {}
-        for n, tab in ipairs(L.TABS) do L.shopIdx[native.shoptab(tab[1], n == L.tab and 1 or 0)] = { "tab", n } end
-        for _, id in ipairs(L.TABS[L.tab].ids) do
-            local it, cost = ITEMS[id], L.plan(id)
-            local flags = (cost <= L.gold and 1 or 0) + (L.root == id and 2 or 0) + (L.has(id) and 4 or 0)
-            local line = ">Cost: " .. cost .. (cost ~= it.cost and (" (" .. it.cost .. ", your components count)") or "")
-            L.shopIdx[native.shopitem("item_" .. id, cost, flags, it.name, L.tipBody(id, line))] = { "grid", id }
+        for n, c in ipairs(L.CLASSES) do L.shopIdx[native.shopfilter(0, n - 1, n == L.cls and 1 or 0, c[3])] = { "cls", n } end
+        for n, f in ipairs(L.STATF) do L.shopIdx[native.shopfilter(1, n - 1, L.statOn[f[1]] and 1 or 0, f[2])] = { "stat", f[1] } end
+        local first, last, step = 1, #L.GROUPS, 1
+        if L.invert then first, last, step = #L.GROUPS, 1, -1 end
+        for g = first, last, step do
+            local grp = L.GROUPS[g]
+            local ids = {}
+            for id, it in pairs(ITEMS) do if grp[2][L.tier(id)] and L.shows(id) then ids[#ids + 1] = id end end
+            table.sort(ids, function(x, y) return ITEMS[x].cost < ITEMS[y].cost or (ITEMS[x].cost == ITEMS[y].cost and x < y) end)
+            if #ids > 0 then
+                native.shopsection(grp[1])
+                for _, id in ipairs(ids) do L.gridItem(id) end
+            end
+        end
+        -- quick-buy panels on the left (only the ones this mod sells)
+        for _, id in ipairs(L.QUICK_CONS) do if ITEMS[id] then L.gridItem(id, 1) end end
+        for _, id in ipairs(L.QUICK_BOOTS) do if ITEMS[id] then L.gridItem(id, 2) end end
+        -- your inventory (League's inventory panel); right-click sells, Sell sells the picked one
+        for i = 1, 6 do
+            local s = L.inv[i]
+            if s then
+                local it = ITEMS[s.id]
+                local back = math.floor(it.cost * (it.sell or 0.7))
+                L.shopIdx[native.shopinv(i - 1, "item_" .. s.id, (L.invSel == i) and 2 or 0, it.stack and s.stacks or 0, it.name,
+                    L.tipBody(s.id, ">Sells for " .. back .. " (right-click)"))] = { "inv", i }
+            end
         end
         if not (L.root and ITEMS[L.root]) then return end
         for _, id in ipairs(L.INTO[L.root] or {}) do
@@ -6957,8 +7279,8 @@ do
         end
         L.drawTree()
         local it, cost = ITEMS[L.selId], L.plan(L.selId)
-        native.shopsel("item_" .. L.selId, it.name, L.tipBody(L.selId, cost ~= it.cost and (">Cost " .. cost .. " (full price " .. it.cost .. ")") or nil),
-            cost, (cost <= L.gold and L.canShop()) and 1 or 0, "")
+        local body = L.tipBody(L.selId, cost ~= it.cost and (">Full price " .. it.cost .. ", your components count") or nil)
+        native.shopsel("item_" .. L.selId, it.name, body, cost, (cost <= L.gold and L.canShop()) and 1 or 0, "")
     end
 
     ------------------------------------------------------------------------------------------------

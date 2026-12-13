@@ -101,6 +101,8 @@ static void load_pak() {
     size_t cut = g_pak_path.find_last_of("/\\");
     std::string dir = cut == std::string::npos ? std::string() : g_pak_path.substr(0, cut + 1);
     load_one(dir + "league_items.pak", "export_items.py");
+    // League's item shop art (scripts/export_shop_ui.py)
+    load_one(dir + "league_shop.pak", "export_shop_ui.py");
     // League's ability indicator textures (tg_<name>, scripts/export_targeting.py), drawn by main.lua through fx()
     load_one(dir + "league_targeting.pak", "export_targeting.py");
     load_marker_mesh(dir + "move_marker.mesh");
@@ -139,9 +141,11 @@ struct WorldTip { bool set = false; float x = 0, y = 0; std::string title, body;
 static WorldTip g_wtip;
 static bool g_lmb_prev = false, g_rmb_prev = false;
 // League shop window, opened from the gold counter. Lua sends its contents every frame it is open.
-// kind: 0 grid item, 1 section header, 2 tab, 3 build-tree node, 4 "builds into" item
-struct ShopEntry { bool header = false; int kind = 0, depth = 0, parent = -1; std::string icon, title, body; int price = 0, flags = 0;
-                  float px[4] = {0, 0, 0, 0}; };
+// kind: 0 list item (panel 0 All Items, 1 consumables quick-buy, 2 boots quick-buy), 1 section header, 2 tab (unused),
+// 3 build-tree node, 4 "builds into" item, 5 filter button (depth 0 class / 1 stat, parent = its index), 6 inventory slot
+// (depth = slot, price = stack count)
+struct ShopEntry { bool header = false; int kind = 0, depth = 0, parent = -1, panel = 0; std::string icon, title, body;
+                  int price = 0, flags = 0; float px[4] = {0, 0, 0, 0}; };
 struct ShopSel { bool set = false; std::string icon, title, body, from; int price = 0, flags = 0; };
 static bool g_shop_set = false, g_shop_vis = false;   // asked for this frame / drawn last frame
 static std::vector<ShopEntry> g_shop;
@@ -240,20 +244,47 @@ static int l_itemtip(lua_State* L) {
 // gold(amount)   League's gold counter under the inventory (the inventory is drawn once this is set)
 static int l_gold(lua_State* L) { g_gold = (int)luaL_checknumber(L, 1); return 0; }
 
-// shop(message)   the shop window is open this frame; message is a line under the grid ("" for none)
-static int l_shop(lua_State* L) { g_shop_set = true; g_shop_msg = luaL_optlstring(L, 1, "", nullptr); return 0; }
+// shop(message, search, typing, flags)   the shop window is open this frame; message is the footer line ("" for none),
+// search the search box's text, typing 1 while it has the keyboard; flags 1 tiers reversed, 2 Undo works, 4 Sell works
+static std::string g_shop_search_in; static int g_shop_typing_in = 0, g_shop_flags_in = 0;
+static int l_shop(lua_State* L) {
+    g_shop_set = true; g_shop_msg = luaL_optlstring(L, 1, "", nullptr);
+    g_shop_search_in = luaL_optlstring(L, 2, "", nullptr);
+    g_shop_typing_in = (int)luaL_optnumber(L, 3, 0); g_shop_flags_in = (int)luaL_optnumber(L, 4, 0);
+    return 0;
+}
+// shopfilter(group, index, selected, name) -> index   a class button (group 0: All, Fighter, Marksman, Assassin, Mage,
+// Tank, Support) or stat filter (group 1, League's top-to-bottom order); clicks arrive as shopevents kind 2
+static int l_shopfilter(lua_State* L) {
+    ShopEntry e; e.kind = 5; e.depth = (int)luaL_checknumber(L, 1); e.parent = (int)luaL_checknumber(L, 2);
+    e.flags = (int)luaL_optnumber(L, 3, 0); e.title = luaL_optlstring(L, 4, "", nullptr);
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
+// shopinv(slot, icon, flags, stacks, title, body) -> index   one of your items in the shop's inventory panel (flags 2 picked)
+static int l_shopinv(lua_State* L) {
+    ShopEntry e; e.kind = 6; e.depth = (int)luaL_checknumber(L, 1); e.icon = luaL_checklstring(L, 2, nullptr);
+    e.flags = (int)luaL_optnumber(L, 3, 0); e.price = (int)luaL_optnumber(L, 4, 0);
+    e.title = luaL_optlstring(L, 5, "", nullptr); e.body = luaL_optlstring(L, 6, "", nullptr);
+    g_shop.push_back(e);
+    lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
+    return 1;
+}
 // shopsection(name)   a header in the item grid; the items after it go under it
 static int l_shopsection(lua_State* L) {
     ShopEntry e; e.header = true; e.title = luaL_checklstring(L, 1, nullptr);
     g_shop.push_back(e);
     return 0;
 }
-// shopitem(icon, price, flags, title, body) -> index used by shopevents. flags: 1 affordable, 2 selected, 4 owned
+// shopitem(icon, price, flags, title, body, panel) -> index used by shopevents. flags: 1 affordable, 2 selected, 4 owned.
+// panel: 0 the All Items list (under the last shopsection), 1 consumables quick-buy, 2 boots quick-buy
 static int l_shopitem(lua_State* L) {
     ShopEntry e;
     e.icon = luaL_checklstring(L, 1, nullptr);
     e.price = (int)luaL_optnumber(L, 2, 0); e.flags = (int)luaL_optnumber(L, 3, 0);
     e.title = luaL_optlstring(L, 4, "", nullptr); e.body = luaL_optlstring(L, 5, "", nullptr);
+    e.panel = (int)luaL_optnumber(L, 6, 0);
     g_shop.push_back(e);
     lua_pushnumber(L, (lua_Number)g_shop.size() - 1);
     return 1;
@@ -297,7 +328,8 @@ static int l_shopsel(lua_State* L) {
     return 0;
 }
 // shopevents() -> kind, index, kind, index, ... clicked since the last call.
-// 1 gold counter (open / close), 2 select item, 3 buy item (right-click), 4 Buy button, 5 close button
+// 1 gold counter (open / close), 2 select item, 3 buy item (right-click), 4 Purchase button, 5 close button, 6 Sell,
+// 7 Undo, 8 reverse tier order, 9 clear stat filters, 10 search box clicked, 11 search cleared, 12 click on nothing
 static int l_shopevents(lua_State* L) {
     int n = (int)g_shop_events.size();
     for (int v : g_shop_events) lua_pushnumber(L, v);
@@ -446,6 +478,8 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_shoptree, 0); lua_setfield(L, -2, "shoptree");
     lua_pushcclosure(L, l_shopinto, 0); lua_setfield(L, -2, "shopinto");
     lua_pushcclosure(L, l_shopevents, 0); lua_setfield(L, -2, "shopevents");
+    lua_pushcclosure(L, l_shopfilter, 0); lua_setfield(L, -2, "shopfilter");
+    lua_pushcclosure(L, l_shopinv, 0); lua_setfield(L, -2, "shopinv");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -682,14 +716,14 @@ void overlay_ground(int w, int h) {
 // Text (GDI bitmap fonts through wglUseFontBitmaps)
 // ------------------------------------------------------------------------------------------------
 struct Font { GLuint base = 0; HFONT font = nullptr; int px = 0; };
-static Font g_fonts[3];   // small labels, numbers, big cooldowns
+static Font g_fonts[6];   // small labels, numbers, big cooldowns; shop small, shop headers (bold), shop titles
 
 static Font& font(HDC dc, int which, int px) {
     Font& f = g_fonts[which];
     if (f.base && f.px == px) return f;
     if (f.base) { glDeleteLists(f.base, 96); DeleteObject(f.font); }
     f.px = px;
-    f.font = CreateFontA(-px, 0, 0, 0, which == 2 ? FW_BOLD : FW_SEMIBOLD, 0, 0, 0, ANSI_CHARSET, OUT_TT_PRECIS,
+    f.font = CreateFontA(-px, 0, 0, 0, (which == 2 || which == 4) ? FW_BOLD : FW_SEMIBOLD, 0, 0, 0, ANSI_CHARSET, OUT_TT_PRECIS,
                          CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Arial");
     HGDIOBJ old = SelectObject(dc, f.font);
     f.base = glGenLists(96);
@@ -1141,47 +1175,53 @@ static void tooltip_box(int w, int h, HDC dc, float cx, float top, const std::st
 }
 
 // ------------------------------------------------------------------------------------------------
-// Shop: League's item shop window. Item grid by section on the left, the selected item's details and Buy on the right.
+// Shop: League's item shop window, on League's own layout. League places every piece of its shop on a 1600x1200 canvas
+// (UI.wad.client clientstates/gameplay/ux/itemshop/uibase, UIRect of each element); the numbers below are those rects,
+// and the art is cut from League's itemshop atlases by scripts/export_shop_ui.py. SX/SY/SK map the canvas to the screen.
 // ------------------------------------------------------------------------------------------------
 static bool inside(const float* r, long x, long y) { return r[2] > 0 && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
-static void frame_box(float x, float y, float bw, float bh, float s, float a = 0.96f) {
-    glDisable(GL_TEXTURE_2D);
-    glColor4f(0.01f, 0.04f, 0.05f, a);
-    rect(x, y, bw, bh);
-    glColor4f(0.72f, 0.6f, 0.33f, 1); glLineWidth(std::max(1.0f, 1.5f * s));
-    glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + bh); glVertex2f(x, y + bh); glEnd();
+static float SK = 1, SOX = 0, SOY = 0;
+static inline float SX(float x) { return SOX + x * SK; }
+static inline float SY(float y) { return SOY + y * SK; }
+static void lrect(float* out, float x, float y, float w, float h) { out[0] = SX(x); out[1] = SY(y); out[2] = w * SK; out[3] = h * SK; }
+static long g_mx = -1, g_my = -1;
+static bool lover(float x, float y, float w, float h) { float r[4]; lrect(r, x, y, w, h); return inside(r, g_mx, g_my); }
+static void spr(const char* name, float x, float y, float w, float h, float a = 1) { image(name, SX(x), SY(y), w * SK, h * SK, a); }
+static void fill(float x, float y, float w, float h, float r, float g, float b, float a) {
+    glDisable(GL_TEXTURE_2D); glColor4f(r, g, b, a); rect(SX(x), SY(y), w * SK, h * SK);
+}
+// League's shop text colours (the HUD_ItemShop font descriptions: Gold1, Gold2, Grey1, Grey2, LightGrey)
+static const float GOLD1[3] = {0.94f, 0.90f, 0.82f}, GOLD2[3] = {0.78f, 0.67f, 0.43f}, GREY1[3] = {0.63f, 0.61f, 0.55f},
+                   GREY2[3] = {0.36f, 0.35f, 0.34f}, LGREY[3] = {0.80f, 0.75f, 0.57f}, RED[3] = {0.91f, 0.33f, 0.28f};
+static void ltext(HDC dc, Font& f, const char* s, float x, float y, int align, const float* c, float a = 1) {
+    text(dc, f, s, SX(x), SY(y), align, c[0], c[1], c[2], a);
 }
 
-static void outline(float x, float y, float bw, float bh, float r, float g, float b, float a, float lw) {
-    glDisable(GL_TEXTURE_2D);
-    glColor4f(r, g, b, a); glLineWidth(lw);
-    glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + bw, y); glVertex2f(x + bw, y + bh); glVertex2f(x, y + bh); glEnd();
-}
+static float g_btn_px[16][4];          // League buttons by the event they send (4 Purchase, 5 close, 6 Sell, 7 Undo, ...)
+static std::string g_shop_search;      // the search box's text
+static int g_shop_typing = 0, g_shop_flags = 0;   // flags: 1 tiers reversed, 2 something to undo, 4 an owned item is picked
+static float g_shop_scroll = 0;        // All Items list scroll, canvas units
+static volatile LONG g_wheel = 0;      // mouse wheel clicks since the last frame (shop_wndproc)
 
-// one item icon with its price under it, League's shop style
-static void shop_icon(HDC dc, Font& small, ShopEntry& e, float x, float y, float sz, float s, long mx, long my, bool price) {
-    e.px[0] = x; e.px[1] = y; e.px[2] = sz; e.px[3] = sz;
-    bool afford = e.flags & 1, sel = e.flags & 2, owned = e.flags & 4, covered = e.flags & 8, hover = inside(e.px, mx, my);
-    if (tex(e.icon.c_str())) image(e.icon.c_str(), x, y, sz, sz, covered ? 0.45f : 1.0f);
-    else { glDisable(GL_TEXTURE_2D); glColor4f(0.2f, 0.2f, 0.2f, 1); rect(x, y, sz, sz); }
-    if (!afford && !owned && !covered) { glDisable(GL_TEXTURE_2D); glColor4f(0, 0, 0, 0.5f); rect(x, y, sz, sz); }
-    float lw = std::max(1.0f, 1.5f * s);
-    if (sel) outline(x - 2 * s, y - 2 * s, sz + 4 * s, sz + 4 * s, 1.0f, 0.85f, 0.4f, 1, std::max(1.0f, 2.5f * s));
-    else if (hover) outline(x - 1, y - 1, sz + 2, sz + 2, 0.95f, 0.95f, 0.9f, 0.9f, lw);
-    else if (owned) outline(x - 1, y - 1, sz + 2, sz + 2, 0.35f, 0.75f, 0.95f, 0.95f, lw);
-    else outline(x, y, sz, sz, 0.45f, 0.38f, 0.22f, 0.8f, std::max(1.0f, s));
-    if (owned) {   // League: a small check on items you already have
-        glDisable(GL_TEXTURE_2D); glColor4f(0.35f, 0.8f, 1.0f, 1); glLineWidth(std::max(1.5f, 2.5f * s));
-        glBegin(GL_LINE_STRIP);
-        glVertex2f(x + sz - 13 * s, y + 7 * s); glVertex2f(x + sz - 9 * s, y + 11 * s); glVertex2f(x + sz - 3 * s, y + 3 * s);
-        glEnd();
-    }
+// one item: League's 44 frame round a 40 icon, its price under it, the hover / selected glow round both.
+// (x, y) is the frame's corner on the canvas; sz is the frame size (44 in League's lists)
+static void shop_item(HDC dc, Font& f, ShopEntry& e, float x, float y, float sz, bool price) {
+    float in = sz * 40 / 44, pad = (sz - in) / 2;
+    lrect(e.px, x, y, sz, sz + (price ? 20 : 0));
+    bool afford = e.flags & 1, sel = e.flags & 2, owned = e.flags & 4, covered = e.flags & 8, hover = inside(e.px, g_mx, g_my);
+    float gs = sz / 44;
+    if (sel && price) spr("shop_sel", x - 4 * gs, y - 5 * gs, 52 * gs, 74 * gs);
+    else if (hover && price) spr("shop_hover", x - 4 * gs, y - 5 * gs, 52 * gs, 74 * gs);
+    if (tex(e.icon.c_str())) spr(e.icon.c_str(), x + pad, y + pad, in, in, covered ? 0.45f : 1.0f);
+    else fill(x + pad, y + pad, in, in, 0.15f, 0.15f, 0.15f, 1);
+    spr(hover || sel ? "shop_frame_h" : "shop_frame", x, y, sz, sz);
+    if (!afford && !owned && !covered) spr("shop_nobuy", x, y, sz, sz);
+    if (owned) spr("shop_owned", x + 9 * gs, y + 12 * gs, 26 * gs, 21 * gs);
     if (!price) return;
     char buf[16];
-    if (owned || covered) snprintf(buf, sizeof buf, "owned"); else snprintf(buf, sizeof buf, "%d", e.price);
-    text(dc, small, buf, x + sz / 2, y + sz + 8 * s, 1, owned || covered ? 0.45f : (afford ? 1.0f : 0.6f),
-         owned || covered ? 0.75f : (afford ? 0.86f : 0.55f), owned || covered ? 0.95f : (afford ? 0.42f : 0.5f));
+    snprintf(buf, sizeof buf, "%d", e.price);
+    ltext(dc, f, buf, x + sz / 2, y + sz + 12 * gs, 1, owned || covered ? GREY1 : (sel ? GOLD1 : (afford ? GOLD2 : GREY2)));
 }
 
 // leaves under a tree node (its width in the layout)
@@ -1190,167 +1230,267 @@ static int tree_leaves(int idx) {
     for (size_t i = 0; i < g_shop.size(); i++) if (g_shop[i].kind == 3 && g_shop[i].parent == idx) n += tree_leaves((int)i);
     return std::max(1, n);
 }
-static void tree_place(int idx, float left, float width, float top, float row, float sz, float s) {
+// lays the tree out on the canvas: e.px temporarily holds canvas x, y of each node's frame
+static void tree_place(int idx, float left, float width, float top, float row, float sz) {
     ShopEntry& e = g_shop[idx];
-    e.px[0] = left + width / 2 - sz / 2; e.px[1] = top + e.depth * row; e.px[2] = sz; e.px[3] = sz;
+    e.px[0] = left + width / 2 - sz / 2; e.px[1] = top + e.depth * row;
     float x = left;
     int total = tree_leaves(idx);
     for (size_t i = 0; i < g_shop.size(); i++) {
         if (g_shop[i].kind != 3 || g_shop[i].parent != idx) continue;
         float w = width * tree_leaves((int)i) / total;
-        tree_place((int)i, x, w, top, row, sz, s);
+        tree_place((int)i, x, w, top, row, sz);
         x += w;
     }
 }
 
+// League's class buttons (ItemShop_TabView_AllItems/filter): icon rect, click region x / width, underline x
+struct ClsBtn { const char* name; float ix, iy, iw, ih, rx, rw, ux; };
+static const ClsBtn CLS[7] = {
+    {"all", 292, 305, 22, 22, 278, 49, 289}, {"fighter", 386, 302, 24, 26, 375, 48, 385},
+    {"marksman", 433, 304, 28, 23, 423, 48, 433}, {"assassin", 483, 304, 24, 21, 471, 48, 481},
+    {"mage", 531, 305, 24, 22, 519, 48, 529}, {"tank", 582, 302, 18, 25, 567, 48, 577},
+    {"support", 626, 305, 26, 22, 615, 50, 625}};
+// League's stat filters (statfilters/*Btn): icon rect and click region top / height (x 274, width 55)
+struct StatBtn { const char* name; float ix, iy, iw, ih, ry, rh; };
+static const StatBtn STAT[14] = {
+    {"ad", 291, 399, 18, 18, 390, 34}, {"crit", 294, 432, 16, 16, 424, 32}, {"as", 292, 463, 18, 18, 456, 32},
+    {"onhit", 291, 495, 21, 18, 488, 32}, {"apen", 292, 527, 18, 18, 520, 37}, {"ap", 291, 572, 20, 20, 562, 36},
+    {"mana", 294, 605, 14, 18, 598, 32}, {"mpen", 292, 637, 18, 18, 630, 36}, {"hp", 291, 681, 20, 18, 671, 35},
+    {"armor", 292, 713, 18, 18, 706, 32}, {"mr", 292, 745, 18, 18, 738, 37}, {"ah", 292, 790, 18, 18, 780, 35},
+    {"ms", 292, 822, 18, 18, 815, 32}, {"vamp", 291, 856, 20, 15, 847, 39}};
+// quick-buy panel slots (ItemShop_ConsumablesPanel / _BootsPanel Slots), in League's slot order; the first column
+// (x 213) shows while the panel is closed
+static const float CONS_SLOT[12][2] = {{214, 254}, {213, 330}, {213, 406}, {213, 482}, {156, 254}, {157, 330},
+                                       {157, 406}, {101, 254}, {101, 330}, {101, 406}, {157, 482}, {101, 482}};
+static const float BOOT_SLOT[9][2] = {{213, 594}, {213, 670}, {213, 746}, {157, 594}, {157, 670}, {157, 746},
+                                      {101, 594}, {101, 670}, {101, 746}};
+static const float INV_SLOT[6][2] = {{104, 850}, {142, 850}, {180, 850}, {104, 888}, {142, 888}, {180, 888}};
+
+// a League button: background in four states, label on top. Returns its pixel rect in g_btn_px[ev].
+static void shop_button(HDC dc, Font& f, int ev, const char* base, float x, float y, float w, float h, bool on,
+                        const char* label) {
+    lrect(g_btn_px[ev], x, y, w, h);
+    bool hov = on && inside(g_btn_px[ev], g_mx, g_my);
+    bool down = hov && (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000);
+    std::string n = base;
+    if (!on) n = std::string(base == std::string("shop_buy") ? "shop_buy" : "shop_btn") + "_d";
+    else if (down) n += base == std::string("shop_undo") ? "_h" : "_c";
+    else if (hov) n += "_h";
+    spr(n.c_str(), x, y, w, h);
+    if (!on) g_btn_px[ev][2] = 0;
+    ltext(dc, f, label, x + w / 2, y + h / 2, 1, on ? (hov ? GOLD1 : GOLD2) : GREY2);
+}
+
 static void draw_shop(int w, int h, HDC dc) {
+    for (auto& b : g_btn_px) b[2] = 0;
     g_shop_px[2] = g_buy_px[2] = g_close_px[2] = 0;
     for (auto& e : g_shop) e.px[2] = 0;
+    LONG wheel = InterlockedExchange(&g_wheel, 0);
     if (!g_shop_set) return;
     g_shop_vis = true;
-    float s = hud_scale(w, h);
     float top = hud_top(w, h);
-    const int COLS = 12;
-    float pad = 12 * s, cell = 50 * s, icon = 40 * s, row = 60 * s, head = 24 * s, titleh = 34 * s, tabh = 28 * s, foot = 28 * s;
-    float gridw = COLS * cell, detw = 330 * s;
-    // grid height for the tab on show
-    float gh = 0; int n = 0;
-    for (size_t i = 0; i <= g_shop.size(); i++) {
-        bool end = i == g_shop.size() || g_shop[i].header;
-        if (!end && g_shop[i].kind != 0) continue;
-        if (end) { if (n) gh += ((n + COLS - 1) / COLS) * row; n = 0; if (i < g_shop.size()) gh += head; }
-        else n++;
-    }
-    float deth = 470 * s;
-    float bh = titleh + tabh + std::max(gh, deth) + foot + pad;
-    float fit = std::min(1.0f, (top - 8) / bh);
-    if (fit < 1) { row *= fit; head *= fit; cell *= fit; icon *= fit; gridw = COLS * cell; deth *= fit; bh = titleh + tabh + std::max(gh * fit, deth) + foot + pad; }
-    float bw = pad * 3 + gridw + detw;
-    float x0 = std::max(4.0f, (w - bw) / 2), y0 = std::max(4.0f, (top - bh) / 2);
-    g_shop_px[0] = x0; g_shop_px[1] = y0; g_shop_px[2] = bw; g_shop_px[3] = bh;
-    frame_box(x0, y0, bw, bh, s);
-    Font& title = font(dc, 1, std::max(10, (int)(16 * s)));
-    Font& small = font(dc, 0, std::max(9, (int)(13 * s)));
-    POINT mp; long mx = -1, my = -1;
-    if (g_wnd && GetCursorPos(&mp) && ScreenToClient(g_wnd, &mp)) { mx = mp.x; my = mp.y; }
+    // League's canvas: the window spans x 58 (side panels) .. 1352 and y 175 .. 959
+    SK = std::min(h / 1200.0f * 1.1f, std::min((top - 8) / 784.0f, (w - 8) / 1294.0f));
+    SOX = (w - 1294 * SK) / 2 - 58 * SK;
+    SOY = std::max(4.0f, (top - 784 * SK) / 2) - 175 * SK;
+    lrect(g_shop_px, 58, 175, 1294, 784);
+    POINT mp;
+    g_mx = g_my = -1;
+    if (g_wnd && GetCursorPos(&mp) && ScreenToClient(g_wnd, &mp)) { g_mx = mp.x; g_my = mp.y; }
+    Font& small = font(dc, 3, std::max(9, (int)(13 * SK)));
+    Font& head = font(dc, 4, std::max(10, (int)(15 * SK)));
+    Font& mid = font(dc, 5, std::max(10, (int)(16 * SK)));
 
-    text(dc, title, "Shop", x0 + pad, y0 + titleh / 2 + 2 * s, 0, 0.96f, 0.86f, 0.55f);
-    char gbuf[32]; snprintf(gbuf, sizeof gbuf, "%d gold", std::max(0, g_gold));
-    text(dc, title, gbuf, x0 + pad + gridw, y0 + titleh / 2 + 2 * s, 2, 1.0f, 0.86f, 0.42f);
-    float cs = 22 * s, cx = x0 + bw - cs - 8 * s, cy = y0 + 6 * s;
-    g_close_px[0] = cx; g_close_px[1] = cy; g_close_px[2] = cs; g_close_px[3] = cs;
-    bool cover = inside(g_close_px, mx, my);
-    glDisable(GL_TEXTURE_2D);
-    glColor4f(0.85f, 0.75f, 0.5f, cover ? 1.0f : 0.7f); glLineWidth(std::max(1.0f, 2 * s));
-    glBegin(GL_LINES);
-    glVertex2f(cx + 5 * s, cy + 5 * s); glVertex2f(cx + cs - 5 * s, cy + cs - 5 * s);
-    glVertex2f(cx + cs - 5 * s, cy + 5 * s); glVertex2f(cx + 5 * s, cy + cs - 5 * s);
-    glEnd();
-
-    // tabs
-    float gx = x0 + pad, tx = gx, ty = y0 + titleh;
+    // side panels first (League layer 500, under the window): consumables, boots, inventory. Hover opens one.
+    int ncons = 0, nboot = 0;
+    for (auto& e : g_shop) if (e.kind == 0 && !e.header) { if (e.panel == 1) ncons++; if (e.panel == 2) nboot++; }
+    bool consOpen = lover(58, 219, 223, 345), bootOpen = !consOpen && lover(58, 567, 223, 275);
+    spr(consOpen ? "shop_cons_o" : "shop_cons", consOpen ? 80.f : 184.f, 234, consOpen ? 191.f : 87.f, 332);
+    spr(bootOpen ? "shop_boots_o" : "shop_boots", bootOpen ? 81.f : 184.f, 574, bootOpen ? 190.f : 87.f, 256);
+    spr("shop_inv_o", 81, 838, 190, 96);
+    int ci = 0, bi = 0;
     for (auto& e : g_shop) {
-        if (e.kind != 2) continue;
-        float tw = text_width(dc, small, e.title.c_str()) + 22 * s, th = tabh - 6 * s;
-        e.px[0] = tx; e.px[1] = ty; e.px[2] = tw; e.px[3] = th;
-        bool act = e.flags & 2, hov = inside(e.px, mx, my);
-        glDisable(GL_TEXTURE_2D);
-        glColor4f(act ? 0.2f : 0.05f, act ? 0.17f : 0.1f, act ? 0.09f : 0.11f, 0.95f);
-        rect(tx, ty, tw, th);
-        outline(tx, ty, tw, th, 0.72f, 0.6f, 0.33f, act || hov ? 1.0f : 0.45f, std::max(1.0f, s));
-        text(dc, small, e.title.c_str(), tx + tw / 2, ty + th / 2, 1, act ? 1.0f : 0.8f, act ? 0.9f : 0.78f, act ? 0.6f : 0.7f);
-        tx += tw + 4 * s;
+        if (e.kind != 0 || e.header || e.panel == 0) continue;
+        if (e.panel == 1) {
+            int i = ci++;
+            if (i >= 12 || (!consOpen && i >= 4)) continue;
+            shop_item(dc, small, e, CONS_SLOT[i][0] - 2, CONS_SLOT[i][1] - 2, 44, true);
+        } else {
+            int i = bi++;
+            if (i >= 9 || (!bootOpen && i >= 3)) continue;
+            shop_item(dc, small, e, BOOT_SLOT[i][0] - 2, BOOT_SLOT[i][1] - 2, 44, true);
+        }
+    }
+    for (auto& e : g_shop) {
+        if (e.kind != 6 || e.depth < 0 || e.depth > 5) continue;
+        float x = INV_SLOT[e.depth][0], y = INV_SLOT[e.depth][1];
+        lrect(e.px, x, y, 32, 32);
+        bool hov = inside(e.px, g_mx, g_my);
+        if (tex(e.icon.c_str())) spr(e.icon.c_str(), x, y, 32, 32);
+        spr(hov || (e.flags & 2) ? "shop_frame_h" : "shop_frame", x - 2, y - 2, 36, 36);
+        if (e.flags & 2) spr("shop_sel", x - 5, y - 5, 42, 42);
+        if (e.price > 1) { char b[8]; snprintf(b, sizeof b, "%d", e.price); ltext(dc, small, b, x + 29, y + 26, 2, GOLD1); }
     }
 
-    // grid
-    float y = ty + tabh;
+    // the window: League's nine-slice backdrop, the list and build-tree backdrops, key lines
+    spr("shop_bd_tl", 261, 175, 54, 73); spr("shop_bd_t", 315, 175, 983, 73); spr("shop_bd_tr", 1298, 175, 54, 73);
+    spr("shop_bd_l", 261, 248, 54, 638); spr("shop_bd_c", 315, 248, 983, 638); spr("shop_bd_r", 1298, 248, 54, 638);
+    spr("shop_bd_bl", 261, 886, 54, 73); spr("shop_bd_b", 315, 886, 983, 73); spr("shop_bd_br", 1298, 886, 54, 73);
+    spr("shop_listbg", 274, 343, 649, 545);
+    spr("shop_treebg", 924, 188, 415, 446);
+    spr("shop_detbg", 925, 742, 413, 201);
+    spr("shop_kl_tabs", 273, 235, 649, 2); spr("shop_kl_h", 273, 342, 649, 1); spr("shop_kl_h", 273, 888, 649, 1);
+    spr("shop_kl_v", 922, 188, 1, 758); spr("shop_kl_det", 940, 290, 382, 1); spr("shop_kl_detb", 923, 670, 415, 1);
+    spr("shop_kl_det", 939, 740, 383, 1); spr("shop_kl_stat", 328, 343, 1, 545);
+
+    // tab (this mod has League's All Items page only) and the close button
+    spr("shop_tab", 273, 188, 215, 49);
+    ltext(dc, mid, "ALL ITEMS", 380, 213, 1, GOLD1);
+    lrect(g_close_px, 1305, 194, 28, 28);
+    bool cov = inside(g_close_px, g_mx, g_my);
+    spr(cov ? "shop_close_h" : "shop_close", 1311, 200, 16, 16);
+
+    // search bar: click it to type (Lua reads the keys), the x clears it
+    spr("shop_sb_l", 283, 254, 4, 36); spr("shop_sb_c", 287, 254, 622, 36); spr("shop_sb_r", 909, 254, 4, 36);
+    spr("shop_sb_icon", 295, 265, 16, 16);
+    lrect(g_btn_px[10], 283, 254, 630, 36);
+    std::string shown = g_shop_search;
+    if (g_shop_typing && (GetTickCount() / 500) % 2) shown += "|";
+    if (shown.empty() && !g_shop_typing) ltext(dc, mid, "Search", 319, 273, 0, GREY2);
+    else ltext(dc, mid, shown.c_str(), 319, 273, 0, GOLD1);
+    if (!g_shop_search.empty()) { spr("shop_close", 889, 266, 12, 12); lrect(g_btn_px[11], 885, 262, 20, 20); }
+
+    // class buttons (All, Fighter, Marksman, Assassin, Mage, Tank, Support) and the reverse-order button
+    bool anyStat = false;
+    for (auto& e : g_shop) if (e.kind == 5 && e.depth == 1 && (e.flags & 1)) anyStat = true;
+    for (auto& e : g_shop) {
+        if (e.kind != 5) continue;
+        if (e.depth == 0 && e.parent >= 0 && e.parent < 7) {
+            const ClsBtn& b = CLS[e.parent];
+            lrect(e.px, b.rx, 292, b.rw, 50);
+            bool sel = e.flags & 1, hov = inside(e.px, g_mx, g_my);
+            std::string n = std::string("shop_f_") + b.name + (sel ? "_s" : (hov ? "_h" : ""));
+            spr(n.c_str(), b.ix, b.iy, b.iw, b.ih);
+            if (sel) spr("shop_f_line", b.ux, 338, 28, 4);
+        } else if (e.depth == 1 && e.parent >= 0 && e.parent < 14) {
+            const StatBtn& b = STAT[e.parent];
+            lrect(e.px, 274, b.ry, 55, b.rh);
+            bool sel = e.flags & 1, hov = inside(e.px, g_mx, g_my);
+            if (hov && !sel) spr("shop_s_hov", 295, b.iy - 26, 34, 70);
+            if (sel) spr("shop_s_sel", 295, b.iy - 7, 34, 32);
+            std::string n = std::string("shop_st_") + b.name + (sel ? "_s" : (hov ? "_h" : (anyStat ? "_i" : "")));
+            spr(n.c_str(), b.ix, b.iy, b.iw, b.ih);
+        }
+    }
+    lrect(g_btn_px[8], 878, 298, 36, 36);
+    spr((g_shop_flags & 1) ? "shop_invert_c" : (inside(g_btn_px[8], g_mx, g_my) ? "shop_invert_h" : "shop_invert"), 878, 298, 36, 36);
+    if (anyStat) {
+        lrect(g_btn_px[9], 287, 353, 32, 32);
+        spr(inside(g_btn_px[9], g_mx, g_my) ? "shop_s_clear_h" : "shop_s_clear", 287, 353, 32, 32);
+    } else spr("shop_s_clear", 287, 353, 32, 32, 0.35f);
+
+    // the All Items list: tier headers, ten items a row (cells 57 x 76), scrolled by the mouse wheel or the bar
+    const float LX = 337, LY = 350, LBOT = 888, ROW = 76, CELL = 57, HEAD = 31;
+    const int COLS = 10;
+    float content = 0;
+    {
+        int n = 0;
+        for (size_t i = 0; i <= g_shop.size(); i++) {
+            bool end = i == g_shop.size() || g_shop[i].header;
+            if (!end && (g_shop[i].kind != 0 || g_shop[i].panel != 0)) continue;
+            if (end) { if (n) content += ((n + COLS - 1) / COLS) * ROW + 6; n = 0; if (i < g_shop.size()) content += HEAD; }
+            else n++;
+        }
+    }
+    float view = LBOT - LY - 4, maxs = std::max(0.0f, content - view);
+    if (wheel && lover(274, 343, 649, 545)) g_shop_scroll -= wheel / 120.0f * ROW;
+    g_shop_scroll = std::max(0.0f, std::min(maxs, g_shop_scroll));
+    glEnable(GL_SCISSOR_TEST);
+    glScissor((GLint)SX(330), (GLint)(h - SY(LBOT)), (GLsizei)(592 * SK), (GLsizei)((LBOT - 345) * SK));
+    float y = LY - g_shop_scroll;
     int col = 0;
+    bool anyItem = false;
     for (auto& e : g_shop) {
         if (e.header) {
-            if (col) { y += row; col = 0; }
-            text(dc, small, e.title.c_str(), gx, y + head * 0.55f, 0, 0.78f, 0.72f, 0.55f);
-            glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.35f);
-            rect(gx, y + head - 3 * s, gridw - 8 * s, std::max(1.0f, s));
-            y += head;
+            if (col) { y += ROW + 6; col = 0; }
+            if (y + HEAD > LY - 40 && y < LBOT) ltext(dc, head, e.title.c_str(), 343, y + 15, 0, LGREY);
+            y += HEAD;
             continue;
         }
-        if (e.kind != 0) continue;
-        float isz = std::min(icon, row - 20 * s);
-        shop_icon(dc, small, e, gx + col * cell, y + 2 * s, isz, s, mx, my, true);
-        if (++col == COLS) { col = 0; y += row; }
+        if (e.kind != 0 || e.panel != 0) continue;
+        anyItem = true;
+        float cx = LX + col * CELL, cy = y;
+        if (cy + ROW > LY - 10 && cy < LBOT) {
+            shop_item(dc, small, e, cx + 6, cy + 6, 44, true);
+            // clicks only where the item shows inside the list
+            float r0 = std::max(e.px[1], SY(LY - 6)), r1 = std::min(e.px[1] + e.px[3], SY(LBOT));
+            if (r1 <= r0) e.px[2] = 0; else { e.px[1] = r0; e.px[3] = r1 - r0; }
+        }
+        if (++col == COLS) { col = 0; y += ROW; }
     }
-    if (!g_shop_msg.empty())
-        text(dc, small, g_shop_msg.c_str(), gx, y0 + bh - foot / 2 - 2 * s, 0, 1.0f, 0.55f, 0.45f);
-    else
-        text(dc, small, "Click: select   Double-click or right-click: buy   Right-click your items: sell", gx, y0 + bh - foot / 2 - 2 * s,
-             0, 0.6f, 0.62f, 0.6f);
+    glDisable(GL_SCISSOR_TEST);
+    if (!anyItem) ltext(dc, mid, "No items match", 625, 420, 1, GREY1);
+    if (maxs > 0) spr("shop_slider", 910, 352 + (LBOT - 352 - 44) * (g_shop_scroll / maxs), 6, 40);
 
-    // details: builds into, the build tree, the description, Buy
-    float dx = x0 + pad * 2 + gridw, dy = y0 + titleh, dw = detw, dh = bh - titleh - foot;
-    glDisable(GL_TEXTURE_2D); glColor4f(0.03f, 0.08f, 0.09f, 0.9f); rect(dx, dy, dw, dh);
-    float p = 10 * s;
-    bool any_tree = false;
-    for (auto& e : g_shop) if (e.kind == 3) any_tree = true;
-    if (!any_tree) { text(dc, small, "Pick an item", dx + dw / 2, dy + dh / 2, 1, 0.6f, 0.62f, 0.6f); return; }
-    float ly = dy + p;
-    // builds into
+    // footer: Sell, Undo, your gold, and the shop's message line
+    shop_button(dc, mid, 6, "shop_btn", 285, 900, 104, 34, (g_shop_flags & 4) != 0, "SELL");
+    shop_button(dc, mid, 7, "shop_undo", 397, 900, 104, 34, (g_shop_flags & 2) != 0, "UNDO");
+    spr("shop_gold", 524, 910, 16, 14);
+    char gbuf[32]; snprintf(gbuf, sizeof gbuf, "%d", std::max(0, g_gold));
+    Font& big = font(dc, 1, std::max(10, (int)(18 * SK)));
+    ltext(dc, big, gbuf, 546, 917, 0, GOLD2);
+    if (!g_shop_msg.empty()) ltext(dc, small, g_shop_msg.c_str(), 640, 917, 0, RED);
+    else ltext(dc, small, "Right-click or double-click: buy. Esc: close", 640, 917, 0, GREY2);
+
+    // right side: builds into, the build tree, Purchase, the picked item's details
+    ltext(dc, mid, "BUILDS INTO", 944, 218, 0, LGREY);
     int ninto = 0;
-    for (auto& e : g_shop) if (e.kind == 4) ninto++;
-    if (ninto) {
-        text(dc, small, "Builds into", dx + p, ly + 6 * s, 0, 0.7f, 0.68f, 0.6f);
-        ly += 15 * s;
-        float isz = std::min(30 * s, (dw - 2 * p) / ninto - 4 * s), ix = dx + p;
-        for (auto& e : g_shop) if (e.kind == 4) { shop_icon(dc, small, e, ix, ly, isz, s, mx, my, false); ix += isz + 4 * s; }
-        ly += isz + 10 * s;
-    }
-    glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.35f); rect(dx + p, ly, dw - 2 * p, std::max(1.0f, s));
-    ly += 8 * s;
-    // tree: root on top, components underneath joined by lines
-    int depth = 0, root = -1;
-    for (size_t i = 0; i < g_shop.size(); i++) if (g_shop[i].kind == 3) { depth = std::max(depth, g_shop[i].depth); if (g_shop[i].parent < 0 && root < 0) root = (int)i; }
-    float tsz = 40 * s, trow = 62 * s;
-    float leaves = (float)tree_leaves(root);
-    tsz = std::min(tsz, (dw - 2 * p) / leaves - 6 * s);
-    tree_place(root, dx + p, dw - 2 * p, ly, trow, tsz, s);
-    glDisable(GL_TEXTURE_2D); glColor4f(0.72f, 0.6f, 0.33f, 0.8f); glLineWidth(std::max(1.0f, 1.5f * s));
-    glBegin(GL_LINES);
     for (auto& e : g_shop) {
-        if (e.kind != 3 || e.parent < 0) continue;
-        const ShopEntry& par = g_shop[e.parent];
-        float px0 = par.px[0] + par.px[2] / 2, py0 = par.px[1] + par.px[3] + 14 * s, cx0 = e.px[0] + e.px[2] / 2, cy0 = e.px[1] - 4 * s;
-        float midy = (py0 + cy0) / 2;
-        glVertex2f(px0, py0); glVertex2f(px0, midy);
-        glVertex2f(px0, midy); glVertex2f(cx0, midy);
-        glVertex2f(cx0, midy); glVertex2f(cx0, cy0);
+        if (e.kind != 4) continue;
+        if (ninto < 7) shop_item(dc, small, e, 943 + 56 * ninto, 236, 44, false);
+        ninto++;
     }
-    glEnd();
-    for (auto& e : g_shop) if (e.kind == 3) { float bx = e.px[0], by = e.px[1]; shop_icon(dc, small, e, bx, by, tsz, s, mx, my, true); }
-    ly += (depth + 1) * trow + 4 * s;
-    // selected node's details
+    for (int i = ninto; i < 7; i++) spr("shop_into_empty", 943 + 56 * i, 236, 44, 44);
+    int depth = 0, root = -1;
+    for (size_t i = 0; i < g_shop.size(); i++)
+        if (g_shop[i].kind == 3) { depth = std::max(depth, g_shop[i].depth); if (g_shop[i].parent < 0 && root < 0) root = (int)i; }
+    if (root >= 0) {
+        float sz = 44, row = std::min(84.0f, (333.0f - 10) / (depth + 1));
+        sz = std::min(sz, row - 26);
+        float leaves = (float)tree_leaves(root);
+        sz = std::min(sz, 381.0f / leaves - 8);
+        tree_place(root, 940, 381, 304, row, sz);
+        // League's build-tree lines: down from the parent's price, across, down to the child
+        for (auto& e : g_shop) {
+            if (e.kind != 3 || e.parent < 0) continue;
+            const ShopEntry& par = g_shop[e.parent];
+            float px0 = par.px[0] + sz / 2, py0 = par.px[1] + sz + 18, cx0 = e.px[0] + sz / 2, cy0 = e.px[1] - 3;
+            float midy = (py0 + cy0) / 2;
+            fill(px0 - 1, py0, 2, midy - py0, 0.47f, 0.40f, 0.26f, 1);
+            fill(std::min(px0, cx0) - 1, midy - 1, std::fabs(cx0 - px0) + 2, 2, 0.47f, 0.40f, 0.26f, 1);
+            fill(cx0 - 1, midy, 2, cy0 - midy, 0.47f, 0.40f, 0.26f, 1);
+        }
+        for (auto& e : g_shop) if (e.kind == 3) { float bx = e.px[0], by = e.px[1]; shop_item(dc, small, e, bx, by, sz, true); }
+    } else ltext(dc, mid, "Pick an item", 1131, 460, 1, GREY1);
     if (g_shop_sel.set) {
-        text(dc, title, g_shop_sel.title.c_str(), dx + p, ly + 8 * s, 0, 0.96f, 0.86f, 0.55f);
-        ly += 22 * s;
-        float bby = dy + dh - 44 * s;
-        auto lines = wrap(dc, small, g_shop_sel.body, (int)(dw - 2 * p));
-        float lh = small.px * 1.3f;
+        shop_button(dc, mid, 4, "shop_buy", 940, 624, 382, 34, (g_shop_sel.flags & 1) != 0, "PURCHASE");
+        memcpy(g_buy_px, g_btn_px[4], sizeof g_buy_px);
+        g_btn_px[4][2] = 0;   // the Purchase button reports through g_buy_px
+        if (tex(g_shop_sel.icon.c_str())) spr(g_shop_sel.icon.c_str(), 941, 685, 40, 40);
+        spr("shop_frame", 939, 683, 44, 44);
+        ltext(dc, mid, g_shop_sel.title.c_str(), 995, 692, 0, GOLD1);
+        spr("shop_gold", 995, 709, 16, 14);
+        char cb[16]; snprintf(cb, sizeof cb, "%d", g_shop_sel.price);
+        ltext(dc, mid, cb, 1019, 716, 0, GOLD2);
+        auto lines = wrap(dc, small, g_shop_sel.body, (int)(371 * SK));
+        float lh = small.px * 1.3f / SK, ly = 753 + lh / 2;
         for (auto& ln : lines) {
-            if (ly + lh > bby - 4 * s) break;
+            if (ly + lh / 2 > 935) break;
             bool gold = !ln.empty() && ln[0] == '>';
-            text(dc, small, gold ? ln.c_str() + 1 : ln.c_str(), dx + p, ly + lh * 0.5f, 0, gold ? 0.95f : 0.85f, gold ? 0.8f : 0.88f,
-                 gold ? 0.4f : 0.86f);
+            ltext(dc, small, gold ? ln.c_str() + 1 : ln.c_str(), 941, ly, 0, gold ? GOLD2 : GREY1);
             ly += lh;
         }
-        bool can = g_shop_sel.flags & 1;
-        float bbw = dw - 2 * p, bbh = 34 * s, bbx = dx + p;
-        g_buy_px[0] = bbx; g_buy_px[1] = bby; g_buy_px[2] = bbw; g_buy_px[3] = bbh;
-        bool bover = inside(g_buy_px, mx, my);
-        glDisable(GL_TEXTURE_2D);
-        if (can) glColor4f(bover ? 0.32f : 0.22f, bover ? 0.27f : 0.19f, bover ? 0.14f : 0.1f, 1);
-        else glColor4f(0.12f, 0.12f, 0.12f, 1);
-        rect(bbx, bby, bbw, bbh);
-        outline(bbx, bby, bbw, bbh, 0.72f, 0.6f, 0.33f, can ? 1.0f : 0.4f, std::max(1.0f, 1.5f * s));
-        char bl[48]; snprintf(bl, sizeof bl, "Buy  %d", g_shop_sel.price);
-        text(dc, title, bl, bbx + bbw / 2, bby + bbh / 2, 1, can ? 1.0f : 0.5f, can ? 0.9f : 0.5f, can ? 0.6f : 0.5f);
     }
 }
 
@@ -1415,11 +1555,13 @@ static void poll_click() {
     bool swap = GetSystemMetrics(SM_SWAPBUTTON) != 0;
     bool down = (GetAsyncKeyState(swap ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
     bool rdown = (GetAsyncKeyState(swap ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
-    if (rdown && !g_rmb_prev && g_shop_vis) {   // right-click an item in the shop: buy it
+    if (rdown && !g_rmb_prev && g_shop_vis) {   // right-click an item in the shop: buy it (sell one of yours)
         POINT p;
         if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p))
-            for (size_t i = 0; i < g_shop.size(); i++)
-                if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) shop_event(3, (int)i);
+            for (size_t i = 0; i < g_shop.size(); i++) {
+                const ShopEntry& e = g_shop[i];
+                if (!e.header && e.kind != 5 && inside(e.px, p.x, p.y)) { shop_event(3, (int)i); break; }
+            }
     }
     g_rmb_prev = rdown;
     if (down && !g_lmb_prev) {
@@ -1427,16 +1569,22 @@ static void poll_click() {
         if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p)) {
             if (inside(g_gold_px, p.x, p.y)) shop_event(1, 0);
             if (g_shop_vis) {
-                if (inside(g_close_px, p.x, p.y)) shop_event(5, 0);
-                else if (inside(g_buy_px, p.x, p.y)) shop_event(4, 0);
-                else for (size_t i = 0; i < g_shop.size(); i++)
+                bool hit = false;
+                if (inside(g_close_px, p.x, p.y)) { shop_event(5, 0); hit = true; }
+                else if (inside(g_buy_px, p.x, p.y)) { shop_event(4, 0); hit = true; }
+                else if (inside(g_btn_px[11], p.x, p.y)) { shop_event(11, 0); hit = true; }
+                else for (int b = 6; b <= 10 && !hit; b++) if (inside(g_btn_px[b], p.x, p.y)) { shop_event(b, 0); hit = true; }
+                if (!hit) for (size_t i = 0; i < g_shop.size(); i++)
                     if (!g_shop[i].header && inside(g_shop[i].px, p.x, p.y)) {
-                        // League: a click selects, a double-click buys
+                        // League: a click selects, a double-click buys (filters just toggle)
                         DWORD now = GetTickCount();
-                        bool dbl = g_last_item_click == (int)i && now - g_last_item_click_t < 450;
+                        bool dbl = g_shop[i].kind != 5 && g_last_item_click == (int)i && now - g_last_item_click_t < 450;
                         shop_event(dbl ? 3 : 2, (int)i);
                         g_last_item_click = dbl ? -1 : (int)i; g_last_item_click_t = now;
+                        hit = true;
+                        break;
                     }
+                if (!hit && inside(g_shop_px, p.x, p.y)) shop_event(12, 0);
             }
             for (int i = 0; i < 7; i++) {
                 const float* b = g_plus_px[i];
@@ -1571,6 +1719,26 @@ static void draw_float_texts(HDC dc) {
     }
 }
 
+// The shop list scrolls with the mouse wheel, which only arrives as a window message: subclass Isaac's window once
+// (again if it is recreated) and count WM_MOUSEWHEEL for draw_shop.
+static HWND g_hooked = nullptr;
+static WNDPROC g_old_proc = nullptr;
+static bool g_proc_w = false;
+static LRESULT CALLBACK shop_wndproc(HWND hw, UINT m, WPARAM wp, LPARAM lp) {
+    if (m == WM_MOUSEWHEEL) InterlockedExchangeAdd(&g_wheel, (LONG)GET_WHEEL_DELTA_WPARAM(wp));
+    return g_proc_w ? CallWindowProcW(g_old_proc, hw, m, wp, lp) : CallWindowProcA(g_old_proc, hw, m, wp, lp);
+}
+static void hook_wheel() {
+    if (!g_wnd || g_hooked) return;   // once: a second window would leave the first one's chain broken
+    g_hooked = g_wnd;
+    g_proc_w = IsWindowUnicode(g_wnd) != 0;
+    LONG_PTR old = g_proc_w ? SetWindowLongPtrW(g_wnd, GWLP_WNDPROC, (LONG_PTR)shop_wndproc)
+                            : SetWindowLongPtrA(g_wnd, GWLP_WNDPROC, (LONG_PTR)shop_wndproc);
+    g_old_proc = (WNDPROC)old;
+    nlog("shop: mouse wheel hook %s", old ? "on" : "failed");
+    if (!old) g_hooked = nullptr;
+}
+
 void overlay_screen(int w, int h, HDC dc) {
     if (!g_pak_tried) load_pak();
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
@@ -1582,6 +1750,8 @@ void overlay_screen(int w, int h, HDC dc) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     g_wnd = WindowFromDC(dc);
+    hook_wheel();
+    g_shop_search = g_shop_search_in; g_shop_typing = g_shop_typing_in; g_shop_flags = g_shop_flags_in;
     g_shop_vis = false;   // draw_shop sets it again while the shop is open
     draw_fx(1, false);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

@@ -12,7 +12,7 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 WORKSPACE = REPO.parent
-WANT = ("assets/ux/lol/", "assets/ux/cursors/", "assets/ux/floatinghealthbars/", "assets/shared/particles/",
+WANT = ("assets/ux/lol/", "assets/ux/itemshop/", "assets/ux/cursors/", "assets/ux/floatinghealthbars/", "assets/shared/particles/",
         "assets/particles/", "assets/spells/textures/")
 
 
