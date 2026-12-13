@@ -1379,6 +1379,29 @@ end
 local function damageScale() return 1 + 0.12 * (game:GetLevel():GetStage() - 1) end
 local function heartValue(player) return BLOOD_WELL_HP * maxHp(player) / BASE[CHAMP].hp end   -- a heart heals the same share as in Isaac
 
+
+-- The champion's own death: League's death sound for that champion (the first of its Death3D sound events the pak
+-- has; most are _cast, some _buffactivate, a few have their own form names), League's "you died" sting and the
+-- champion's death voice line. Isaac's own death scream is stopped while a champion is played (onRender).
+S.DEATH_SFX = { "Death3D_cast", "death3d_cast", "Death3D_buffactivate", "Death3D_hit", "Death3D_Biped_cast",
+    "Death3D_Mounted_cast", "Death3D_effigies" }
+function S.deathSounds()
+    if S.deathSndFrame and Isaac.GetFrameCount() - S.deathSndFrame < 120 then return end
+    S.deathSndFrame = Isaac.GetFrameCount()
+    local N = IsaacLeagueNative
+    if N and N.soundhas then
+        for _, suf in ipairs(S.DEATH_SFX) do
+            local dn = "sfx_" .. cname() .. "_" .. suf
+            if (N.soundhas(dn) or 0) > 0 then play(dn) break end
+        end
+    else
+        play("sfx_" .. cname() .. "_Death3D_cast")
+    end
+    play("sfx_Death_Self", 0.8)   -- League's own "you died" sting
+    vo("vo_" .. cname() .. "_Death3D", nil, true)
+    log("death sounds for", cname())
+end
+
 addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, source, countdown)
     local player = ent:ToPlayer()
     if not player or not isAatrox(player) or H.dead then return nil end
@@ -1405,10 +1428,7 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
         H.hp, H.dead = 0, true
         if LI.onPlayerDeath then LI.onPlayerDeath() end
         S.dying = Isaac.GetFrameCount()
-        local dn = "sfx_" .. cname() .. "_Death3D_cast"
-        if not (IsaacLeagueNative and IsaacLeagueNative.soundhas) or (IsaacLeagueNative.soundhas(dn) or 0) > 0 then play(dn) end
-        play("sfx_Death_Self", 0.8)   -- League's own "you died" sting
-        vo("vo_" .. cname() .. "_Death3D", nil, true)
+        S.deathSounds()
         player:AddSoulHearts(-player:GetSoulHearts())
         player:AddHearts(-(player:GetHearts() - 1))   -- this hit takes the last half heart
         return nil
@@ -6966,6 +6986,12 @@ local function onRender()
         lastAatroxState = on
         log("League controls", on and "ON" or "OFF", "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
             "| Aatrox id =", AATROX, "| forced =", forceChamp)
+    end
+    if on and SFX:IsPlaying(SoundEffect.SOUND_ISAACDIES) then
+        -- Isaac's death scream: a champion dies with League's sounds instead. A death that didn't come through the
+        -- damage callback (no S.dying yet) still gets them here.
+        SFX:Stop(SoundEffect.SOUND_ISAACDIES)
+        if not S.dying then S.deathSounds() end
     end
     if native and on then
         if game:IsPaused() then return end

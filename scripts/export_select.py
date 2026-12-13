@@ -119,6 +119,7 @@ PASSIVE = Derived(lambda c: select_cfg(c)["passive"], {"aatrox": ("aatrox_passiv
            "kogmaw": ("kogmaw_icathiansurprise.dds", "Icathian Surprise"),
            "xerath": ("xerath_passive1.dds", "Mana Surge")})
 INK = (52, 40, 40, 255)   # Isaac's menu is drawn in dark pencil on paper
+ITEM_GAP = 10             # px the passive's name moves right on the select page: a 6 px gap after its icon
 ROW0 = 760                # our cells sit below Isaac's 480x752 menu sheet
 
 
@@ -219,12 +220,15 @@ def menu_files(entries):
             crop = tuple(int(a[k]) for k in ("XCrop", "YCrop", "Width", "Height"))
             visible = a.get("Visible", "true") == "true" and crop[1] + crop[3] <= 752
             swap = {"Name": "name", "Item Icon": "icon", "Item Name": "item"}.get(layer_names[lid])
+            x = a["XPosition"]
             if swap:
                 crop, visible = c[swap], True
+                if swap == "item":   # Isaac's own item names start with blank space; ours start at the cell's edge,
+                    x = str(int(x) + ITEM_GAP)   # which put the text right against the icon (Ryan, 2026-12-13)
             if layer_names[lid] in ("Life Stat", "Speed Stat", "Power Stat"):
                 tally = e["stats"].get(layer_names[lid])
                 crop, visible = (TALLY[tally] + (32, 32), True) if tally else (crop, False)
-            frames.append(frame(a["XPosition"], a["YPosition"], a["XPivot"], a["YPivot"], crop, visible))
+            frames.append(frame(x, a["YPosition"], a["XPivot"], a["YPivot"], crop, visible))
         menu.append((title, frames))
         wheel.append((title, [frame(0, 0, 24, 24, c["wheel"])]))
         # death diary: the vanilla Diary's Portrait and Name spots
@@ -263,6 +267,26 @@ def fit(im, w, h):
     return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
 
 
+# The floor-to-floor screen (gfx/ui/stage/nightmare*.anm2) draws the 112x112 bigportrait and puffs its thought
+# bubbles from a fixed spot: the first one sits at (33, 37) of the portrait, the top of Isaac's head (his
+# playerportraitbig fills y 34-112). The champion stands with the top of the head there, feet at the bottom.
+HEAD_TOP, HEAD_X, FEET = 36, 40, 111
+
+
+def nightmare_portrait(model):
+    """112x112: the model (cropped to its outline) scaled so its head's top is at HEAD_TOP and its feet at FEET,
+    moved sideways to put the head under the thought bubbles while the whole body stays in the image."""
+    m = fit(model, 108, FEET - HEAD_TOP)
+    a = m.getchannel("A")
+    rows = a.crop((0, 0, m.width, max(1, m.height // 8)))   # the top eighth of the body: the head
+    bb = rows.getbbox()
+    head = (bb[0] + bb[2]) // 2 if bb else m.width // 2
+    x = min(max(HEAD_X - head, 0), 112 - m.width)
+    big = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
+    big.alpha_composite(m, (x, FEET - m.height))
+    return big
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=roster())
@@ -286,10 +310,7 @@ def main():
         for x, y, w, h in WHEEL:
             portrait.alpha_composite(face, (x, y))
         portrait.save(out / f"{champ}_portrait.png")
-        big = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
-        bg = fit(model, 104, 104)   # the floor-to-floor screen: the model too, no frame
-        big.alpha_composite(bg, ((112 - bg.width) // 2, 108 - bg.height))
-        big.save(out / f"{champ}_bigportrait.png")
+        nightmare_portrait(model).save(out / f"{champ}_bigportrait.png")
         name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
         big_name = name_image(NAME[champ])
         name.alpha_composite(big_name, (0, 0))
