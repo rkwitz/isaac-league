@@ -285,7 +285,9 @@ S.overSpikes = false   -- set per plan: only a real flyer passes over spikes (Ka
 local function blocked(room, i, flying)
     if i < 0 or i >= room:GetGridSize() then return true end
     local hz = hazard[i]
-    if hz == "fire" or (hz == "spikes" and not S.overSpikes) then return true end
+    -- spikes: walkable (they hurt, as in Isaac: Ryan 2026-12-13), only costlier for A* (S.SPIKE_COST); the path
+    -- tightening still treats them as walls so a straight shortcut doesn't drag him over spikes he could go round
+    if hz == "fire" or (hz == "spikes" and not S.overSpikes and not S.spikesOk) then return true end
     local c = room:GetGridCollision(i)
     if c == GridCollisionClass.COLLISION_NONE or c == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER then return false end
     if flying then return c == GridCollisionClass.COLLISION_WALL end
@@ -320,7 +322,15 @@ local function clearLine(room, a, b, flying, radius)
     return true
 end
 
+S.SPIKE_COST = 6   -- a spike cell counts like 6 open cells: he goes round when that's not much longer
 local function findPath(room, from, to, flying)
+    S.spikesOk = true
+    local ok, path = pcall(S.findPathInner, room, from, to, flying)
+    S.spikesOk = false
+    if not ok then error(path) end
+    return path
+end
+function S.findPathInner(room, from, to, flying)
     local W = room:GetGridWidth()
     local start, goal = room:GetGridIndex(from), room:GetGridIndex(to)
     if start < 0 or goal < 0 then return nil end
@@ -363,6 +373,7 @@ local function findPath(room, from, to, flying)
                         (not blocked(room, cur + dx, flying) and not blocked(room, cur + dy * W, flying))
                     if nx >= 0 and nx < W and not closed[n] and diagOk and (n == start or not blocked(room, n, flying)) then
                         local ng = g[cur] + ((dx ~= 0 and dy ~= 0) and 1.414 or 1)
+                            + ((hazard[n] == "spikes" and not S.overSpikes) and S.SPIKE_COST or 0)
                         if g[n] == nil or ng < g[n] then
                             if g[n] == nil then open[#open + 1] = n end
                             g[n], f[n], came[n] = ng, ng + h(n), cur
