@@ -243,7 +243,7 @@ function KY.reachTick(T, player)
     end
 end
 
--- Shadow Step: WallWalkDuration through rocks and the like with MS bonus move speed; the first time he enters one he
+-- Shadow Step: WallWalkDuration through anything (rocks, and out past the room's walls: Ryan) with MS bonus move speed; the first time he enters one he
 -- heals TotalHealing (the Shadow Assassin's speed rises to AssMS inside). In a fight (a hit given or taken in the last
 -- 3 s) it lasts at most MaxInCombatTime more, and LingerTime out of terrain ends it; an attack ends it too.
 function KY.step(T, ctx)
@@ -258,7 +258,7 @@ function KY.step(T, ctx)
     T.play("sfx_Kayn_KaynE_OnCast", 0.7)
     T.play("sfx_Kayn_KaynE_OnBuffActivate", 0.6)
     T.buff("shadowStep", { ms = D.E.dv.MS / 100, seconds = sec })
-    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
+    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE
     if KY.assassin(T) then T.state().s.E.cd = T.frames(D.E.dv.AssassinCDReduction) end
 end
 function KY.endWalk(T)
@@ -273,7 +273,11 @@ function KY.endWalk(T)
     local ds = T.state().dash
     if ds then ds.grid = EntityGridCollisionClass.GRIDCOLL_GROUND end
     player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND
-    if KY.blocked(player.Position) then player.Position = T.room():FindFreeTilePosition(player.Position, 0) end
+    -- out in a rock or past the room's walls (Shadow Step goes through anything): back to the nearest open floor
+    if KY.blocked(player.Position) then
+        local room = T.room()
+        player.Position = room:FindFreeTilePosition(room:GetClampedPosition(player.Position, 0), 0)
+    end
 end
 function KY.walkTick(T, player)
     local p = KY.p(T)
@@ -293,7 +297,7 @@ function KY.walkTick(T, player)
         w.out = inside and 0 or w.out + 1
         if w.out >= T.frames(D.E.dv.LingerTime) then w.left = 0 end
     end
-    if not T.dashing() then player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS end
+    if not T.dashing() then player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE end
     if w.left <= 0 then KY.endWalk(T) end
 end
 

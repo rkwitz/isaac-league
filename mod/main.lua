@@ -281,10 +281,11 @@ local function refreshHazards(room)
     end
 end
 
+S.overSpikes = false   -- set per plan: only a real flyer passes over spikes (Kayn's Shadow Step walks on them)
 local function blocked(room, i, flying)
     if i < 0 or i >= room:GetGridSize() then return true end
     local hz = hazard[i]
-    if hz == "fire" or (hz == "spikes" and not flying) then return true end
+    if hz == "fire" or (hz == "spikes" and not S.overSpikes) then return true end
     local c = room:GetGridCollision(i)
     if c == GridCollisionClass.COLLISION_NONE or c == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER then return false end
     if flying then return c == GridCollisionClass.COLLISION_WALL end
@@ -396,7 +397,17 @@ end
 -- next point to walk toward on the way to `goal`, re-planning when the goal moves or he gets stuck
 local function followPath(player, goal)
     local room = game:GetRoom()
-    local flying = player.CanFly
+    -- through rocks like a flyer while a kit lets him pass terrain; before, the path still went around the rocks
+    -- and he never entered them
+    local gc = player.GridCollisionClass
+    -- (Kayn's Shadow Step: no grid collision at all, Ryan 2026-12-13: through rocks and out past the walls)
+    local flying = player.CanFly or gc == EntityGridCollisionClass.GRIDCOLL_WALLS
+        or gc == EntityGridCollisionClass.GRIDCOLL_NONE
+    S.overSpikes = player.CanFly
+    if gc == EntityGridCollisionClass.GRIDCOLL_NONE then   -- through anything, even the room's walls: straight there
+        S.path = nil
+        return goal, true
+    end
     local frame = game:GetFrameCount()
     local stale = S.path == nil or S.pathGoal == nil or S.pathGoal:Distance(goal) > 12 or S.pathFlying ~= flying
         or (S.stuck or 0) > 12
@@ -1158,6 +1169,18 @@ local function updateW(player)
             if m.travelled >= lu(K.W.range) then vfxStop(m.vfx); W.missile = nil end
         end
     end
+    local pl = W.pull
+    if pl then
+        if not validTarget(pl.e) then
+            W.pull = nil
+        else
+            local rest = pl.to - pl.e.Position
+            pl.e.Position = pl.e.Position + rest / pl.left   -- an equal share of what's left each frame
+            pl.e.Velocity = Vector(0, 0)
+            pl.left = pl.left - 1
+            if pl.left <= 0 then W.pull = nil end
+        end
+    end
     local t = W.tethered
     if t then
         if not validTarget(t.e) then
@@ -1169,7 +1192,9 @@ local function updateW(player)
         t.left = t.left - 1
         if t.left <= 0 then
             if t.e.Position:Distance(t.anchor) <= lu(K.W.tetherRadius) then
-                if not t.e:IsBoss() then t.e.Position = t.anchor; t.e.Velocity = Vector(0, 0) end
+                -- dragged back to the centre over a moment, bosses too (Ryan, 2026-12-13: they used to hold their
+                -- ground, and the others jumped there in a single frame)
+                W.pull = { e = t.e, to = t.anchor, left = 6 }
                 bladeHit(player, t.e, wDamage(player), true)
                 knockUp(t.e, 0.25)
                 play("sfx_Aatrox_AatroxWBump_OnBuffActivate")
@@ -6991,9 +7016,12 @@ local function onRender()
         -- Isaac's death scream: a champion dies with League's sounds instead. A death that didn't come through the
         -- damage callback (no S.dying yet) still gets them here.
         SFX:Stop(SoundEffect.SOUND_ISAACDIES)
-        if not S.dying then S.deathSounds() end
+        if not S.dying then S.deathSounds(); S.dying = Isaac.GetFrameCount() end
     end
     if native and on then
+        -- every frame of a run, drawn or not (paused, a room's first frames): Isaac's picture keeps its shrink for
+        -- the HUD. Without it the room showed full size and then jumped smaller (Ryan, 2026-12-13)
+        if runStarted and not S.inTransition and native.keepview then native.keepview() end
         if game:IsPaused() then return end
         -- a continued run renders its room under the loading screen before MC_POST_GAME_STARTED (and MC_POST_NEW_LEVEL
         -- doesn't fire for it): the HUD and champion flashed over the loading screen. Nothing until the run has started.
@@ -7017,8 +7045,11 @@ local function onRender()
         S.playerRendered = false
         local blinking = Isaac.GetFrameCount() - (S.hurtFrame or -1e9) < 150   -- 2.5 s, longer than Isaac's i-frames
         -- (while he spawns in, Isaac's player is made invisible on purpose: its round shadow would show alone)
-        if S.playerRenderSeen and not rendered and not blinking and not S.hidIsaac then return end
-        if not player.Visible and not S.hidIsaac then return end
+        -- (never while dying: Isaac's death plays as an extra animation with the controls off, and these checks
+        -- hid the champion for it, so he vanished instead of playing League's death clip: Ryan, 2026-12-13)
+        local dying = S.dying ~= nil
+        if S.playerRenderSeen and not rendered and not blinking and not S.hidIsaac and not dying then return end
+        if not player.Visible and not S.hidIsaac and not dying then return end
         -- Floor transitions: the game keeps updating for about a second while the loading screen fades in, with Isaac's
         -- own sprite playing its trapdoor / beam animation. Hide the champion and HUD for that whole stretch.
         local spr = player:GetSprite()
@@ -7027,7 +7058,7 @@ local function onRender()
         end
         -- the champion's anm2 may not name those animations: Isaac also takes control away while it falls or rises
         -- (only while it lasts: the run's first room can also start with controls off for a moment)
-        if not player.ControlsEnabled and not player:IsExtraAnimationFinished() then return end
+        if not player.ControlsEnabled and not player:IsExtraAnimationFinished() and not dying then return end
         if S.inTransition then return end   -- stays hidden until the next room starts (newRoom clears it)
         if native.screen then   -- Isaac's screen size in points: lets the model start in the right place
             local ok, w, h = pcall(function()
@@ -7117,7 +7148,7 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     -- Isaac enters the first room before MC_POST_GAME_STARTED, so on a continue this would overwrite the save with a
     -- fresh level 1 kit before loadRun reads it: only save once the run has started.
     if runStarted and isAatrox(getPlayer()) then saveRun() end
-    A.W.missile, A.W.tethered, A.hops, A.E.dash, A.Q.windup = nil, nil, {}, 0, 0
+    A.W.missile, A.W.tethered, A.W.pull, A.hops, A.E.dash, A.Q.windup = nil, nil, nil, {}, 0, 0
     local k = KITS[CHAMP]
     if k and k.newRoom and not k.newRoomLate then k.newRoom(getPlayer()) end
     S.inTransition = false

@@ -14,6 +14,8 @@
 #include <cstring>
 #include <cmath>
 #include <string>
+#include <initializer_list>
+#include <cstdint>
 
 #include "renderer.h"
 #include "overlay.h"
@@ -85,6 +87,10 @@ static void open_log(HMODULE self) {
 static DrawRequest g_req;
 static bool g_has_req = false;
 static int g_frames = 0;
+
+// IsaacLeagueNative.keepview(): this frame Isaac's picture keeps its HUD shrink even if nothing else is drawn
+static bool g_keep_view = false;
+static int l_keepview(lua_State* L) { (void)L; g_keep_view = true; return 0; }
 
 // IsaacLeagueNative.draw(x, y, yaw, anim, time, scale, flags, mouse_x, mouse_y)
 //   x, y   Isaac screen points (Isaac.WorldToScreen)
@@ -313,6 +319,86 @@ extern "C" int __cdecl wheel_repeat_frames(int counter) {
     return frames;
 }
 
+// The wheel's turn. Each frame the game moves the wheel's angle (menu+0x3094, degrees) toward the selected index's
+// angle (360 / size * index, index at menu+0x2bbc, size at menu+0x2bb8) the SHORT way round (0x26ec9e-0x26ed1c:
+// more than 180 degrees one way goes the other way). With 173 champions and a held arrow the wheel falls behind
+// the selection; once it lags by more than half a turn the short way is backwards, so going round the whole roster
+// it suddenly spun back the other way (Ryan, 2026-12-13). Now it turns the way the arrows step (an index change of
+// +1 or -1, wrapping); a jump (the random spin) still takes the short way.
+static const unsigned kWheelTurnSite = 0x26ec9e;   // movss xmm0, [edi+0x3094]: first instruction of the turn
+static const unsigned char kWheelTurnOld[8] = {0xf3, 0x0f, 0x10, 0x87, 0x94, 0x30, 0x00, 0x00};
+static const unsigned kWheelTurnDone = 0x26eeec, kWheelTurnSettled = 0x26ed21;   // moved / already on target
+static volatile int g_wheel_moved = 0;
+
+extern "C" void __cdecl wheel_turn(unsigned char* menu, float target, float speed) {
+    static int last_idx = -1, dir = 0;
+    int idx = *(int*)(menu + 0x2bbc), size = *(int*)(menu + 0x2bb8);
+    if (idx != last_idx) {
+        if (last_idx >= 0 && size > 1) {
+            int d = ((idx - last_idx) % size + size) % size;
+            dir = d == 1 ? 1 : d == size - 1 ? -1 : 0;
+        }
+        last_idx = idx;
+    }
+    float* cur = (float*)(menu + 0x3094);
+    if (*cur == target) { g_wheel_moved = 0; return; }
+    float up = fmodf(target - *cur + 720.0f, 360.0f), down = 360.0f - up;   // degrees to go each way
+    int go = dir != 0 ? dir : (up <= down ? 1 : -1);
+    float dist = go > 0 ? up : down;
+    float slot = size > 0 ? 360.0f / size : 360.0f;
+    if (dist > 360.0f - slot * 0.5f || dist <= speed || dist < 1e-4f) {
+        *cur = target;   // there (or a hair past it, from float rounding): land exactly, so the wheel settles
+    } else {
+        float a = *cur + go * speed;
+        if (a < 0) a += 360.0f;
+        if (a >= 360.0f) a -= 360.0f;
+        *cur = a;
+    }
+    g_wheel_moved = 1;
+}
+
+static int apply_wheel_turn_patch(unsigned char* base) {
+    if (memcmp(base + kWheelTurnSite, kWheelTurnOld, sizeof kWheelTurnOld) != 0) {
+        nlog("wheel turn patch: bytes at rva 0x%06x do not match; the wheel keeps the short way round", kWheelTurnSite);
+        return -1;
+    }
+    unsigned char* cave = (unsigned char*)VirtualAlloc(nullptr, 256, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!cave) return -1;
+    unsigned char* c = cave;
+    auto put = [&](std::initializer_list<unsigned char> b) { for (unsigned char x : b) *c++ = x; };
+    auto put32 = [&](unsigned v) { memcpy(c, &v, 4); c += 4; };
+    put({0x81, 0xec}); put32(128);                       // sub esp, 128: keep xmm0-7 (cdecl may clobber them)
+    for (int r = 0; r < 8; r++) {                         // movups [esp + 16r], xmm r
+        put({0x0f, 0x11, (unsigned char)(0x44 | (r << 3)), 0x24, (unsigned char)(16 * r)});
+    }
+    put({0x60});                                         // pushad
+    put({0x83, 0xec, 0x08});                             // sub esp, 8
+    put({0xf3, 0x0f, 0x11, 0x14, 0x24});                 // movss [esp], xmm2      (target)
+    put({0xf3, 0x0f, 0x11, 0x5c, 0x24, 0x04});           // movss [esp+4], xmm3    (speed)
+    put({0x57});                                         // push edi               (menu)
+    put({0xe8}); put32((unsigned)((unsigned char*)&wheel_turn - (c + 4)));   // call wheel_turn
+    put({0x83, 0xc4, 0x0c});                             // add esp, 12
+    put({0x61});                                         // popad
+    for (int r = 0; r < 8; r++) {                         // movups xmm r, [esp + 16r]
+        put({0x0f, 0x10, (unsigned char)(0x44 | (r << 3)), 0x24, (unsigned char)(16 * r)});
+    }
+    put({0x81, 0xc4}); put32(128);                       // add esp, 128
+    for (unsigned char x : kWheelTurnOld) *c++ = x;      // movss xmm0, [edi+0x3094]: the instruction replaced
+    put({0x83, 0x3d}); put32((unsigned)(uintptr_t)&g_wheel_moved); put({0x00});   // cmp dword [g_wheel_moved], 0
+    put({0x0f, 0x84}); put32((unsigned)((base + kWheelTurnSettled) - (c + 4)));    // je settled path
+    put({0xe9}); put32((unsigned)((base + kWheelTurnDone) - (c + 4)));             // jmp past the turn
+    unsigned char jmp[8] = {0xe9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+    int r = (int)(cave - (base + kWheelTurnSite + 5));
+    memcpy(jmp + 1, &r, 4);
+    DWORD old;
+    VirtualProtect(base + kWheelTurnSite, sizeof jmp, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(base + kWheelTurnSite, jmp, sizeof jmp);
+    VirtualProtect(base + kWheelTurnSite, sizeof jmp, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), base + kWheelTurnSite, sizeof jmp);
+    nlog("wheel turn patch: the wheel turns the way the arrows step");
+    return 1;
+}
+
 static int apply_scroll_patch(unsigned char* base) {
     for (unsigned s : kScrollSites)
         if (memcmp(base + s, kScrollOld, sizeof kScrollOld) != 0) {
@@ -492,6 +578,7 @@ static int apply_select_patches() {
     nlog("select patch: character wheel now shows modded characters only (%u sites)",
          (unsigned)(sizeof kSelectPatches / sizeof kSelectPatches[0]));
     apply_scroll_patch(base);
+    apply_wheel_turn_patch(base);
     return g_select_patched = 1;
 }
 
@@ -504,6 +591,7 @@ static int l_hide_vanilla(lua_State* L) {
 static void register_native(lua_State* L) {
     lua_createtable(L, 0, 4);
     lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
+    lua_pushcclosure(L, l_keepview, 0); lua_setfield(L, -2, "keepview");
     lua_pushcclosure(L, l_draw_extra, 0); lua_setfield(L, -2, "drawExtra");
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
@@ -571,7 +659,13 @@ static BOOL WINAPI hooked_swap(HDC dc) {
         }
         renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir, dc);
         g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops (or pauses)
+    } else if (g_keep_view) {
+        HWND wnd = WindowFromDC(dc);
+        RECT rc = {0, 0, 0, 0};
+        if (wnd) GetClientRect(wnd, &rc);
+        renderer_keep_view(rc.right - rc.left, rc.bottom - rc.top);
     }
+    g_keep_view = false;
     // League cursor replaces the system one only while the overlay draws it (not in menus or while paused)
     static bool cursor_hidden = false;
     bool want_hidden = overlay_wants_cursor();

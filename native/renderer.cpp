@@ -663,6 +663,42 @@ static void shrink_isaac_frame(int w, int h) {
     glDisable(GL_TEXTURE_2D);
 }
 
+// Frames with no champion drawn (paused, entering a room, the first frames of a floor): Isaac's picture still gets
+// the same shrink, so the room doesn't show full size for a moment and then jump smaller (Ryan, 2026-12-13).
+// Only once a real draw has measured the shrink (g_view < 1); Lua asks for it every frame of a run.
+void renderer_keep_view(int w, int h) {
+    if (w <= 0 || h <= 0 || !g_gl_ok || g_view >= 0.999f) return;
+    GLint prog = 0, vao = 0, abuf = 0, dfb = 0, rfb = 0, atex = 0, vp[4];
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    if (glBindVertexArray_) glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &abuf);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &dfb);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &rfb);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &atex);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glActiveTexture_(GL_TEXTURE0);
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    glMatrixMode(GL_TEXTURE); glPushMatrix();
+    glMatrixMode(GL_PROJECTION); glPushMatrix();
+    glMatrixMode(GL_MODELVIEW); glPushMatrix();
+    glUseProgram_(0);
+    if (glBindVertexArray_) glBindVertexArray_(0);
+    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    g_view_cx = w * 0.5f;
+    shrink_isaac_frame(w, h);
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_TEXTURE); glPopMatrix();
+    glPopAttrib();
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, dfb);
+    glBindFramebuffer_(GL_READ_FRAMEBUFFER, rfb);
+    glBindBuffer_(GL_ARRAY_BUFFER, abuf);
+    if (glBindVertexArray_) glBindVertexArray_(vao);
+    glActiveTexture_(atex);
+    glUseProgram_(prog);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+}
+
 void renderer_draw(const DrawRequest& req, int w, int h, const char* dll_dir, HDC dc) {
     if (w <= 0 || h <= 0) return;
     static bool tried_gl = false;
