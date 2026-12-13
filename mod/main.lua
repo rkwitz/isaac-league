@@ -1416,13 +1416,41 @@ local function passiveHit(player, e)
     vfx("Aatrox_P_Debuff", { follow = e, height = midHeight(e) })
 end
 
+-- Reaching across a gap: Isaac has one-tile pits (and rock rows) with enemies on the far side that a walker can
+-- never get next to, so melee champions stood at the edge unable to hit them and the room never cleared (Ryan,
+-- 2026-12-13). When the straight line to the target crosses a cell he can't walk on, his attack reaches up to a
+-- tile and a half further. Only then: in the open, League's ranges stay exact. Cached per target per frame.
+S.GAP_REACH = 60   -- world units: a 40-unit tile plus the margin he stops short of its edge
+function S.gapReach(player, t)
+    if not t.Position then return 0 end   -- the range circle asks with no target
+    local f = game:GetFrameCount()
+    local key = type(t) == "userdata" and GetPtrHash(t) or t
+    if S.gapFrame ~= f then S.gapFrame, S.gapCache = f, {} end
+    local c = S.gapCache[key]
+    if c ~= nil then return c end
+    c = 0
+    local room = game:GetRoom()
+    local a, b = player.Position, t.Position
+    local d = b - a
+    local len = d:Length()
+    if len > 1 then
+        local own = room:GetGridIndex(b)   -- (a poop or TNT target is itself a blocked cell)
+        for i = 1, math.ceil(len / 10) - 1 do
+            local ci = room:GetGridIndex(a + d * (i * 10 / len))
+            if ci >= 0 and ci ~= own and blocked(room, ci, player.CanFly) then c = S.GAP_REACH break end
+        end
+    end
+    S.gapCache[key] = c
+    return c
+end
 function autoReach(player, t)
     local k = kit()
     local rm = S.II and S.II.rangeMult(player) or 1   -- Isaac's Range stat
-    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size end
+    local gap = S.gapReach(player, t)
+    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size + gap end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
-    return r * rm + t.Size + player.Size
+    return r * rm + t.Size + player.Size + gap
 end
 
 ----------------------------------------------------------------------------------------------------
