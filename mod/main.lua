@@ -4369,7 +4369,7 @@ function T.dash(ctx, to, speed, o)
     local K_ = A.K
     K_.dash = { ctx = ctx, dir = len > 0.01 and d * (1 / len) or ctx.dir, left = len, speed = perFrame(speed),
                 hitPath = o.hitPath, onEnd = o.onEnd, spec = o.spec, width = lu(o.width or 50), target = o.target,
-                grid = player.GridCollisionClass, ent = player.EntityCollisionClass }
+                grid = player.GridCollisionClass, ent = player.EntityCollisionClass, gridDuring = o.gridDuring }
     S.moveTarget, S.path, S.swing = nil, nil, nil
 end
 local function endDash(player)
@@ -4560,7 +4560,7 @@ local function updateDash(player)
         if d:Length() > 0.01 then ds.dir = d:Normalized() end
     end
     local step = math.min(ds.speed, ds.left)
-    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
+    player.GridCollisionClass = ds.gridDuring or EntityGridCollisionClass.GRIDCOLL_WALLS   -- o.gridDuring: through walls too
     player.EntityCollisionClass = EntityCollisionClass.ENTCOLL_NONE
     player.Velocity = ds.dir * step
     if ds.hitPath then
@@ -5534,6 +5534,9 @@ local function drawModel(player)
         -- a form drawn as another model in the champion's pose (Kayn's Rhaast / Shadow Assassin): flag 16 hides the
         -- champion's own submeshes the form replaces (export_model: FORM_SUBMESHES), its skeleton still carries effects
         local skin = kit().skin and kit().skin()
+        -- a champion with forms keeps the submeshes its forms replace under the death-hide bit (export_model), so
+        -- dying in his own form hid his whole body: Kayn vanished instead of dying (Ryan, 2026-12-13)
+        if S.dying and kit().skin and not skin then flags = flags & ~16 end
         if S.hidden() then flags = flags | 32 end   -- 32: not drawn yet (spawning in); effects still follow him
         anim = anim and anim:sub(1, 31)   -- the .l3d keeps 31 characters of a clip's name (Volibear's long ones)
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)

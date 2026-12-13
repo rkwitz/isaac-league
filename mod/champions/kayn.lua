@@ -8,6 +8,8 @@ local D
 local KY = {}
 KY.Q_DASH, KY.Q_SPEED = 350, 1400        -- Reaping Slash's dash (the wiki's 350 range; its speed isn't in the bins: a guess)
 KY.W_ASS_DAMAGE = { 90, 90, 135, 180, 225, 270, 315 }   -- KaynAssW's own BaseDamage
+KY.EJECT_SPEED = 1500                     -- League's push out of terrain when Shadow Step ends inside it (engine
+                                         -- behaviour, not in Kayn's bins: a quick dash, a guess at its speed)
 KY.R_DASH = 2000                         -- the leap into the target and out (its speed isn't in the bins: a guess)
 KY.R_MARK = 3.15                         -- the wiki: enemies Kayn damaged in the last 3.15 s can be entered
 KY.COMBAT = 3                            -- seconds after a hit given or taken that count as "in combat"
@@ -273,30 +275,17 @@ function KY.endWalk(T)
     local ds = T.state().dash
     if ds then ds.grid = EntityGridCollisionClass.GRIDCOLL_GROUND end
     player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND
-    -- out in a rock or past the room's walls (Shadow Step goes through anything): he walks back to the nearest open
-    -- floor (KY.exitTick) instead of jumping there (Ryan, 2026-12-13: he teleported in from out of bounds)
+    -- out in a rock or past the room's walls (Shadow Step goes through anything): League pushes him out of the terrain
+    -- to the nearest open ground in a quick dash (Ryan chose League's push-out, 2026-12-13; a snap looked like a
+    -- teleport, a walk was slower than League)
     if KY.blocked(player.Position) then
         local room = T.room()
-        p.exit = room:FindFreeTilePosition(room:GetClampedPosition(player.Position, 0), 0)
+        local to = room:FindFreeTilePosition(room:GetClampedPosition(player.Position, 0), 0)
         player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE
+        T.dash({ player = player, dir = Vector(0, 1) }, to, KY.EJECT_SPEED, {
+            gridDuring = EntityGridCollisionClass.GRIDCOLL_NONE,
+            onEnd = function(T, c, at) player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND end })
     end
-end
-function KY.exitTick(T, player)
-    local p = KY.p(T)
-    local to = p.exit
-    if not to then return end
-    if p.walk then p.exit = nil return end   -- a new Shadow Step took over
-    local d = to - player.Position
-    local len = d:Length()
-    if not KY.blocked(player.Position) or len < 2 then   -- on open floor: back to walking normally
-        p.exit = nil
-        player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_GROUND
-        return
-    end
-    local step = math.max(4, player.MoveSpeed * 5)   -- about his own walking pace, per update
-    player.Position = player.Position + d * (math.min(len, step) / len)
-    player.Velocity = Vector(0, 0)
-    player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_NONE
 end
 function KY.walkTick(T, player)
     local p = KY.p(T)
@@ -572,7 +561,6 @@ local kit = T.define("kayn", {
             KY.orbTick(T, player)
             KY.reachTick(T, player)
             KY.walkTick(T, player)
-            KY.exitTick(T, player)
             KY.insideTick(T, player)
         end,
         newRoom = function(T, player)
