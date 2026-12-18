@@ -148,15 +148,25 @@ local function isFire(e) return e.Type == EntityType.ENTITY_FIREPLACE and e.HitP
 
 -- Breakable terrain (poop, TNT) as an attack target: a small stand-in with the entity methods the kit uses.
 local BREAKABLE = { [GridEntityType.GRID_POOP] = true, [GridEntityType.GRID_TNT] = true }
+-- a broken poop or blown TNT stays in the room as rubble you walk over (Isaac: poop State 1000, TNT State 4)
+function S.gridBroken(g)
+    if g.CollisionClass == GridCollisionClass.COLLISION_NONE then return true end
+    local t = g:GetType()
+    if t == GridEntityType.GRID_POOP then return g.State >= 1000 end
+    if t == GridEntityType.GRID_TNT then return g.State >= 4 end
+    return false
+end
 local function gridTarget(index)
     local room = game:GetRoom()
     local g = room:GetGridEntity(index)
-    if not g or not BREAKABLE[g:GetType()] then return nil end
+    -- a broken one is no target: right-clicking its rubble is a move order (it used to swallow the click, so he
+    -- never walked onto broken poop: Ryan 2026-12-18)
+    if not g or not BREAKABLE[g:GetType()] or S.gridBroken(g) then return nil end
     local t = { isGrid = true, index = index, Position = room:GetGridPosition(index), Size = 14, MaxHitPoints = 1,
                 HitPoints = 1, Velocity = Vector(0, 0), Type = -1 }
     function t:Exists()
         local gg = game:GetRoom():GetGridEntity(self.index)
-        return gg ~= nil and gg.CollisionClass ~= GridCollisionClass.COLLISION_NONE
+        return gg ~= nil and BREAKABLE[gg:GetType()] and not S.gridBroken(gg)
     end
     function t:IsDead() return not self:Exists() end
     function t:IsVulnerableEnemy() return true end
@@ -183,7 +193,7 @@ function S.breakPoop(inside, x0, y0, x1, y1)
         for c = c0, c1 do
             local i = r * W + c
             local g = room:GetGridEntity(i)
-            if g and BREAKABLE[g:GetType()] and g.CollisionClass ~= GridCollisionClass.COLLISION_NONE
+            if g and BREAKABLE[g:GetType()] and not S.gridBroken(g)
                 and now - (S.poopHurt[i] or -99) >= 10 and inside(room:GetGridPosition(i)) then
                 S.poopHurt[i] = now
                 g:Hurt(4)   -- about one tear: a stage of poop
@@ -296,6 +306,8 @@ local function blocked(room, i, flying)
     if hz == "fire" or (hz == "spikes" and not S.overSpikes and not S.spikesOk) then return true end
     local c = room:GetGridCollision(i)
     if c == GridCollisionClass.COLLISION_NONE or c == GridCollisionClass.COLLISION_WALL_EXCEPT_PLAYER then return false end
+    local g = room:GetGridEntity(i)   -- broken poop/TNT rubble is open ground, whatever the grid says
+    if g and BREAKABLE[g:GetType()] and S.gridBroken(g) then return false end
     if flying then return c == GridCollisionClass.COLLISION_WALL end
     return true
 end
