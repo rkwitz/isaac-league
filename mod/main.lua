@@ -283,13 +283,43 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Cells that hurt: spikes (flying passes over them) and lit fireplaces (they burn flyers too). Refreshed per plan.
 local hazard = {}
+-- Spikes are down while their sprite plays or rests on "Unsummon" (grid_spikes.anm2: Unsummon/UnsummonWomb draw
+-- nothing; Summon brings them back up). On/off spikes cycle, so the plan is redone when one flips (S.spikesFlipped).
+function S.spikesDown(g)
+    local ok, down = pcall(function()
+        local spr = g.Sprite
+        for _, a in ipairs({ "Unsummon", "UnsummonWomb" }) do
+            if spr:IsPlaying(a) or spr:IsFinished(a) then return true end
+        end
+        return false
+    end)
+    if not ok then logOnce("spikesDown", "spike sprite check failed: " .. tostring(down)) end
+    return ok and down
+end
+S.spikeCells = {}   -- on/off spike cell -> was it down at the last plan
+function S.spikesFlipped(room)
+    for i, wasDown in pairs(S.spikeCells) do
+        local g = room:GetGridEntity(i)
+        if g and S.spikesDown(g) ~= wasDown then return true end
+    end
+    return false
+end
 local function refreshHazards(room)
     hazard = {}
+    S.spikeCells = {}
     for i = 0, room:GetGridSize() - 1 do
         local g = room:GetGridEntity(i)
         if g then
             local t = g:GetType()
-            if t == GridEntityType.GRID_SPIKES or t == GridEntityType.GRID_SPIKES_ONOFF then hazard[i] = "spikes" end
+            if t == GridEntityType.GRID_SPIKES or t == GridEntityType.GRID_SPIKES_ONOFF then
+                -- retracted spikes are open ground (Ryan 2026-12-18): he routes straight over them
+                if not S.spikesDown(g) then hazard[i] = "spikes" end
+                if t == GridEntityType.GRID_SPIKES_ONOFF then
+                    S.spikeCells[i] = S.spikesDown(g)
+                    logOnce("spk" .. g.State .. tostring(S.spikeCells[i]), "on/off spikes: State " .. g.State
+                        .. " CollisionClass " .. tostring(g.CollisionClass) .. " down " .. tostring(S.spikeCells[i]))
+                end
+            end
         end
     end
     for _, e in ipairs(Isaac.FindByType(EntityType.ENTITY_FIREPLACE, -1, -1, false, false)) do
@@ -439,7 +469,7 @@ local function followPath(player, goal)
     end
     local frame = game:GetFrameCount()
     local stale = S.path == nil or S.pathGoal == nil or S.pathGoal:Distance(goal) > 12 or S.pathFlying ~= flying
-        or (S.stuck or 0) > 12
+        or (S.stuck or 0) > 12 or (S.path ~= nil and S.spikesFlipped(room))
     if stale and frame - (S.pathFrame or -99) >= 3 then
         -- stuck on a corner: replanning alone gives the same shortcut, so follow the plain cell-by-cell path for a
         -- second instead of pulling it tight
