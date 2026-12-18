@@ -70,6 +70,10 @@ local C = {
     attackAnimFrames = 16,          -- how long the Attack animation plays after an auto (frames)
     spriteDensity = 4,              -- sprite pixels per screen point (render_champion.py --density)
     walkCycleSpeed = 254.2,         -- League units/s the Walk cycle covers at 1x (render_champion.py speed)
+    -- League move speed against the gameplay scale: Isaac's own walk at speed 1.0 is ~4.3 world units a frame (logs,
+    -- 2026-12-18) = ~645 League units/s, 1.85x Aatrox's 345, so his speed stat is scaled to make 1.0 walk at 345
+    -- (Ryan, 2026-12-18: they moved too fast). Items' speed changes are scaled with it.
+    moveSpeedMult = 345 / 645,
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -1268,7 +1272,7 @@ local function castE(player, aim)
     local d = aim - player.Position
     local dist = math.max(lu(K.E.minRange), math.min(lu(K.E.range), d:Length()))
     E.dir = dirTo(player.Position, aim)
-    local speed = perFrame(K.E.speed) + player.MoveSpeed * 4.5   -- League: 800 + his move speed
+    local speed = perFrame(K.E.speed) + perFrame(player.MoveSpeed * 645)   -- League: 800 + his move speed
     E.speed = speed
     E.dash = math.max(1, math.floor(dist / speed + 0.5))
     E.cd = frames(at(K.E.cd, A.rank.E))
@@ -1375,8 +1379,8 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
         local extra = b.ad + b.adLvl * (A.level - 1) + LI.bonusAd() + (k.adBonus and k.adBonus(player) or 0)
         player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * (k.adMult and k.adMult(player) or adMult())
     end
-    -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0): Pyke's 330 is 4% slower
-    if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms * LI.msMult(b.ms) end
+    -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0 x C.moveSpeedMult): Pyke's 330 is 4% slower
+    if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms * LI.msMult(b.ms) * C.moveSpeedMult end
     if CHAMP ~= "aatrox" then
         local k = kit()
         if flag == CacheFlag.CACHE_SPEED and k.speedMult then player.MoveSpeed = player.MoveSpeed * k.speedMult(player) end
