@@ -329,7 +329,8 @@ static int l_shopsel(lua_State* L) {
 }
 // shopevents() -> kind, index, kind, index, ... clicked since the last call.
 // 1 gold counter (open / close), 2 select item, 3 buy item (right-click), 4 Purchase button, 5 close button, 6 Sell,
-// 7 Undo, 8 reverse tier order, 9 clear stat filters, 10 search box clicked, 11 search cleared, 12 click on nothing
+// 7 Undo, 8 reverse tier order, 9 clear stat filters, 10 search box clicked, 11 search cleared, 12 click on nothing,
+// 13 one of your items on the HUD's item bar clicked (index = slot 0-5)
 static int l_shopevents(lua_State* L) {
     int n = (int)g_shop_events.size();
     for (int v : g_shop_events) lua_pushnumber(L, v);
@@ -1109,6 +1110,13 @@ static void draw_inventory(int w, int h, HDC dc) {
             }
         }
         if (it.set && !it.key.empty()) text(dc, small, it.key.c_str(), x + 4 * s, y + sz - 7 * s, 0, 0.85f, 0.85f, 0.78f);
+        // shop open: the item picked for selling (League: click one of your items, then Sell) gets a gold frame
+        bool picked = false;
+        for (auto& e : g_shop) if (e.kind == 6 && e.depth == i && (e.flags & 2)) picked = true;
+        if (g_shop_set && it.set && picked) {
+            glDisable(GL_TEXTURE_2D); glColor4f(1.0f, 0.85f, 0.4f, 1); glLineWidth(std::max(1.5f, 2.5f * s));
+            glBegin(GL_LINE_LOOP); glVertex2f(x, y); glVertex2f(x + sz, y); glVertex2f(x + sz, y + sz); glVertex2f(x, y + sz); glEnd();
+        }
     }
     // gold: League's coin frame in the strip under the slots
     float gx = ix + 22 * s, gy = iy + 132 * s, gw = 198 * s, gh = 33 * s;
@@ -1570,7 +1578,11 @@ static void poll_click() {
             if (inside(g_gold_px, p.x, p.y)) shop_event(1, 0);
             if (g_shop_vis) {
                 bool hit = false;
-                if (inside(g_close_px, p.x, p.y)) { shop_event(5, 0); hit = true; }
+                // one of your items on the HUD's item bar: pick it for Sell (event 13, slot index)
+                for (int i = 0; i < 6 && !hit; i++)
+                    if (g_items[i].set && !g_items[i].icon.empty() && inside(g_item_px[i], p.x, p.y)) { shop_event(13, i); hit = true; }
+                if (hit) {}
+                else if (inside(g_close_px, p.x, p.y)) { shop_event(5, 0); hit = true; }
                 else if (inside(g_buy_px, p.x, p.y)) { shop_event(4, 0); hit = true; }
                 else if (inside(g_btn_px[11], p.x, p.y)) { shop_event(11, 0); hit = true; }
                 else for (int b = 6; b <= 10 && !hit; b++) if (inside(g_btn_px[b], p.x, p.y)) { shop_event(b, 0); hit = true; }
