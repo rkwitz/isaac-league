@@ -114,6 +114,9 @@ local S = {
 local function reset()
     S.moveTarget, S.attackTarget, S.attackCooldown = nil, nil, 0
     S.clickTarget, S.swing, S.dying = nil, nil, nil
+    -- the click arrows belong to the room and run they were clicked in: a new run restarts the frame count, and a
+    -- marker left from before then has a negative age and replays its scroll until the count catches up
+    S.clickPos, S.clickFrame = nil, nil
     if S.marker and S.marker:Exists() then S.marker:Remove() end
     S.marker, S.markerTimer = nil, 0
 end
@@ -5927,9 +5930,9 @@ local function drawMarkers()
     -- move click: League's green arrows (Cursor_Moveto, 0.4 s), sized in League units at the champion's scale so
     -- they keep League's size next to him. League has no marker for an attack click (Global.wad has only this one):
     -- clicking an enemy shows nothing extra.
-    if S.clickPos then
+    if S.clickPos and S.clickFrame then
         local age = (game:GetFrameCount() - S.clickFrame) / FPS
-        if age < 0.4 then
+        if age >= 0 and age < 0.4 then
             local c = Isaac.WorldToScreen(S.clickPos)
             native.marker(c.X, c.Y, age, 1, 1, 1, lu(1) * C.modelScale * screenScale(S.clickPos))
         end
