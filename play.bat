@@ -21,6 +21,12 @@ for /f %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH-m
 rem Keep the log from the previous session before the game overwrites it.
 if exist "%ISAAC_SAVE_DIR%\log.txt" copy /y "%ISAAC_SAVE_DIR%\log.txt" "%LOGS%\previous.log" >nul
 
+rem Isaac's boss bar picture from your own install, for the copy main.lua draws at the top of the screen
+rem (mod\resources\gfx\league_bossbar.anm2). Taken from reference\isaac (scripts\extract_isaac.py) if it's there.
+set "BOSSBAR_SRC=%~dp0..\reference\isaac\resources\gfx\ui\ui_bosshealthbar.png"
+if not exist "%~dp0mod\resources\gfx\generated" mkdir "%~dp0mod\resources\gfx\generated"
+if exist "%BOSSBAR_SRC%" copy /y "%BOSSBAR_SRC%" "%~dp0mod\resources\gfx\generated\isaac_bosshealthbar.png" >nul
+
 robocopy "%~dp0mod" "%ISAAC_MODS_DIR%\isaac-league" /MIR /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying the mod failed.

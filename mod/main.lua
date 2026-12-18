@@ -6118,12 +6118,44 @@ local BARS = {}   -- GetPtrHash -> { trail = shown lost fraction, last = last hp
 -- the 56 degree camera (x cos 56) = ~175 units of screen height at gameplay scale before the model's own scale
 local K_HEAD_HEIGHT = 175
 local SELF_BAR = { trail = 1, last = 1, hold = 0 }
-local BOSS_BAR = { trail = 1, last = 1, hold = 0 }
 local function drainTrail(b, frac, now)   -- League's lost chunk: holds ~0.25 s, then drains toward the health
     if frac < b.last then b.hold = now + 15 end
     if frac > b.trail then b.trail = frac end
     if now >= b.hold then b.trail = math.max(frac, b.trail - 0.025) end
     b.last = frac
+end
+-- Isaac's boss bar (gfx/league_bossbar.anm2: the full bar over the empty one, cut at the boss's health)
+local drawIsaacBossBar   -- (one local: main.lua is at Lua's 200-local limit)
+do
+local BOSS_SPRITE = nil
+function drawIsaacBossBar()
+    local hp, maxhp = 0, 0
+    for _, e in ipairs(Isaac.GetRoomEntities()) do
+        if e:IsBoss() and e:IsEnemy() and not e:IsDead() and e.MaxHitPoints > 0
+                and not e:HasEntityFlags(EntityFlag.FLAG_FRIENDLY) then
+            hp, maxhp = hp + math.max(0, e.HitPoints), maxhp + e.MaxHitPoints
+        end
+    end
+    if maxhp <= 0 then return end
+    if not BOSS_SPRITE then
+        BOSS_SPRITE = { full = Sprite(), empty = Sprite() }
+        BOSS_SPRITE.full:Load("gfx/league_bossbar.anm2", true); BOSS_SPRITE.full:Play("Full", true)
+        BOSS_SPRITE.empty:Load("gfx/league_bossbar.anm2", true); BOSS_SPRITE.empty:Play("Empty", true)
+    end
+    -- screen width in points (Afterbirth+ has no call for it): the room's top-left corner on screen, mirrored
+    local ok, sw = pcall(function()
+        local room = game:GetRoom()
+        local o = room:WorldToScreenPosition(Vector(0, 0)) - room:GetRenderScrollOffset() - game.ScreenShakeOffset
+        return (o.X + 60 * 26 / 40) * 2 + 13 * 26
+    end)
+    if not ok then sw = 480 end
+    local pos = Vector(sw / 2, 18)
+    -- the red fill runs from x 20 to x 130 of the 150-point picture; cut the full bar's right side at the health
+    local frac = math.max(0, math.min(1, hp / maxhp))
+    local cut = math.floor((130 - 20) * (1 - frac) + 0.5) + (150 - 130)
+    BOSS_SPRITE.empty:Render(pos, Vector(0, 0), Vector(0, 0))
+    BOSS_SPRITE.full:Render(pos, Vector(0, 0), Vector(cut, 0))
+end
 end
 local function drawUnitBars(player)
     if not native.unitbar then return end
@@ -6142,22 +6174,11 @@ local function drawUnitBars(player)
         native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, H.shield / math.max(1, total),
             (function() local m, mx = champMana(); return mx > 0 and m / mx or -1 end)())
     end
-    -- the boss's health at the top of the screen (Isaac's own boss bar would sit under the League HUD)
-    if native.bossbar then
-        local hp, maxhp, name = 0, 0, nil
-        for _, e in ipairs(Isaac.GetRoomEntities()) do
-            if e:IsBoss() and e:IsVulnerableEnemy() and not e:IsDead() and e.MaxHitPoints > 0 then
-                hp, maxhp = hp + math.max(0, e.HitPoints), maxhp + e.MaxHitPoints
-            end
-        end
-        if maxhp > 0 then
-            local frac = hp / maxhp
-            drainTrail(BOSS_BAR, frac, now)
-            native.bossbar(frac, BOSS_BAR.trail, "")
-        else
-            BOSS_BAR.trail, BOSS_BAR.last = 1, 1
-        end
-    end
+    -- Bosses get Isaac's own boss bar (Ryan, 2026-12-18), moved to the top of the screen because Isaac draws it at
+    -- the bottom, under the League HUD; the League bar over their heads stays. Every boss counts, vulnerable or not:
+    -- Monstro's leap and other bosses' jumps and burrows make them briefly invulnerable, and the bar used to vanish
+    -- then and come back full, draining down to his health.
+    drawIsaacBossBar()
     local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP, so the ticks match the numbers
     for _, e in ipairs(Isaac.GetRoomEntities()) do
         if e:IsVulnerableEnemy() and e:IsActiveEnemy(false) and not e:IsDead() and e.MaxHitPoints > 0

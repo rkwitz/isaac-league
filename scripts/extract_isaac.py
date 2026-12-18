@@ -100,7 +100,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--isaac", type=pathlib.Path, default=pathlib.Path(os.environ.get(
         "ISAAC_DIR", "C:/Program Files (x86)/Steam/steamapps/common/The Binding of Isaac Rebirth")))
-    ap.add_argument("--match", default=r"gfx/ui/main menu/character|gfx/ui/death screen|gfx/ui/death portraits")
+    ap.add_argument("--match", default=r"gfx/ui/main menu/character|gfx/ui/death screen|gfx/ui/death portraits|gfx/ui/ui_bosshealthbar")
     args = ap.parse_args()
     out = REPO.parent / "reference" / "isaac"
     for name, data in extract(args.isaac, args.match).items():
