@@ -1439,7 +1439,9 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
         if (s.def->afterimage && !s.snapped && mf.valid && mf.skin_pos) {
             s.snapped = true;
             s.snapPos.assign(mf.skin_pos, mf.skin_pos + mf.verts * 3);
-            s.snapX = mf.x_pt; s.snapY = mf.y_pt; s.snapYaw = mf.yaw; s.snapScale = mf.scale;
+            // g_mf, not mf: the feet relative to the room (g_cam taken off), as the draw adds g_cam back. With mf the
+            // afterimage sat Isaac.WorldToScreen(0, 0) away from where he was (Ryan, 2026-12-18: Aatrox E off center)
+            s.snapX = g_mf.x_pt; s.snapY = g_mf.y_pt; s.snapYaw = mf.yaw; s.snapScale = mf.scale;
         }
         if (s.parentId) {   // a child rides its parent's particle while that particle lives
             System* par = find_sys(s.parentId);
