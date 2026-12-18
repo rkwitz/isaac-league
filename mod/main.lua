@@ -1292,6 +1292,13 @@ end
 ----------------------------------------------------------------------------------------------------
 -- E: Umbral Dash (usable during Q's wind-up: the slash lands from wherever he ends up)
 ----------------------------------------------------------------------------------------------------
+-- the grid collision a dash hands back when it ends. A walker found on GRIDCOLL_WALLS was left there by a dash that
+-- never ended (the room changed under it): handing that back kept him walking over rocks, so give him ground instead.
+function S.groundColl(player)
+    local gc = player.GridCollisionClass
+    if gc == EntityGridCollisionClass.GRIDCOLL_WALLS and not player.CanFly then return EntityGridCollisionClass.GRIDCOLL_GROUND end
+    return gc
+end
 local function castE(player, aim)
     local E = A.E
     if A.rank.E == 0 or E.cd > 0 or E.dash > 0 or A.R.cast > 0 then return end
@@ -1303,7 +1310,7 @@ local function castE(player, aim)
     E.dash = math.max(1, math.floor(dist / speed + 0.5))
     E.cd = frames(at(K.E.cd, A.rank.E))
     S.attackTarget, S.moveTarget, S.path = S.attackTarget, nil, nil
-    E.gridColl, E.entColl = player.GridCollisionClass, player.EntityCollisionClass
+    E.gridColl, E.entColl = S.groundColl(player), player.EntityCollisionClass
     play("sfx_Aatrox_AatroxE_OnCast")
     vo("vo_Aatrox_AatroxE_cast3D", 0.4)
     vfx("Aatrox_E_Dash", { model = true })                          -- the afterimages he leaves behind
@@ -2071,7 +2078,7 @@ function PY.castE(player, aim)
     E.speed = lu(PKD.E.range) / E.dash
     E.cd = frames(at(PKD.E.cd, A.rank.E))
     E.phantom = { pos = player.Position, wait = frames(PKD.E.returnDelay), hit = {} }
-    E.gridColl, E.entColl = player.GridCollisionClass, player.EntityCollisionClass
+    E.gridColl, E.entColl = S.groundColl(player), player.EntityCollisionClass
     S.moveTarget, S.path, S.swing = nil, nil, nil
     if A.PK.Q.charge then A.PK.Q.charge = nil; speedCache(player) end
     local wasCamo = PY.camo()
@@ -4419,7 +4426,7 @@ function T.dash(ctx, to, speed, o)
     local K_ = A.K
     K_.dash = { ctx = ctx, dir = len > 0.01 and d * (1 / len) or ctx.dir, left = len, speed = perFrame(speed),
                 hitPath = o.hitPath, onEnd = o.onEnd, spec = o.spec, width = lu(o.width or 50), target = o.target,
-                grid = player.GridCollisionClass, ent = player.EntityCollisionClass, gridDuring = o.gridDuring }
+                grid = S.groundColl(player), ent = player.EntityCollisionClass, gridDuring = o.gridDuring }
     S.moveTarget, S.path, S.swing = nil, nil, nil
 end
 local function endDash(player)
@@ -7618,6 +7625,13 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     -- Isaac enters the first room before MC_POST_GAME_STARTED, so on a continue this would overwrite the save with a
     -- fresh level 1 kit before loadRun reads it: only save once the run has started.
     if runStarted and isAatrox(getPlayer()) then saveRun() end
+    -- an E still dashing when the room changed (dashed through a door) must hand back his grid collision: zeroing
+    -- the dash alone left him on GRIDCOLL_WALLS, walking over rocks for the rest of the run (Ryan 2026-12-18)
+    local pl = getPlayer()
+    if CHAMP == "aatrox" and A.E.dash > 0 and pl then
+        pl.GridCollisionClass = A.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+        pl.EntityCollisionClass = A.E.entColl or EntityCollisionClass.ENTCOLL_ALL
+    end
     A.W.missile, A.W.tethered, A.W.pull, A.hops, A.E.dash, A.Q.windup = nil, nil, nil, {}, 0, 0
     local k = KITS[CHAMP]
     if k and k.newRoom and not k.newRoomLate then k.newRoom(getPlayer()) end
