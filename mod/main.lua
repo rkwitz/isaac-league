@@ -6707,7 +6707,7 @@ do
     function LI.hudClick()
         if not (native and native.hit) then return false end
         local idx, _, col, row = native.hit()
-        if idx and idx >= 7 and idx <= 12 then if L.shopOpen then L.shopSell(idx - 6) else L.sell(idx - 6) end; return true end
+        if idx and idx >= 7 and idx <= 12 then if not L.shopOpen then L.sell(idx - 6) end; return true end   -- shop open: the overlay sends it (event 14)
         if idx == 22 then S.mapGoto(col, row); return true end
         return idx ~= nil and idx >= 0
     end
@@ -7314,6 +7314,7 @@ do
             elseif L.shopOpen and kind == 4 and L.selId then L.shopBuy(L.selId)
             elseif L.shopOpen and kind == 6 then L.shopSell(L.invSel)
             elseif L.shopOpen and kind == 13 then L.shopPick({ "inv", idx + 1 }, false)
+            elseif L.shopOpen and kind == 14 then log("shop: right-click sell, slot", idx + 1); L.shopSell(idx + 1)
             elseif L.shopOpen and kind == 7 then L.shopUndo()
             elseif L.shopOpen and kind == 8 then L.invert = not L.invert
             elseif L.shopOpen and kind == 9 then L.statOn = {}

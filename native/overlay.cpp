@@ -330,7 +330,7 @@ static int l_shopsel(lua_State* L) {
 // shopevents() -> kind, index, kind, index, ... clicked since the last call.
 // 1 gold counter (open / close), 2 select item, 3 buy item (right-click), 4 Purchase button, 5 close button, 6 Sell,
 // 7 Undo, 8 reverse tier order, 9 clear stat filters, 10 search box clicked, 11 search cleared, 12 click on nothing,
-// 13 one of your items on the HUD's item bar clicked (index = slot 0-5)
+// 13 one of your items on the HUD's item bar clicked (index = slot 0-5), 14 one of them right-clicked (sell it)
 static int l_shopevents(lua_State* L) {
     int n = (int)g_shop_events.size();
     for (int v : g_shop_events) lua_pushnumber(L, v);
@@ -1570,6 +1570,11 @@ static void poll_click() {
                 const ShopEntry& e = g_shop[i];
                 if (!e.header && e.kind != 5 && inside(e.px, p.x, p.y)) { shop_event(3, (int)i); break; }
             }
+        // one of your items on the HUD's item bar: sell it (event 14, slot index). Read here rather than in Lua so the
+        // right-click can't turn into a move order first.
+        if (GetCursorPos(&p) && ScreenToClient(g_wnd, &p))
+            for (int i = 0; i < 6; i++)
+                if (g_items[i].set && !g_items[i].icon.empty() && inside(g_item_px[i], p.x, p.y)) { shop_event(14, i); break; }
     }
     g_rmb_prev = rdown;
     if (down && !g_lmb_prev) {
