@@ -333,6 +333,37 @@ function II.tick(player)
     end
 end
 
+-- Tractor Beam (397) is a laser (type 7, variant 7) that Isaac points the way he shoots, and its tears ride it. A
+-- champion never shoots, so Isaac's head stays turned down and the beam pointed down forever. Instead it follows the
+-- way the champion faces (main.lua's model.yaw: 0 = down, pi/2 = right), from the beam's usual spot on Isaac's head.
+-- Set after both the player's and the laser's own update, whichever the game runs last, so the render sees ours.
+local TRACTOR_VARIANT = 7
+local function aimTractorBeams()
+    local m = S.model
+    if not m then return end
+    local player = X.getPlayer()
+    if not (player and X.isChampion and X.isChampion(player)) then return end
+    local dir = Vector(math.sin(m.yaw), math.cos(m.yaw))
+    for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_LASER, TRACTOR_VARIANT, -1, false, false)) do
+        local l = ent:ToLaser()
+        local parent = l and l.Parent
+        if parent and GetPtrHash(parent) == GetPtrHash(player) then
+            if not II.beamLogged then
+                II.beamLogged = true
+                log("tractor beam found: Angle", l.Angle, "AngleDegrees", l.AngleDegrees, "-> aiming along champion yaw")
+            end
+            l.Angle = dir:GetAngleDegrees()
+            l.ParentOffset = player:GetLaserOffset(LaserOffset.LASER_TRACTOR_BEAM_OFFSET, dir)
+        end
+    end
+end
+if X.addCallback then
+    X.addCallback(ModCallbacks.MC_POST_PLAYER_UPDATE, aimTractorBeams, "tractor beam (player)")
+    X.addCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, l)
+        if l.Variant == TRACTOR_VARIANT then aimTractorBeams() end
+    end, "tractor beam (laser)")
+end
+
 function II.newRoom()
     II.pending, II.lastProc, II.target = {}, {}, nil
 end

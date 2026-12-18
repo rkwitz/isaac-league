@@ -5160,7 +5160,8 @@ do   -- Isaac's own items on the League kit (mod/isaac_items.lua, loaded like th
         local chunk, err = N.include("isaac_items.lua")
         if chunk then
             local ok, r = pcall(chunk, { T = S.T, S = S, log = log, frames = frames, getPlayer = getPlayer,
-                                         DMG_PER_LEAGUE = DMG_PER_LEAGUE })
+                                         DMG_PER_LEAGUE = DMG_PER_LEAGUE, addCallback = addCallback,
+                                         isChampion = isAatrox })
             if ok then S.II = r else log("ERROR loading isaac_items.lua", r) end
         else
             log("ERROR loading isaac_items.lua", err)
@@ -5380,6 +5381,7 @@ local look = { sprite = nil, anim = nil, facing = "Down", ok = false, acc = 0 }
 -- 3D look: when our native layer is installed (native/, Lua5.3.3r.dll proxy) the real model is drawn with
 -- OpenGL after Isaac's frame, and the sprite above stays as the fallback.
 local model = { anim = "aatrox_idle1", time = 0, yaw = 0, goalYaw = 0, flags = 0, scale = 1 }
+S.model = model   -- isaac_items.lua aims Tractor Beam along model.yaw
 if native then log("native layer:", native.version()) else log("native layer not installed: using sprites") end
 
 -- yaw for the native renderer: 0 = facing the camera (down), pi/2 = facing right
