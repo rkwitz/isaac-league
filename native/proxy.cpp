@@ -349,7 +349,12 @@ extern "C" void __cdecl wheel_turn(unsigned char* menu, float target, float spee
     if (dist > 360.0f - slot * 0.5f || dist <= speed || dist < 1e-4f) {
         *cur = target;   // there (or a hair past it, from float rounding): land exactly, so the wheel settles
     } else {
-        float a = *cur + go * speed;
+        // never more than WHEEL_MAX_LAG slots behind the selection: a held arrow steps faster than the wheel turns,
+        // and the backlog kept it spinning for seconds after the key was let go (Ryan, 2026-12-18). The skipped
+        // part is jumped over, so it still turns smoothly while held and settles within a moment of letting go.
+        const float WHEEL_MAX_LAG = 1.5f;
+        float step = fmaxf(speed, dist - slot * WHEEL_MAX_LAG);
+        float a = *cur + go * step;
         if (a < 0) a += 360.0f;
         if (a >= 360.0f) a -= 360.0f;
         *cur = a;
