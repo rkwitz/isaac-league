@@ -22,7 +22,7 @@ Almost every mismatch so far had one of these causes:
 3. **Camera and scale.**
    - League looks down at about 56 degrees, while Isaac's floor is close to top-down.
    - Effects with height must be projected for League's angle, as the marker and the arcing missiles are. Otherwise anything above the ground (missile arcs, the arrows' curve) flattens out.
-   - Sizes go through `LU` (0.2 Isaac px per League unit) and the model scale (`C.modelScale` 1.7).
+   - Sizes go through `LU` (0.2 Isaac px per League unit) and the model scale (`C.modelScale` 1.375, sized so the median champion is Isaac's height).
 4. **Motion the kit has to supply.**
    - Some of League's motion comes from spell data rather than the particle system: a missile's arc or height curve, travel time, and attachment to a bone.
    - Xerath's R shell flew straight because the kit moved it in a line. It now follows a height arc (`vfxheight`).

@@ -54,10 +54,13 @@ local C = {
     autoDamageMult = 1.0,           -- auto-attack damage = player.Damage * this (League: 100% AD)
     damageScale = 2.0,              -- every blade hit x this: Aatrox swings ~1/s where Isaac fires ~3 tears/s, so a
                                     -- level 1 auto (60 AD) does 7, enough to kill flies and spiders in one hit
-    -- draw the model this much bigger than the gameplay scale (ranges unchanged): with League's steeper camera
-    -- (56 degrees) and the skin's own 1.09 scale, this makes him the same share of the screen height as in League
-    -- (about 15%, measured from a 1440p League recording)
-    modelScale = 1.7,
+    -- draw the models this much bigger than the gameplay scale (ranges unchanged). Sized against Isaac, not League's
+    -- screen: Isaac's sprite is 33 points tall (001.000_player.anm2, head top 31 above his feet), and at 1.375 the
+    -- median champion's idle pose is drawn 33 points tall too (all 173, League's 56 degree camera, each skin's own
+    -- skinScale; scripts/measure_heights.py). League's sizes between champions are kept: Aatrox
+    -- ~37 (top of his head level with Isaac's), Annie ~20, Mordekaiser ~51. It was 1.7 (League's share of the
+    -- screen), which drew Aatrox about 1.4x Isaac's height (Ryan, 2026-12-18).
+    modelScale = 1.375,
     startLevel = 1,                 -- new runs start at this champion level, as in League
     autoDelayPerTear = 3,           -- frames between autos = (MaxFireDelay + 1) * this (~1/s at default tears)
     arriveRadius = 6,               -- stop moving when this close to the click point
@@ -1611,8 +1614,10 @@ end
 -- champion enemies double), a quarter from clearing its boss room. Earlier tuning paid every boss segment as a boss
 -- and reached level 7 on the first floor.
 ----------------------------------------------------------------------------------------------------
--- Isaac's head (~30 px above his feet) against a champion's (League's 175-unit health bar height at C.modelScale)
-S.ISAAC_HEIGHT = 30 / (175 * 0.2 * 1.7)
+-- Isaac's head top (31 points above his feet) against an Aatrox-sized champion's (184 League units of screen
+-- height, x LU world units x 0.65 points per world unit x C.modelScale): about 0.94, so a champion barely shrinks
+-- for Isaac's scenes now that it is drawn at his size. (It used to compare points with world units and halved Aatrox.)
+S.ISAAC_HEIGHT = math.min(1, 31 / (184 * LU * 0.65 * C.modelScale))
 S.ISAAC_SCENES = { "Pickup", "LiftItem", "HideItem", "UseItem", "Happy", "Sad" }   -- Isaac's player.anm2 names
 S.XP = { killsPerFloor = 20, bossShare = 0.25, minibossShare = 0.08 }
 -- AB+ stages 1-12: Basement, Caves, Depths, Womb (two each), Blue Womb, Sheol/Cathedral, Dark Room/Chest, Void
