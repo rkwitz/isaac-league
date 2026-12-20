@@ -5780,7 +5780,9 @@ local function onPlayerUpdate(_, player)
     local leftDown = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
     if leftDown and not S.leftWasDown and LI.overHud() then   -- a click on the shop or HUD (the minimap: travel)
         local idx, _, col, row = native.hit()
-        if idx == 22 then S.mapGoto(col, row) end
+        if idx == 22 then S.mapGoto(col, row)
+        -- one of your items on the item bar, shop closed: use it (League's click-to-use; the shop picks it for Sell)
+        elseif idx and idx >= 7 and idx <= 12 and not LI.state.shopOpen then LI.useActive(player, idx - 6) end
         leftDown = false
     end
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
@@ -6840,7 +6842,9 @@ do
             L.potion = (L.potion or 0) + frames(15)
             s.stacks = s.stacks - 1
             if s.stacks <= 0 then table.remove(L.inv, i) end
-            SFX:Play(SoundEffect.SOUND_VAMP_GULP, 0.7, 0, false, 1.1)
+            local gulp = SoundEffect.SOUND_VAMP_GULP or SoundEffect.SOUND_POWERUP1
+            if gulp then SFX:Play(gulp, 0.7, 0, false, 1.1) end
+            log("Health Potion: drank one,", s.stacks, "left |", math.floor(L.potion / FPS), "s of healing queued")
         elseif it.active == "crescent" then
             local dmg = it.crescent * ad(player) / DMG_PER_LEAGUE
             for _, e in ipairs(enemiesNear(player.Position, lu(450))) do
@@ -6870,8 +6874,13 @@ do
     L.NUMKEYS = { Keyboard.KEY_1, Keyboard.KEY_2, Keyboard.KEY_3, Keyboard.KEY_4, Keyboard.KEY_5, Keyboard.KEY_6 }
     function LI.update(player)
         local ci = player.ControllerIndex
+        -- Pressed-this-update rather than IsButtonTriggered: "triggered" lasts one render frame (60 a second) and this
+        -- runs 30 times a second, so about half the presses of 1-6 never reached the potion
+        L.numHeld = L.numHeld or {}
         for i, k in ipairs(L.NUMKEYS) do
-            if Input.IsButtonTriggered(k, ci) then L.useActive(player, i) end
+            local down = Input.IsButtonPressed(k, ci)
+            if down and not L.numHeld[i] then L.useActive(player, i) end
+            L.numHeld[i] = down
         end
         for _, s in ipairs(L.inv) do if (s.cd or 0) > 0 then s.cd = s.cd - 1 end end
         -- Spellblade: armed for 10 s by an ability cast, 1.5 s cooldown after it procs
