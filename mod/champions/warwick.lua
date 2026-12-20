@@ -64,7 +64,7 @@ local kit = T.define("warwick", {
                 local e = c.target
                 if not T.validTarget(e) then return end
                 local hpUnit = T.DMG_PER_LEAGUE * T.C.damageScale   -- Isaac HP per League HP
-                local pct = T.calc(sp, "TargetPercentHPDamage", r) / 100 * e.MaxHitPoints / hpUnit
+                local pct = T.calc(sp, "TargetPercentHPDamage", r) / 100 * T.pctHp(e, e.MaxHitPoints) / hpUnit
                 if not T.isChampion(e) then pct = math.min(pct, T.calc(sp, "HPDamageCap", r)) end
                 local dealt = T.damage(player, e, T.calc(sp, "BaseBiteDamage", r) + pct, "magic")
                 T.heal(player, dealt * T.calc(sp, "LifestealPercent", r) / 100)

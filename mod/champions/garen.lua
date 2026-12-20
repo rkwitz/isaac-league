@@ -155,7 +155,7 @@ local kit = T.define("garen", {
         dmg = function(T, rank, ctx, e)
             local sp = ctx.sp
             local hpUnit = T.DMG_PER_LEAGUE * T.C.damageScale   -- Isaac HP per League HP
-            local missing = e.isGrid and 0 or math.max(0, e.MaxHitPoints - e.HitPoints) / hpUnit
+            local missing = e.isGrid and 0 or T.pctHp(e, math.max(0, e.MaxHitPoints - e.HitPoints)) / hpUnit
             return T.calc(sp, "BaseDamage", rank) + T.calc(sp, "ExecuteDamage", rank) * missing
         end,
         dmgType = "true",

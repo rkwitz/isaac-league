@@ -189,7 +189,7 @@ local kit = T.define("brand", {
                     b.tick = b.tick + 1
                     if b.tick >= T.frames(0.25) then   -- burn: each stack its share every quarter second
                         b.tick = 0
-                        T.damage(player, b.e, b.stacks * pv.PercentHealthDamage / 100 / pv.BurnDuration * 0.25 * b.e.MaxHitPoints / hpUnit, "magic")
+                        T.damage(player, b.e, b.stacks * pv.PercentHealthDamage / 100 / pv.BurnDuration * 0.25 * T.pctHp(b.e, b.e.MaxHitPoints) / hpUnit, "magic")
                     end
                     if b.boom then
                         b.boom = b.boom - 1
@@ -198,7 +198,7 @@ local kit = T.define("brand", {
                             T.play("sfx_Brand_P_detonate" .. tostring(math.random(1, 4)), 0.9)
                             local frac = T.calc(D.passive, "ExplosionDamage", 1)
                             for _, o in ipairs(T.enemiesNear(b.e.Position, T.lu(pv.DetonateRadius))) do
-                                if not o.isGrid then T.damage(player, o, frac * o.MaxHitPoints / hpUnit, "magic") end
+                                if not o.isGrid then T.damage(player, o, frac * T.pctHp(o, o.MaxHitPoints) / hpUnit, "magic") end
                             end
                             T.vfxStop(b.fx); p.blaze[h] = nil
                         end

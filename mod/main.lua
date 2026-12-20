@@ -52,8 +52,10 @@ local LU = 0.2                      -- Isaac pixels per League unit (200-unit au
 local C = {
     autoRange = 200 * LU,           -- AatroxBasicAttack castRange 200
     autoDamageMult = 1.0,           -- auto-attack damage = player.Damage * this (League: 100% AD)
-    damageScale = 2.0,              -- every blade hit x this: Aatrox swings ~1/s where Isaac fires ~3 tears/s, so a
-                                    -- level 1 auto (60 AD) does 7, enough to kill flies and spiders in one hit
+    damageScale = 1.0,              -- every blade hit x this. 1: a level 1 auto (60 AD) does 3.5, Isaac's own tear.
+                                    -- It was 2 (so autos killed flies in one hit), which with abilities, AoE and items
+                                    -- had Aatrox killing Mom in ~4 s at Depths II against ~30 s for Isaac (Ryan picked
+                                    -- 1 on 2026-12-20, with the XP pacing, healing and boss %HP fixes)
     -- draw the models this much bigger than the gameplay scale (ranges unchanged). Sized against Isaac, not League's
     -- screen: Isaac's sprite is 33 points tall (001.000_player.anm2, head top 31 above his feet), and at 1.375 the
     -- median champion's idle pose is drawn 33 points tall too (all 173, League's 56 degree camera, each skin's own
@@ -744,6 +746,14 @@ local function isChampion(e)
     local npc = e:ToNPC()
     return npc ~= nil and npc:IsChampion()
 end
+-- Percent-health damage against bosses counts at most this much health (League HP). Isaac's bosses are far bigger
+-- than League champions in League terms (Mom ~5 500, Isaac 17 000, Hush 57 000), so uncapped %HP effects (Aatrox's
+-- passive, Blade of the Ruined King, kits' % max health) did most of a boss's damage. 3 500 is a tanky League champion.
+S.PCT_HP_CAP = 3500
+function S.pctHp(e, isaacHp)   -- isaacHp (Isaac units) as %HP effects should see it: capped on champions/bosses
+    if e.isGrid or not isChampion(e) then return isaacHp end
+    return math.min(isaacHp, S.PCT_HP_CAP * DMG_PER_LEAGUE * C.damageScale)
+end
 
 local function adMult() return A.R.active > 0 and (1 + at(K.R.adAmp, rankR())) or 1 end
 local function ad(player) return player.Damage * adMult() end
@@ -784,7 +794,7 @@ local function bladeHit(player, e, dmg, ability)
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
     if S.II then S.II.onHit(player, e, dmg / C.damageScale, ability) end   -- Isaac's items (mod/isaac_items.lua)
     A.combat = frames(5)
-    local leagueDmg = dmg / DMG_PER_LEAGUE
+    local leagueDmg = dmg / (DMG_PER_LEAGUE * C.damageScale)   -- the League damage shown (it healed off the scaled hit: twice)
     if ability and CHAMP == "aatrox" then
         heal(player, leagueDmg * K.E.vamp)
         if (A.E.healFx or 0) <= 0 and K.E.vamp > 0 then
@@ -1459,14 +1469,14 @@ local function lerpLevel(a, b) return a + (b - a) * (charLevel() - 1) / 17 end
 local function passiveReady() return A.P.cd <= 0 end
 
 local function passiveHit(player, e)
-    local bonus = lerpLevel(K.P.hpFrom, K.P.hpTo) * e.MaxHitPoints
+    local bonus = lerpLevel(K.P.hpFrom, K.P.hpTo) * S.pctHp(e, e.MaxHitPoints)
     if not isChampion(e) then
         -- League caps it against monsters; Isaac's non-boss enemies are minions/monsters
         bonus = math.min(bonus, K.P.monsterCap * DMG_PER_LEAGUE * player.Damage / 3.5)
     end
     e:TakeDamage(bonus, 0, EntityRef(player), 0)
     damageNumber(e, bonus / DMG_PER_LEAGUE / C.damageScale, true)
-    heal(player, bonus / DMG_PER_LEAGUE * (isChampion(e) and K.P.heal or K.P.minionHeal))
+    heal(player, bonus / (DMG_PER_LEAGUE * C.damageScale) * (isChampion(e) and K.P.heal or K.P.minionHeal))
     A.P.cd = frames(lerpLevel(K.P.cdFrom, K.P.cdTo))
     vfx("Aatrox_P_Debuff", { follow = e, height = midHeight(e) })
 end
@@ -1659,7 +1669,8 @@ end
 -- run that goes to the Dark Room or the Chest (10 floors) reaches 18 around its final boss:
 --   floor:  1  2  3  4  5   6   7   8   9   10
 --   level:  3  5  7  8  10  12  13  15  16  18   (at the end of the floor)
--- Three quarters of a floor's XP comes from its enemies (about 20 kills a floor in Ryan's runs; 50 left him level 1 at the first boss), bigger enemies worth more, Isaac's
+-- Three quarters of a floor's XP comes from its enemies (paced for 45 kills a floor: Ryan's 2026-12-18 run killed
+-- 31 to 87 a floor, average 55, and at 20 it reached level 17 by Mom instead of 12), bigger enemies worth more, Isaac's
 -- champion enemies double), a quarter from clearing its boss room. Earlier tuning paid every boss segment as a boss
 -- and reached level 7 on the first floor.
 ----------------------------------------------------------------------------------------------------
@@ -1668,7 +1679,7 @@ end
 -- for Isaac's scenes now that it is drawn at his size. (It used to compare points with world units and halved Aatrox.)
 S.ISAAC_HEIGHT = math.min(1, 31 / (184 * LU * 0.65 * C.modelScale))
 S.ISAAC_SCENES = { "Pickup", "LiftItem", "HideItem", "UseItem", "Happy", "Sad" }   -- Isaac's player.anm2 names
-S.XP = { killsPerFloor = 20, bossShare = 0.25, minibossShare = 0.08 }
+S.XP = { killsPerFloor = 45, bossShare = 0.25, minibossShare = 0.08 }
 -- AB+ stages 1-12: Basement, Caves, Depths, Womb (two each), Blue Womb, Sheol/Cathedral, Dark Room/Chest, Void
 S.FLOOR_OF_STAGE = { 1, 2, 3, 4, 5, 6, 7, 8, 8.5, 9, 10, 10 }
 function S.floorXp()
@@ -4098,10 +4109,11 @@ function T.damage(player, e, leagueDmg, kind, ability)
     return leagueDmg
 end
 -- A share of the target's max health (Isaac HP), capped in League damage for enemies that aren't champions
+T.pctHp = function(e, v) return S.pctHp(e, v) end   -- kits' own %HP sums: capped on bosses (S.PCT_HP_CAP)
 function T.maxHpDamage(player, e, frac, kind, cap)
     if e.isGrid or not e:Exists() then return 0 end
     local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP
-    local amt = frac * e.MaxHitPoints
+    local amt = frac * S.pctHp(e, e.MaxHitPoints)
     if cap and not isChampion(e) then amt = math.min(amt, cap * hpUnit) end
     return T.damage(player, e, amt / hpUnit, kind)
 end
@@ -4120,7 +4132,7 @@ end
 function T.missingHpDamage(player, e, frac, kind, cap)
     if e.isGrid or not e:Exists() then return 0 end
     local hpUnit = DMG_PER_LEAGUE * C.damageScale
-    local amt = frac * math.max(0, e.MaxHitPoints - e.HitPoints)
+    local amt = frac * S.pctHp(e, math.max(0, e.MaxHitPoints - e.HitPoints))
     if cap and not isChampion(e) then amt = math.min(amt, cap * hpUnit) end
     return T.damage(player, e, amt / hpUnit, kind)
 end
@@ -6760,7 +6772,7 @@ do
         if L.has(3091) then total = total + L.phys(player, t, 45, { 0.75, 0.45, 1.0 }) end
         if L.has(3153) and validTarget(t) then
             local pct = L.melee() and 0.09 or 0.06
-            local cur = t.HitPoints / (DMG_PER_LEAGUE * C.damageScale)   -- its health in League HP
+            local cur = S.pctHp(t, t.HitPoints) / (DMG_PER_LEAGUE * C.damageScale)   -- its health in League HP (capped on bosses)
             local amt = pct * cur
             if not isCh then amt = math.min(amt, 100) end
             total = total + L.phys(player, t, amt)

@@ -187,7 +187,7 @@ local kit = T.define("nasus", {
                     local hpUnit = T.DMG_PER_LEAGUE * T.C.damageScale   -- Isaac HP per League HP
                     for _, e in ipairs(T.enemiesNear(player.Position, T.lu(T.calc(D.R, "MinAoERadius", r)))) do
                         if not e.isGrid then
-                            local dmg = share * e.MaxHitPoints / hpUnit
+                            local dmg = share * T.pctHp(e, e.MaxHitPoints) / hpUnit
                             if not T.isChampion(e) then dmg = math.min(dmg, T.calc(D.R, "MaxDamageCap", r) * T.calc(D.R, "TickRate", r)) end
                             T.damage(player, e, dmg, "magic")
                         end

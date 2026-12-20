@@ -103,7 +103,7 @@ local kit = T.define("singed", {
             local e = ctx.target
             if not T.validTarget(e) then return end
             local hpUnit = T.DMG_PER_LEAGUE * T.C.damageScale   -- Isaac HP per League HP
-            local pct = T.calc(sp, "MaxHPDamage", r) / 100 * e.MaxHitPoints / hpUnit
+            local pct = T.calc(sp, "MaxHPDamage", r) / 100 * T.pctHp(e, e.MaxHitPoints) / hpUnit
             if not T.isChampion(e) then pct = math.min(pct, T.calc(sp, "NonChampionDamageCap", r)) end
             T.damage(player, e, T.calc(sp, "BaseDamage", r) + pct, "magic")
             T.vfx("Singed_E_tar_Fling_01", { follow = e, height = T.midHeight(e) })
