@@ -1669,8 +1669,8 @@ end
 -- run that goes to the Dark Room or the Chest (10 floors) reaches 18 around its final boss:
 --   floor:  1  2  3  4  5   6   7   8   9   10
 --   level:  3  5  7  8  10  12  13  15  16  18   (at the end of the floor)
--- Three quarters of a floor's XP comes from its enemies (paced for 45 kills a floor: Ryan's 2026-12-18 run killed
--- 31 to 87 a floor, average 55, and at 20 it reached level 17 by Mom instead of 12), bigger enemies worth more, Isaac's
+-- Three quarters of a floor's XP comes from its enemies (paced for 20 kills a floor; real runs kill 31 to 87, so the
+-- run levels faster than the table: level 17 by Mom on 2026-12-18. Ryan likes that pace, 2026-12-21), bigger enemies worth more, Isaac's
 -- champion enemies double), a quarter from clearing its boss room. Earlier tuning paid every boss segment as a boss
 -- and reached level 7 on the first floor.
 ----------------------------------------------------------------------------------------------------
@@ -1679,7 +1679,7 @@ end
 -- for Isaac's scenes now that it is drawn at his size. (It used to compare points with world units and halved Aatrox.)
 S.ISAAC_HEIGHT = math.min(1, 31 / (184 * LU * 0.65 * C.modelScale))
 S.ISAAC_SCENES = { "Pickup", "LiftItem", "HideItem", "UseItem", "Happy", "Sad" }   -- Isaac's player.anm2 names
-S.XP = { killsPerFloor = 45, bossShare = 0.25, minibossShare = 0.08 }
+S.XP = { killsPerFloor = 20, bossShare = 0.25, minibossShare = 0.08 }
 -- AB+ stages 1-12: Basement, Caves, Depths, Womb (two each), Blue Womb, Sheol/Cathedral, Dark Room/Chest, Void
 S.FLOOR_OF_STAGE = { 1, 2, 3, 4, 5, 6, 7, 8, 8.5, 9, 10, 10 }
 function S.floorXp()
