@@ -505,6 +505,11 @@ local function steeringGoal(player)
             S.path = nil; return nil, false, false
         end
         goal, isGround = S.attackTarget.Position, false
+        -- something in the way: go to the nearest spot he can attack from. Walking to the target itself would take a
+        -- ranged champion round the rocks he can shoot over, and leave a melee one beside a flyer he can't hit.
+        if not clearLine(game:GetRoom(), player.Position, goal, S.passesRocks(player), player.Size) then
+            goal = S.attackSpot(player, S.attackTarget, S.normalReach(player, S.attackTarget)) or goal
+        end
     else
         S.attackTarget = nil
         goal, isGround = S.moveTarget, true
@@ -1468,41 +1473,136 @@ local function passiveHit(player, e)
     vfx("Aatrox_P_Debuff", { follow = e, height = midHeight(e) })
 end
 
--- Reaching across a gap: Isaac has one-tile pits (and rock rows) with enemies on the far side that a walker can
--- never get next to, so melee champions stood at the edge unable to hit them and the room never cleared (Ryan,
--- 2026-12-13). When the straight line to the target crosses a cell he can't walk on, his attack reaches up to a
--- tile and a half further. Only then: in the open, League's ranges stay exact. Cached per target per frame.
+-- Whom he can attack from where he stands (Ryan, 2026-12-13 and 2026-12-24):
+--  * an enemy he can walk to, or walk into range of: League's exact range. A melee champion also can't swing through
+--    rocks, blocks or walls, so he walks round them; a ranged one shoots over anything within his range.
+--  * an enemy with no such spot (across a one-tile pit or a sealed rock row): his attack reaches up to a tile and a
+--    half further, over anything. Without that, melee champions stood at the edge and the room never cleared.
 S.GAP_REACH = 60   -- world units: a 40-unit tile plus the margin he stops short of its edge
-function S.gapReach(player, t)
-    if not t.Position then return 0 end   -- the range circle asks with no target
-    local f = game:GetFrameCount()
-    local key = type(t) == "userdata" and GetPtrHash(t) or t
-    if S.gapFrame ~= f then S.gapFrame, S.gapCache = f, {} end
-    local c = S.gapCache[key]
-    if c ~= nil then return c end
-    c = 0
-    local room = game:GetRoom()
-    local a, b = player.Position, t.Position
-    local d = b - a
-    local len = d:Length()
-    if len > 1 then
-        local own = room:GetGridIndex(b)   -- (a poop or TNT target is itself a blocked cell)
-        for i = 1, math.ceil(len / 10) - 1 do
-            local ci = room:GetGridIndex(a + d * (i * 10 / len))
-            if ci >= 0 and ci ~= own and blocked(room, ci, player.CanFly) then c = S.GAP_REACH break end
+S.SPOT_MARGIN = 8  -- a spot counts as in range with this to spare (he stops within C.arriveRadius of it)
+
+function S.passesRocks(player)   -- same rule as followPath
+    local gc = player.GridCollisionClass
+    return player.CanFly or gc == EntityGridCollisionClass.GRIDCOLL_WALLS or gc == EntityGridCollisionClass.GRIDCOLL_NONE
+end
+
+-- The cells he can walk to, cell -> steps from where he was. Redone every 10 frames, and when the room, his flying or
+-- his region changes.
+function S.walkable(player)
+    local room, frame, flying = game:GetRoom(), game:GetFrameCount(), S.passesRocks(player)
+    local start, id = room:GetGridIndex(player.Position), game:GetLevel():GetCurrentRoomIndex()
+    local w = S.walk
+    if w and w.id == id and w.flying == flying and frame >= w.frame and frame - w.frame < 10 and w.steps[start] then
+        return w.steps
+    end
+    local flips = S.spikeCells   -- the current path's own record of the spikes: leave it alone
+    refreshHazards(room)
+    S.spikeCells = flips
+    S.spikesOk = true
+    local W, steps, queue, open = room:GetGridWidth(), { [start] = 0 }, { start }, {}
+    local function free(i)
+        if open[i] == nil then open[i] = not blocked(room, i, flying) end
+        return open[i]
+    end
+    local head = 1
+    while start >= 0 and queue[head] do
+        local cur = queue[head]
+        head = head + 1
+        for dy = -1, 1 do
+            for dx = -1, 1 do
+                local n, nx = cur + dx + dy * W, cur % W + dx
+                if nx >= 0 and nx < W and not steps[n] and free(n)
+                    and (dx == 0 or dy == 0 or (free(cur + dx) and free(cur + dy * W))) then
+                    steps[n] = steps[cur] + 1
+                    queue[#queue + 1] = n
+                end
+            end
         end
     end
-    S.gapCache[key] = c
-    return c
+    S.spikesOk = false
+    S.walk = { id = id, frame = frame, flying = flying, steps = steps }
+    return steps
 end
-function autoReach(player, t)
+
+-- No rock, block or wall between `from` and the target's body (pits, spikes and fires don't stop a blade)
+function S.swingClear(player, from, t)
+    local room, flying = game:GetRoom(), S.passesRocks(player)
+    local d = t.Position - from
+    local len = d:Length()
+    local own, first = room:GetGridIndex(t.Position), room:GetGridIndex(from)
+    for x = 5, len - (t.Size or 0), 5 do
+        local i = room:GetGridIndex(from + d * (x / len))
+        if i >= 0 and i ~= own and i ~= first then   -- (a poop or TNT target is itself a blocked cell)
+            local c = room:GetGridCollision(i)
+            local solid = c == GridCollisionClass.COLLISION_WALL
+                or (not flying and (c == GridCollisionClass.COLLISION_SOLID or c == GridCollisionClass.COLLISION_OBJECT))
+            local g = solid and room:GetGridEntity(i)
+            if solid and not (g and BREAKABLE[g:GetType()] and S.gridBroken(g)) then return false end
+        end
+    end
+    return true
+end
+
+function S.meleeNow()
+    local k = kit()
+    if k.isMelee then return k.isMelee() end
+    return not k.ranged
+end
+
+-- The nearest spot he can walk to and attack t from at his normal range, or nil
+function S.attackSpot(player, t, range)
+    local room, steps = game:GetRoom(), S.walkable(player)
+    local cell = room:GetGridIndex(t.Position)
+    local W, n, melee = room:GetGridWidth(), math.ceil(range / 40), S.meleeNow()
+    local best, bestCost = steps[cell] and t.Position or nil, steps[cell] or math.huge
+    for dy = -n, n do
+        for dx = -n, n do
+            local i, x = cell + dx + dy * W, cell % W + dx
+            if x >= 0 and x < W and steps[i] and steps[i] < bestCost + 1 then
+                local p = room:GetGridPosition(i)
+                local cost = steps[i] + p:Distance(player.Position) / 1000   -- as many steps: the closer one
+                if cost < bestCost and p:Distance(t.Position) <= range - S.SPOT_MARGIN and (not melee or S.swingClear(player, p, t)) then
+                    best, bestCost = p, cost
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- His League range to t, centre to centre, whatever stands between them
+function S.normalReach(player, t)
     local k = kit()
     local rm = S.II and S.II.rangeMult(player) or 1   -- Isaac's Range stat
-    local gap = S.gapReach(player, t)
-    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size + gap end
+    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
-    return r * rm + t.Size + player.Size + gap
+    return r * rm + t.Size + player.Size
+end
+
+-- How far he can attack t from right now: 0 while a melee champion has to walk round something first
+function autoReach(player, t)
+    local range = S.normalReach(player, t)
+    if not t.Position then return range end   -- the range circle asks with no target
+    local f = game:GetFrameCount()
+    if S.reachFrame ~= f then S.reachFrame, S.reachCache = f, {} end
+    local key = type(t) == "userdata" and GetPtrHash(t) or t
+    local c = S.reachCache[key]   -- what the terrain does to his range: "normal", "blocked" or "gap"
+    if c == nil then
+        local near = player.Position:Distance(t.Position) <= range
+        local room = game:GetRoom()
+        if near and (not S.meleeNow() or S.swingClear(player, player.Position, t)
+            -- standing on an attack spot, a little off its centre
+            or S.swingClear(player, room:GetGridPosition(room:GetGridIndex(player.Position)), t)) then
+            c = "normal"
+        elseif S.walkable(player)[room:GetGridIndex(t.Position)] or S.attackSpot(player, t, range) then
+            c = near and "blocked" or "normal"
+        else
+            c = "gap"
+        end
+        S.reachCache[key] = c
+    end
+    return c == "gap" and range + S.GAP_REACH or c == "blocked" and 0 or range
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -5182,7 +5282,8 @@ local landSwing
 -- contact frame lines up with the end of the wind-up.
 function landSwing(player, sw)
     local t = sw.target
-    if player.Position:Distance(t.Position) > autoReach(player, t) + 30 then return end
+    -- a swing that has started still lands if the target slips behind a rock meanwhile
+    if player.Position:Distance(t.Position) > math.max(autoReach(player, t), S.normalReach(player, t)) + 30 then return end
     local k = kit()
     if k.launch then k.launch(player, sw); return end   -- ranged: the missile flies, damage on arrival
     if k.autoHit then k.autoHit(player, t, sw); return end   -- toolkit kits: their own on-hit effects
