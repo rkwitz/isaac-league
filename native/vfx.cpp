@@ -369,6 +369,7 @@ struct EmDef {
     int beamSegments = 1;
     Curve beamTiling, beamColorDist;
     bool beamColorBound = false;
+    Curve projColor;   // a planar projection's colorModulate (over the particle's life)
     // trail (VfxPrimitiveCameraTrail / ArbitraryTrail): the emitter's particles joined into a ribbon, newest first
     bool trailArb = false;
     float trailCutoff = 0;      // mCutoff: the ribbon stops this far (League units) from its head; 0 = no limit
@@ -562,6 +563,9 @@ static void read_emitter(const J* e, EmDef& d) {
             d.beamColorDist = curve(b->get("mAnimatedColorWithDistance"), 4, {1, 1, 1, 1});
             d.beamColorBound = jb(b, "mIsColorBindedWithDistance");
         }
+        const J* pj = prim->get("mProjection");
+        d.projColor = curve(pj ? pj->get("colorModulate") : nullptr, 4, {1, 1, 1, 1});
+        // (unread before: Milio's warm ground glow under his backpack fire was drawn as a full-white disc)
     }
     if (d.prim == P_TRAIL && prim) {
         d.trailArb = pt == "VfxPrimitiveArbitraryTrail";
@@ -1502,30 +1506,31 @@ void vfx_set_proc_loader(VfxProcLoader fn) { g_proc = fn; }
 static int g_gl_state = 0;   // 0 untried, 1 ok, -1 failed
 static GLuint g_prog = 0, g_frame_tex = 0;
 static int g_frame_w = 0, g_frame_h = 0;
-static struct { GLint map, mapMult, mapErosion, mapPalette, mapRamp, mapNormal, frameTex, hasMap, hasMult, lockAlpha,
+static struct { GLint swapUv, map, mapMult, mapErosion, mapPalette, mapRamp, mapNormal, frameTex, hasMap, hasMult, lockAlpha,
     hasPalette, hasRamp, rampAtMult, erosion, hasErosionMap, distorts, subOut, cell, center, flip, address, cellM,
     centerM, flipM, addressM, paletteMix, paletteRow, paletteScroll, addressPalette, erosionMix, featherRate,
     sliceWidth, addressErosion, alphaRef, warp, viewport; } U;
 
 static const char* VS = R"(#version 120
 attribute vec2 aUv; attribute vec4 aCol; attribute vec3 aTurn; attribute vec4 aShift;
-attribute vec3 aTurnM; attribute vec4 aShiftM; attribute vec3 aLook;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vTurn; varying vec4 vShift; varying vec3 vTurnM; varying vec4 vShiftM;
+attribute vec3 aTurnM; attribute vec4 aShiftM; attribute vec3 aLook; attribute vec2 aBase;
+varying vec2 vUv, vBase; varying vec4 vCol; varying vec3 vTurn; varying vec4 vShift; varying vec3 vTurnM; varying vec4 vShiftM;
 varying vec3 vLook;
 void main() {
   gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;
-  vUv = aUv; vCol = aCol; vTurn = aTurn; vShift = aShift; vTurnM = aTurnM; vShiftM = aShiftM; vLook = aLook;
+  vUv = aUv; vCol = aCol; vTurn = aTurn; vShift = aShift; vTurnM = aTurnM; vShiftM = aShiftM; vLook = aLook; vBase = aBase;
 }
 )";
 static const char* FS = R"(#version 120
 uniform sampler2D map, mapMult, mapErosion, mapPalette, mapRamp, mapNormal, frameTex;
+uniform int swapUv;   // a beam: its UV transform runs (along, across), the texture is (across, along)
 uniform int hasMap, hasMult, lockAlpha, hasPalette, hasRamp, rampAtMult, erosion, hasErosionMap, distorts, subOut;
 uniform vec2 cell, center, flip; uniform int address;
 uniform vec2 cellM, centerM, flipM; uniform int addressM;
 uniform vec4 paletteMix; uniform float paletteRow; uniform vec2 paletteScroll; uniform int addressPalette;
 uniform vec4 erosionMix; uniform vec2 featherRate; uniform float sliceWidth; uniform int addressErosion;
 uniform float alphaRef, warp; uniform vec2 viewport;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vTurn; varying vec4 vShift; varying vec3 vTurnM; varying vec4 vShiftM;
+varying vec2 vUv, vBase; varying vec4 vCol; varying vec3 vTurn; varying vec4 vShift; varying vec3 vTurnM; varying vec4 vShiftM;
 varying vec3 vLook;
 vec2 layerUv(vec2 uv, vec3 turn, vec4 shift, vec2 about, vec2 mirrored) {
   vec2 p = (uv - about) * turn.yz;
@@ -1548,9 +1553,10 @@ vec4 fetch(sampler2D tex, vec2 placed, vec4 shift, vec2 size, int mode) {
 void main() {
   vec4 texel = vec4(0.0);
   vec2 placed = layerUv(vUv, vTurn, vShift, center, flip);
+  if (swapUv == 1) placed = placed.yx;
   if (hasMap == 1) {
     texel = fetch(map, placed, vShift, cell, address);
-    if (lockAlpha == 1) texel.a = texture2D(map, vUv).a;
+    if (lockAlpha == 1) texel.a = texture2D(map, swapUv == 1 ? vBase.yx : vBase).a;
     else if (lockAlpha == 2) {
       vec2 h = vUv * vTurn.yz;
       float c = cos(vTurn.x), s = sin(vTurn.x);
@@ -1566,7 +1572,9 @@ void main() {
     float lower = clamp((vLook.z - val) * featherRate.y, 0.0, 1.0);
     share = upper - lower;
   }
-  vec2 atMult = layerUv(vUv, vTurnM, vShiftM, centerM, flipM);
+  // a beam's mult layer is its mask over the whole beam (Xerath Q's teardrop): untiled, so it doesn't end mid-repeat
+  vec2 atMult = layerUv(swapUv == 1 ? vBase : vUv, vTurnM, vShiftM, centerM, flipM);
+  if (swapUv == 1) atMult = atMult.yx;
   if (hasPalette == 1) {
     vec2 at = vec2(clamp(dot(texel, paletteMix), 0.0, 1.0), paletteRow) + paletteScroll;
     texel.rgb = fetch(mapPalette, at, vec4(0.0), vec2(1.0), addressPalette).rgb;
@@ -1589,7 +1597,7 @@ void main() {
 }
 )";
 
-enum { A_UV = 1, A_COL, A_TURN, A_SHIFT, A_TURNM, A_SHIFTM, A_LOOK };
+enum { A_UV = 1, A_COL, A_TURN, A_SHIFT, A_TURNM, A_SHIFTM, A_LOOK, A_BASE };
 
 static bool init_gl() {
     if (!g_proc) return false;
@@ -1616,14 +1624,14 @@ static bool init_gl() {
     if (!vs || !fs) return false;
     g_prog = gl.createProgram();
     gl.attach(g_prog, vs); gl.attach(g_prog, fs);
-    const char* names[] = {"aUv", "aCol", "aTurn", "aShift", "aTurnM", "aShiftM", "aLook"};
-    for (int i = 0; i < 7; i++) gl.bindAttrib(g_prog, A_UV + i, names[i]);
+    const char* names[] = {"aUv", "aCol", "aTurn", "aShift", "aTurnM", "aShiftM", "aLook", "aBase"};
+    for (int i = 0; i < 8; i++) gl.bindAttrib(g_prog, A_UV + i, names[i]);
     gl.link(g_prog);
     GLint ok = 0; gl.getProgramiv(g_prog, 0x8B82 /*LINK_STATUS*/, &ok);
     if (!ok) { char logb[2048]; gl.programLog(g_prog, sizeof logb, nullptr, logb); vlog("vfx: shader link failed: %s", logb); return false; }
 #define UNI(n) U.n = gl.uniform(g_prog, #n)
     UNI(map); UNI(mapMult); UNI(mapErosion); UNI(mapPalette); UNI(mapRamp); UNI(mapNormal); UNI(frameTex); UNI(hasMap);
-    UNI(hasMult); UNI(lockAlpha); UNI(hasPalette); UNI(hasRamp); UNI(rampAtMult); UNI(erosion); UNI(hasErosionMap);
+    UNI(hasMult); UNI(lockAlpha); UNI(swapUv); UNI(hasPalette); UNI(hasRamp); UNI(rampAtMult); UNI(erosion); UNI(hasErosionMap);
     UNI(distorts); UNI(subOut); UNI(cell); UNI(center); UNI(flip); UNI(address); UNI(cellM); UNI(centerM); UNI(flipM);
     UNI(addressM); UNI(paletteMix); UNI(paletteRow); UNI(paletteScroll); UNI(addressPalette); UNI(erosionMix);
     UNI(featherRate); UNI(sliceWidth); UNI(addressErosion); UNI(alphaRef); UNI(warp); UNI(viewport);
@@ -1651,7 +1659,8 @@ static GLuint tex_gl(int i) {
 // =================================================================================================
 // Drawing
 // =================================================================================================
-struct V { float p[3], uv[2], col[4], turn[3], shift[4], turnM[3], shiftM[4], look[3]; };
+// base: the particle's own 0..1 UV, which lock-alpha layers read (a beam or trail tiles uv along its length)
+struct V { float p[3], uv[2], col[4], turn[3], shift[4], turnM[3], shiftM[4], look[3], base[2]; };
 static std::vector<V> g_verts;
 static float g_zref_pt = 0;
 
@@ -1733,10 +1742,12 @@ static void look_of(const System& s, const EmDef& e, const Particle& p, Look& L)
     L.look[2] = e.erosion ? e.erosionDrive.s1(a01) : 1;
 }
 
-static void put(const System& s, const Look& L, const float* world, float u, float v, const float* tint = nullptr) {
+static void put(const System& s, const Look& L, const float* world, float u, float v, const float* tint = nullptr,
+                const float* base = nullptr) {
     V x;
     project(s, world, x.p);
     x.uv[0] = u; x.uv[1] = v;
+    x.base[0] = base ? base[0] : u; x.base[1] = base ? base[1] : v;
     for (int a = 0; a < 4; a++) x.col[a] = L.color[a] * (tint ? tint[a] : 1);
     memcpy(x.turn, L.uv0.turn, 12); memcpy(x.shift, L.uv0.shift, 16);
     memcpy(x.turnM, L.uv1.turn, 12); memcpy(x.shiftM, L.uv1.shift, 16);
@@ -1788,6 +1799,7 @@ static void build_particle(const System& s, const EmDef& e, const Particle& p) {
         break;
     }
     case P_PLANAR: {   // projected straight down onto the (flat) floor: a ground quad turned with the particle's yaw
+        float tint[4] = {1, 1, 1, 1}; e.projColor.sample(age01(p, s.age), tint);
         float ax[3] = {b[0], 0, b[6]}, l = sqrtf(ax[0] * ax[0] + ax[2] * ax[2]);
         if (l < 1e-5f) { ax[0] = 1; ax[2] = 0; l = 1; }
         ax[0] /= l; ax[2] /= l;
@@ -1795,7 +1807,7 @@ static void build_particle(const System& s, const EmDef& e, const Particle& p) {
         for (auto& c : CORNERS) {
             float w[3] = {L.place[0] + ax[0] * c[0] * 2 * L.scale[0] + az[0] * c[1] * 2 * L.scale[2], 0,
                           L.place[2] + ax[2] * c[0] * 2 * L.scale[0] + az[2] * c[1] * 2 * L.scale[2]};
-            put(s, L, w, c[0] + 0.5f, 0.5f - c[1]);
+            put(s, L, w, c[0] + 0.5f, 0.5f - c[1], tint);
         }
         break;
     }
@@ -1864,8 +1876,15 @@ static void build_particle(const System& s, const EmDef& e, const Particle& p) {
         float l = sqrtf(aside[0] * aside[0] + aside[1] * aside[1] + aside[2] * aside[2]);
         if (l <= 0) break;
         for (int a = 0; a < 3; a++) aside[a] /= l;
+        // League's beam UV: x runs along it (mBirthTilingSize.y world units a repeat, else once over the beam) and
+        // y across (tiling x, else once over its width). Its uv scroll / rotation / flipbook work in that (along,
+        // across) space, but the texture is drawn the other way round: a beam texture's V runs along the beam (Xerath's
+        // teardrops and energy strands are tall). The shader swaps them (swapUv). Before, the transform ran on the
+        // texture's own axes: scrolls that should stream along the beam slid sideways and wrapped, so his idle bonds
+        // filled their whole width with hard-edged slabs instead of soft strands.
         float tile[4] = {0, 0, 0, 0}; e.beamTiling.sample(0, tile);
         float vlen = tile[1] > 0 ? len / tile[1] : 1;
+        float across = tile[0] > 0 ? L.scale[0] / tile[0] : 1;
         int n = std::max(1, e.beamSegments);
         float half = L.scale[0] * 0.5f;
         for (int k = 0; k < n; k++) {
@@ -1877,8 +1896,9 @@ static void build_particle(const System& s, const EmDef& e, const Particle& p) {
                 P[0][a] = A[a] + dir[a] * t0 - aside[a] * half; P[1][a] = A[a] + dir[a] * t0 + aside[a] * half;
                 P[2][a] = A[a] + dir[a] * t1 + aside[a] * half; P[3][a] = A[a] + dir[a] * t1 - aside[a] * half;
             }
-            put(s, L, P[0], 0, t0 * vlen, c0); put(s, L, P[1], 1, t0 * vlen, c0); put(s, L, P[2], 1, t1 * vlen, c1);
-            put(s, L, P[0], 0, t0 * vlen, c0); put(s, L, P[2], 1, t1 * vlen, c1); put(s, L, P[3], 0, t1 * vlen, c1);
+            const float b0[2] = {t0, 0}, b1[2] = {t0, 1}, b2[2] = {t1, 1}, b3[2] = {t1, 0};   // (along, across)
+            put(s, L, P[0], t0 * vlen, 0, c0, b0); put(s, L, P[1], t0 * vlen, across, c0, b1); put(s, L, P[2], t1 * vlen, across, c1, b2);
+            put(s, L, P[0], t0 * vlen, 0, c0, b0); put(s, L, P[2], t1 * vlen, across, c1, b2); put(s, L, P[3], t1 * vlen, 0, c1, b3);
         }
         break;
     }
@@ -1921,6 +1941,7 @@ static void draw_emitter_verts(const EmDef& e, bool ground, bool distortPass, in
     gl.u2f(U.cell, 1.0f / e.uv.cols, 1.0f / e.uv.rows);
     gl.u2f(U.center, e.uv.center[0], e.uv.center[1]);
     gl.u2f(U.flip, e.uv.flipU, e.uv.flipV);
+    gl.u1i(U.swapUv, e.prim == P_BEAM);
     gl.u1i(U.address, e.uv.address);
     bool mult = e.mult.present && e.mult.tex >= 0 && !e.distort;
     gl.u1i(U.hasMult, mult); bind_tex(1, mult ? e.mult.tex : -1, e.mult.address);
@@ -1975,6 +1996,7 @@ static void draw_emitter_verts(const EmDef& e, bool ground, bool distortPass, in
     gl.attribPtr(A_TURNM, 3, GL_FLOAT, GL_FALSE, sizeof(V), v0->turnM);
     gl.attribPtr(A_SHIFTM, 4, GL_FLOAT, GL_FALSE, sizeof(V), v0->shiftM);
     gl.attribPtr(A_LOOK, 3, GL_FLOAT, GL_FALSE, sizeof(V), v0->look);
+    gl.attribPtr(A_BASE, 2, GL_FLOAT, GL_FALSE, sizeof(V), v0->base);
     glDrawArrays(GL_TRIANGLES, 0, (GLsizei)g_verts.size());
 }
 
@@ -1992,10 +2014,10 @@ static void begin_draw(int w, int h) {
     glDisable(GL_ALPHA_TEST); glDisable(GL_LIGHTING); glDisable(GL_TEXTURE_2D);
     glEnableClientState(GL_VERTEX_ARRAY);
     glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_NORMAL_ARRAY);
-    for (int a = A_UV; a <= A_LOOK; a++) gl.enableAttr(a);
+    for (int a = A_UV; a <= A_BASE; a++) gl.enableAttr(a);
 }
 static void end_draw() {
-    for (int a = A_UV; a <= A_LOOK; a++) gl.disableAttr(a);
+    for (int a = A_UV; a <= A_BASE; a++) gl.disableAttr(a);
     gl.useProgram(0);
     glDisable(GL_STENCIL_TEST); glDisable(GL_CULL_FACE);
     glDepthMask(GL_TRUE); glDepthFunc(GL_LESS);
@@ -2070,8 +2092,10 @@ static void build_trail(const System& s, const EmDef& e, std::vector<const Parti
     for (size_t i = 0; i < last; i++) {
         float u0 = u_at(i), u1 = u_at(i + 1);
         const float *a0 = &edge[i * 6], *a1 = &edge[i * 6 + 3], *b0 = &edge[(i + 1) * 6], *b1 = &edge[(i + 1) * 6 + 3];
-        put(s, L[i], a0, u0, 0); put(s, L[i], a1, u0, 1); put(s, L[i + 1], b1, u1, 1);
-        put(s, L[i], a0, u0, 0); put(s, L[i + 1], b1, u1, 1); put(s, L[i + 1], b0, u1, 0);
+        float n0 = total > 0 ? dist[i] / total : 0, n1 = total > 0 ? dist[i + 1] / total : 0;   // lock alpha: whole trail
+        const float q0[2] = {n0, 0}, q1[2] = {n0, 1}, q2[2] = {n1, 1}, q3[2] = {n1, 0};
+        put(s, L[i], a0, u0, 0, nullptr, q0); put(s, L[i], a1, u0, 1, nullptr, q1); put(s, L[i + 1], b1, u1, 1, nullptr, q2);
+        put(s, L[i], a0, u0, 0, nullptr, q0); put(s, L[i + 1], b1, u1, 1, nullptr, q2); put(s, L[i + 1], b0, u1, 0, nullptr, q3);
     }
 }
 
@@ -2080,6 +2104,9 @@ static void draw_items(const std::vector<Item>& items, bool ground, bool distort
     for (auto& it : items) {
         const System& s = *it.s;
         const EmDef& e = s.def->ems[it.em];
+#ifdef VFX_SOLO   // offline renders: draw only the emitter named in $VFX_SOLO
+        if (const char* solo = getenv("VFX_SOLO")) if (e.name != solo) continue;
+#endif
         ps.clear();
         for (auto& p : s.parts) if (p.em == it.em) ps.push_back(&p);
         if (ps.empty()) continue;
@@ -2172,18 +2199,21 @@ static int l_vfx(lua_State* L) {
 }
 // Lua: IsaacLeagueNative.vfxlink(key, scale, bone, targetBone) -> id: an effect riding the model from one joint to
 // another (a skin's idleParticlesEffects: Xerath's arcane bonds between his stones), like an animation event's pair
-static int l_vfxlink(lua_State* L) {
-    const char* key = luaL_checklstring(L, 1, nullptr);
-    float scale = (float)luaL_optnumber(L, 2, 1);
-    const char* bone = luaL_optlstring(L, 3, "", nullptr);
-    const char* target = luaL_optlstring(L, 4, "", nullptr);
+int vfx_link(const char* key, float scale, const char* bone, const char* target) {
     int id = vfx_spawn(key, g_mf.x_pt, g_mf.y_pt, g_mf.yaw, scale, VFX_FOLLOW_MODEL, 0, bone, NAN, 0, 0);
     if (System* s = find_sys(id)) {
         s->targetBone = find_joint(target);
         place_system(*s);
         memcpy(s->prevOrigin, s->origin, sizeof s->origin);
     }
-    lua_pushnumber(L, id);
+    return id;
+}
+static int l_vfxlink(lua_State* L) {
+    const char* key = luaL_checklstring(L, 1, nullptr);
+    float scale = (float)luaL_optnumber(L, 2, 1);
+    const char* bone = luaL_optlstring(L, 3, "", nullptr);
+    const char* target = luaL_optlstring(L, 4, "", nullptr);
+    lua_pushnumber(L, vfx_link(key, scale, bone, target));
     return 1;
 }
 static int l_vfxmove(lua_State* L) {

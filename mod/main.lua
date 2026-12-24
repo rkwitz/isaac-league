@@ -1065,6 +1065,7 @@ function mouseWorld() return Input.GetMousePosition(true) end
 local function clearVfx()
     VFX = {}
     if hasVfx() then IsaacLeagueNative.vfxclear() end
+    if IDLEFX then IDLEFX.ids = nil end   -- cleared with the rest: drawModel starts them again
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -3058,17 +3059,12 @@ ANIM_LEN.xerath_channel_windup, ANIM_LEN.xerath_channel = 1.0, 1.0
 ANIM_LEN.spell5start, ANIM_LEN.spell5loop, ANIM_LEN.spell5end = 0.77, 2.37, 0.87
 IMPACT.xerath_attack3, IMPACT.xerath_attack2, IMPACT.xerath_crit = 10, 10, 10.5   -- castFrame: the bolt leaves
 local MAGIC = { 0.47, 0.62, 1.0 }   -- League's magic damage numbers
--- the skin's idleParticlesEffects (skin0.bin): arcane bonds between his floating stones, joint to joint
-local IDLE = { { "Xerath_idle", "head", "chest" }, { "Xerath_idle", "chest", "spine" }, { "Xerath_idle", "chest", "r_uparm" },
-    { "Xerath_idle", "chest", "l_uparm" }, { "Xerath_idle", "r_uparm", "r_forearm" }, { "Xerath_idle", "l_uparm", "l_forearm" },
-    { "Xerath_idle", "r_forearm", "r_hand" }, { "Xerath_idle", "l_forearm", "l_hand" }, { "Xerath_idle", "spine", "r_thigh" },
-    { "Xerath_idle", "spine", "l_thigh" }, { "Xerath_idle_thin", "r_thigh", "r_knee" }, { "Xerath_idle_thin", "l_thigh", "l_knee" },
-    { "Xerath_idle_thin", "r_knee", "R_Foot" }, { "Xerath_idle_thin", "l_knee", "L_Foot" } }
+-- (his arcane bonds between the floating stones are his skin's idleParticlesEffects: IDLEFX plays them, mod/idle_fx.lua)
 local CHANNEL_BONE = "BUFFBONE_GLB_CHANNEL_LOC"   -- the joint in front of his chest that his channels gather at
 
 function XR.reset()
     A.XR = { Q = { cd = 0 }, W = { cd = 0, zones = {}, slows = {} }, E = { cd = 0 }, R = { cd = 0, active = 0, shells = {} },
-             P = { cd = 0 }, missiles = {}, cast = nil, mana = nil, maxMana = nil, idle = nil }
+             P = { cd = 0 }, missiles = {}, cast = nil, mana = nil, maxMana = nil }
 end
 
 function XR.maxMana() return XRD.mana + XRD.manaLvl * (charLevel() - 1) end
@@ -3546,17 +3542,6 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Xerath per frame, input, look, HUD
 ----------------------------------------------------------------------------------------------------
-local function idleBonds(on)
-    local X = A.XR
-    if on and not X.idle and hasVfx() and IsaacLeagueNative.vfxlink then
-        X.idle = {}
-        for _, b in ipairs(IDLE) do X.idle[#X.idle + 1] = IsaacLeagueNative.vfxlink(b[1], VFX_MODEL.scale, b[2], b[3]) end
-    elseif not on and X.idle then
-        for _, id in ipairs(X.idle) do vfxStop(id) end
-        X.idle = nil
-    end
-end
-
 function XR.tick(player)
     local X = A.XR
     local mx = XR.maxMana()
@@ -3578,7 +3563,6 @@ function XR.tick(player)
     updateW_(player)
     updateE_(player)
     updateR_(player)
-    idleBonds(not H.dead)
 end
 
 -- Q: hold to charge, release to fire. W and E: hold to aim, release to cast. R: press to start the rite, then
@@ -3614,7 +3598,7 @@ function XR.newRoom(player)   -- nothing in flight carries over to the next room
     if X.Q.charge then XR.qRelease(player, player and player.Position or Vector(0, 0), true) end
     if X.R.active > 0 and player then XR.rEnd(player, "new room") end
     X.missiles, X.Q.fire, X.E.mis, X.W.zones, X.W.slows, X.R.shells, X.cast = {}, nil, nil, {}, {}, {}, nil
-    X.idle, X.R.buf, X.R.ring = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
+    X.R.buf, X.R.ring = nil, nil   -- cleared with the room's effects; the kit remakes them
 end
 
 -- The charge and the rite hold their own poses: Channel_WNDUP into the Channel loop while Q charges, Spell5Loop
@@ -5603,6 +5587,7 @@ local function drawModel(player)
         if S.hidden() then flags = flags | 32 end   -- 32: not drawn yet (spawning in); effects still follow him
         anim = anim and anim:sub(1, 31)   -- the .l3d keeps 31 characters of a clip's name (Volibear's long ones)
         native.draw(p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, skin and (flags | 16) or flags, m.X, m.Y)
+        IDLEFX.tick(not S.dying and not H.dead and not S.hidden())   -- the champion's always-on League effects
         if skin and native.drawExtra then native.drawExtra(skin, 0, p.X, p.Y, model.yaw, anim, time, model.scale * C.modelScale, flags & ~16) end
         if A.K and S.T.drawPets then S.T.drawPets(C.modelScale) end
     end
@@ -5854,6 +5839,42 @@ end
 -- conicrangeindicator. A charged spell (growMax/growTime) also draws its *MaxGrow textures at full length: the dim
 -- ghost of the fully charged arrow and ring (Xerath Q, Varus Q).
 ----------------------------------------------------------------------------------------------------
+-- Every champion's always-on League effects: the skin's idleParticlesEffects (mod/idle_fx.lua, written by
+-- scripts/export_idle_fx.py), which League plays on the champion whatever he is doing: Brand's burning hands and hair,
+-- Thresh's head flame and lantern, Kalista's ghostly glow, Xerath's arcane bonds between his floating stones (a
+-- second joint makes it a beam from one joint to the other). Only Xerath's were played before (Ryan, 2026-12-24).
+-- Started from drawModel once the model is up, stopped while he dies or is hidden, remade after a room's clear.
+----------------------------------------------------------------------------------------------------
+IDLEFX = { data = {} }
+do
+    local N = IsaacLeagueNative
+    if N and N.include then
+        local chunk = N.include("idle_fx.lua")
+        local ok, t = pcall(chunk or error)
+        if ok and type(t) == "table" then IDLEFX.data = t else log("idle_fx.lua not loaded:", t) end
+    end
+    function IDLEFX.stop()
+        if IDLEFX.ids then for _, id in ipairs(IDLEFX.ids) do vfxStop(id) end end
+        IDLEFX.ids, IDLEFX.champ = nil, nil
+    end
+    function IDLEFX.tick(on)
+        if IDLEFX.ids and IDLEFX.champ ~= CHAMP then IDLEFX.stop() end
+        if not on then if IDLEFX.ids then IDLEFX.stop() end; return end
+        if IDLEFX.ids or not hasVfx() then return end
+        IDLEFX.ids, IDLEFX.champ = {}, CHAMP
+        for _, e in ipairs(IDLEFX.data[CHAMP] or {}) do
+            local id
+            if e[3] and IsaacLeagueNative.vfxlink then
+                id = IsaacLeagueNative.vfxlink(e[1], VFX_MODEL.scale, e[2], e[3])
+                if id and id <= 0 then id = nil end
+            else
+                id = vfx(e[1], { model = true, bone = e[2] })
+            end
+            if id then IDLEFX.ids[#IDLEFX.ids + 1] = id end
+        end
+    end
+end
+
 TGT = { data = {} }
 do
     local N = IsaacLeagueNative

@@ -16,3 +16,7 @@ echo "built $OUT/Lua5.3.3r.dll"
 i686-w64-mingw32-g++ -O2 -std=c++17 -static -static-libgcc -static-libstdc++ -o "$OUT/vfx_harness.exe" \
   "$HERE/vfx_harness.cpp" "$HERE/vfx.cpp" -lopengl32 -lgdi32
 echo "built $OUT/vfx_harness.exe"
+# an offline look at a champion and his effects through the game's own renderer (see render_shot.cpp)
+i686-w64-mingw32-g++ -O2 -std=c++17 -DVFX_SOLO -static -static-libgcc -static-libstdc++ -o "$OUT/render_shot.exe" \
+  "$HERE/render_shot.cpp" "$HERE/renderer.cpp" "$HERE/vfx.cpp" -lopengl32 -lgdi32 -luser32 -lshell32
+echo "built $OUT/render_shot.exe"
