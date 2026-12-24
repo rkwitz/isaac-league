@@ -866,7 +866,7 @@ struct System {
     int id;
     const SysDef* def;
     float age = 0, timescale = 1;
-    bool stopped = false, follow = false, onGround = false;
+    bool stopped = false, follow = false, onGround = false, missile = false;
     int bone = -1, targetBone = -1;
     float scale = 1, kpt = POINTS_PER_UNIT;      // Isaac points per League unit
     float x_pt = 0, y_pt = 0, height = 0, yaw = 0;
@@ -926,6 +926,11 @@ static void place_system(System& s) {
         s.origin[1] = s.height;
         s.origin[2] = s.y_pt / (g_sp * s.kpt);
         yaw3(-s.yaw, s.yawm);
+        if (s.missile) {   // a missile's frame: +Y along the flight, +Z down (VFX_MISSILE). Xerath's auto-attack bolt
+            // stood upright and vanished edge-on when fired sideways (Ryan, 2026-12-24)
+            static const float PITCH[9] = {1, 0, 0, 0, 0, -1, 0, 1, 0};
+            mul3(s.yawm, PITCH, s.yawm);
+        }
     }
     if (s.hasTarget && !(s.follow && s.targetBone >= 0)) {
         s.target[0] = -s.tx_pt / s.kpt; s.target[1] = s.theight; s.target[2] = s.ty_pt / (g_sp * s.kpt);
@@ -993,6 +998,7 @@ static int spawn_one(const SysDef* d, float x_pt, float y_pt, float yaw, float s
     s->kpt = POINTS_PER_UNIT * s->scale;
     s->x_pt = x_pt; s->y_pt = y_pt; s->yaw = yaw; s->height = height;
     s->follow = (flags & VFX_FOLLOW_MODEL) != 0;
+    s->missile = (flags & VFX_MISSILE) != 0;
     s->bone = find_joint(bone);
     if (!std::isnan(tx_pt)) { s->hasTarget = true; s->tx_pt = tx_pt; s->ty_pt = ty_pt; s->theight = theight; }
     s->es.resize(d->ems.size());

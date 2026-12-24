@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
             if (const char* fx = getenv("RS_FX")) {   // "key dx dy height": a world effect from his feet to a target
                 char key[128]; float dx = 0, dy = 0, hgt = 0;
                 sscanf(fx, "%127s %f %f %f", key, &dx, &dy, &hgt);
-                vfx_spawn(key, req.x, req.y, atan2f(dx, dy), 1.0f, 0, hgt, "", req.x + dx, req.y + dy, hgt);
+                vfx_spawn(key, req.x, req.y, atan2f(dx, dy), 1.0f, getenv("RS_FLAGS") ? atoi(getenv("RS_FLAGS")) : 0, hgt, "", req.x + dx, req.y + dy, hgt);
             }
         }
         if (f == frames) { glFinish(); glReadBuffer(GL_BACK); glReadPixels(0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, px.data()); }

@@ -47,7 +47,9 @@ void vfx_move(int id, float x_pt, float y_pt, float yaw, bool has_target, float 
 void vfx_stop(int id);
 void vfx_kill(int id);
 void vfx_clear();
-enum { VFX_FOLLOW_MODEL = 1, VFX_ON_GROUND = 2 };
+// VFX_MISSILE: the system is a League missile's (a spell's mMissileEffectKey, or named _mis): League turns those so
+// their local +Y points along the flight and +Z down, not +Z forward and +Y up like other effects
+enum { VFX_FOLLOW_MODEL = 1, VFX_ON_GROUND = 2, VFX_MISSILE = 4 };
 
 void vfx_frame(const VfxModelFrame& mf, double dt);   // simulate one frame (animation events fire here)
 void vfx_draw(bool ground, int w, int h);              // into the bound framebuffer (the model's MSAA target)

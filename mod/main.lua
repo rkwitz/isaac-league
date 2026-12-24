@@ -1020,6 +1020,7 @@ function vfx(key, o)
     local p = Isaac.WorldToScreen(pos)
     local scale = o.model and VFX_MODEL.scale or 1
     local flags = o.model and 1 or 0
+    if not o.model and MISSILEFX and MISSILEFX[key] then flags = flags | 4 end   -- League's missile frame (VFX_MISSILE)
     local id
     local tpos = (o.target and o.target:Exists()) and o.target.Position or o.targetPos
     if tpos then
@@ -5983,6 +5984,18 @@ end
 -- second joint makes it a beam from one joint to the other). Only Xerath's were played before (Ryan, 2026-12-24).
 -- Started from drawModel once the model is up, stopped while he dies or is hidden, remade after a room's clear.
 ----------------------------------------------------------------------------------------------------
+-- The effect keys League plays as missiles (mod/missile_fx.lua, scripts/export_missiles.py): their systems are
+-- turned so local +Y runs along the flight. Drawn in the ordinary frame, Xerath's auto-attack bolt stood upright and
+-- vanished when fired sideways (Ryan, 2026-12-24).
+MISSILEFX = {}
+do
+    local N = IsaacLeagueNative
+    if N and N.include then
+        local ok, t = pcall(N.include("missile_fx.lua") or error)
+        if ok and type(t) == "table" then MISSILEFX = t else log("missile_fx.lua not loaded:", t) end
+    end
+end
+
 IDLEFX = { data = {} }
 do
     local N = IsaacLeagueNative
