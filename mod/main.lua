@@ -5908,6 +5908,7 @@ local function onPlayerUpdate(_, player)
         elseif idx and idx >= 7 and idx <= 12 and not LI.state.shopOpen then LI.useActive(player, idx - 6) end
         leftDown = false
     end
+    local leftHeld = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
         S.attackMoveArmed, S.hold = nil, nil
         local pos = mouseWorld()
@@ -5920,7 +5921,9 @@ local function onPlayerUpdate(_, player)
             showMarker(pos)
         end
     end
-    S.leftWasDown = leftDown
+    -- the button itself, not leftDown: a click on the HUD clears leftDown, and remembering that made the next frame of
+    -- the same click a new one, so one click on a potion stack drank every potion in it
+    S.leftWasDown = leftHeld
     if Input.IsButtonTriggered(Keyboard.KEY_H, ci) then
         S.moveTarget, S.attackTarget, S.path, S.attackMove, S.hold, S.travel = nil, nil, nil, nil, true, nil
     end
@@ -6470,8 +6473,8 @@ do
         [1006] = { name = "Rejuvenation Bead", cost = 300, tier = "basic", stats = { regen = 1.0 } },
         [2022] = { name = "Glowing Mote", cost = 250, tier = "basic", stats = { ah = 5 } },
         [1001] = { name = "Boots", cost = 300, tier = "basic", stats = { ms = 25 } },
-        [2003] = { name = "Health Potion", cost = 50, tier = "consumable", stats = {}, stack = 5, sell = 0.4,
-                   active = "potion", text = "League's tooltip text (taken out of the history)" },
+        [2003] = { name = "Health Potion", cost = 50, tier = "consumable", stats = {}, stack = 5, sell = 0.4, cd = 1,
+                   active = "potion", text = "Active - Consume (1 s): restores 4 health every 0.5 seconds for 15 seconds, 120 in all. Another potion waits for the first to finish. Can't be drunk at full health." },
         [1043] = { name = "Recurve Bow", cost = 700, tier = "epic", from = { 1042 }, stats = { as = 0.15 },
                    text = "League's tooltip text (taken out of the history)" },
         [1011] = { name = "Giant's Belt", cost = 900, tier = "epic", from = { 1028 }, stats = { hp = 350 } },

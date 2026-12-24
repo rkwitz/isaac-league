@@ -1000,6 +1000,10 @@ local function swing() SFX:Play(SoundEffect.SOUND_SWORD_SPIN or SoundEffect.SOUN
 local function chime() SFX:Play(SoundEffect.SOUND_POWERUP1 or SoundEffect.SOUND_SHELLGAME, 0.5, 0, false, 1.3) end
 local USE = {}   -- name -> f(player, slot, item, i); false: not used (no cooldown)
 function USE.potion(player, s, it, i)
+    if H.hp >= maxHp(player) then   -- League: not at full health
+        log("Health Potion: full health, not drunk")
+        return false
+    end
     L.potion = (L.potion or 0) + frames(15)
     s.stacks = s.stacks - 1
     if s.stacks <= 0 then table.remove(L.inv, i) end
@@ -1196,7 +1200,11 @@ local function tickAuras(player)
     end
 end
 local function tickHealing(player)
-    if on(L.potion) then L.potion = L.potion - 1; heal(player, 120 / frames(15), true) end   -- Health Potion
+    -- Health Potion: 4 health every 0.5 s for 15 s; a second potion's 15 s start when the first's end
+    if on(L.potion) then
+        L.potion = L.potion - 1
+        if L.potion % frames(0.5) == 0 then heal(player, 4, true) end
+    end
     if L.bleed then   -- Death's Dance (never the killing blow: Isaac's death runs from a real hit)
         for i = #L.bleed, 1, -1 do
             local b = L.bleed[i]
