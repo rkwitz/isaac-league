@@ -321,6 +321,23 @@ class Derived(dict):
             return default
 
 
+def material_texture(samplers):
+    """A League material's colour texture: the packed shaders' Main_Texture (their Diffuse_Texture is the scrolling
+    glow layer: Vex's eye mask, Milio's backpack flames), else its diffuse, else its first texture. Flat fills
+    (white, black, gradients) are not a colour map: None, and the part keeps the skin's own texture."""
+    def name(x):
+        return (x.get("TextureName", "") + x.get("textureName", "") + x.get("samplerName", "")).lower()
+
+    def usable(x):
+        p = (x.get("texturePath") or "").lower()
+        return p and pathlib.PurePosixPath(p).name not in ("white.tex", "black.tex", "gradient_a.tex", "color-hold.tex")
+    for want in (lambda x: name(x) == "main_texture", lambda x: "diffuse" in name(x), lambda x: True):
+        hit = next((x["texturePath"] for x in samplers if want(x) and usable(x)), None)
+        if hit:
+            return hit
+    return None
+
+
 def model_cfg(champ):
     """render_champion.CHAMPS entry: base folder, skn/skl, submesh textures, hidden submeshes."""
     sk = skin(champ)
@@ -345,13 +362,12 @@ def model_cfg(champ):
     for o in mp.get("materialOverride", []) or []:
         sub = o.get("submesh")
         t = o.get("texture")
-        if not t and o.get("material") in mats:   # a material: its diffuse sampler's texture
-            for smp in samplers(mats[o["material"]]):
-                if smp.get("texturePath") and "diffuse" in (smp.get("textureName", "") + smp.get("samplerName", "")).lower():
-                    t = smp["texturePath"]
-                    break
-            if not t:
-                t = next((smp.get("texturePath") for smp in samplers(mats[o["material"]]) if smp.get("texturePath")), None)
+        # a material: its diffuse sampler's texture. cdtb spells the field "Material" in most bins and the sampler
+        # name "TextureName": both were missed, so 35 champions' overridden parts (Ahri's tails, Kayle's wings,
+        # Morgana's wings, Sylas's chains...) wore the body texture
+        mname = o.get("material") or o.get("Material")
+        if not t and mname in mats:
+            t = material_texture(samplers(mats[mname]))
         if sub and t:
             textures[sub] = rel(t)
     hidden = set((mp.get("initialSubmeshToHide") or "").replace(",", " ").split())
