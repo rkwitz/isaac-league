@@ -723,7 +723,7 @@ end
 -- League's rules: basic abilities max at 5 and rank n needs level 2n-1; R unlocks at 6, 11 and 16.
 local gainXp    -- defined in the Experience section
 local vfx       -- League particle effects, defined with the effects below (bladeHit needs it first)
-local mouseWorld   -- the mouse in world coordinates, corrected for the HUD's shrink of the picture
+local mouseWorld   -- the mouse in world coordinates
 local champMana   -- defined before drawHud: (mana, max) of the running champion, 0, 0 without a resource
 local saveRun   -- defined in the Lifecycle section
 
@@ -1060,21 +1060,7 @@ local function placeVfx()
         end
     end
 end
--- The mouse in world coordinates, as the player sees it: the DLL shrinks Isaac's picture to make room for the
--- League HUD, so the point under the cursor isn't the one Isaac reads (native.viewfix gives the correction).
-function mouseWorld()
-    local raw = Input.GetMousePosition(true)
-    local N = IsaacLeagueNative
-    if not (N and N.viewfix) then return raw end
-    local v, ox, oy = N.viewfix()
-    if not v or v >= 0.999 or v <= 0 then return raw end
-    local q = Isaac.WorldToScreen(raw)
-    local a, b = Isaac.WorldToScreen(Vector(0, 0)), Isaac.WorldToScreen(Vector(100, 100))
-    local kx, ky = (b.X - a.X) / 100, (b.Y - a.Y) / 100   -- points per world unit
-    if kx == 0 or ky == 0 then return raw end
-    local qx, qy = q.X / v + ox, q.Y / v + oy
-    return raw + Vector((qx - q.X) / kx, (qy - q.Y) / ky)
-end
+function mouseWorld() return Input.GetMousePosition(true) end
 
 local function clearVfx()
     VFX = {}
@@ -1789,6 +1775,8 @@ if native and native.hideVanillaCharacters then
     local ok = native.hideVanillaCharacters()
     Isaac.DebugString("[IsaacLeague] vanilla characters " .. (ok and "hidden from the wheel" or "kept (patch refused)"))
 end
+-- Rooms are drawn higher, clear of the League HUD (on from the start, so a run's first room doesn't move)
+if native and native.hudroom then native.hudroom(true) end
 
 ----------------------------------------------------------------------------------------------------
 -- Pyke. Numbers from reference/league/pyke/data_json/pyke.json (patch 16.1), tooltip text from League's
@@ -7517,10 +7505,8 @@ local function onRender()
         SFX:Stop(SoundEffect.SOUND_ISAACDIES)
         if not S.dying then S.deathSounds(); S.dying = Isaac.GetFrameCount() end
     end
+    if native and native.hudroom then native.hudroom(on) end   -- rooms are drawn higher, clear of the League HUD
     if native and on then
-        -- every frame of a run, drawn or not (paused, a room's first frames): Isaac's picture keeps its shrink for
-        -- the HUD. Without it the room showed full size and then jumped smaller (Ryan, 2026-12-13)
-        if runStarted and not S.inTransition and native.keepview then native.keepview() end
         if game:IsPaused() then return end
         -- a continued run renders its room under the loading screen before MC_POST_GAME_STARTED (and MC_POST_NEW_LEVEL
         -- doesn't fire for it): the HUD and champion flashed over the loading screen. Nothing until the run has started.

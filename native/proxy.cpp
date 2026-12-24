@@ -37,6 +37,7 @@ void lua_setfield(lua_State*, int, const char*);
 void lua_setglobal(lua_State*, const char*);
 void lua_pushstring(lua_State*, const char*);
 void lua_pushboolean(lua_State*, int);
+int lua_toboolean(lua_State*, int);
 void lua_pushnumber(lua_State*, lua_Number);
 int lua_gettop(lua_State*);
 lua_Number luaL_checknumber(lua_State*, int);
@@ -87,10 +88,6 @@ static void open_log(HMODULE self) {
 static DrawRequest g_req;
 static bool g_has_req = false;
 static int g_frames = 0;
-
-// IsaacLeagueNative.keepview(): this frame Isaac's picture keeps its HUD shrink even if nothing else is drawn
-static bool g_keep_view = false;
-static int l_keepview(lua_State* L) { (void)L; g_keep_view = true; return 0; }
 
 // IsaacLeagueNative.draw(x, y, yaw, anim, time, scale, flags, mouse_x, mouse_y)
 //   x, y   Isaac screen points (Isaac.WorldToScreen)
@@ -455,14 +452,40 @@ static float g_look[2] = {0, 0};
 typedef void* (__attribute__((thiscall)) *CamClamp)(void* cam, float* out, float x, float y);
 static CamClamp g_cam_clamp = nullptr;
 
+// Room for the League HUD. It covers the bottom of the screen, so every room is drawn higher: its scroll gets
+// room_lift() on top, which centres a one-screen room between the screen's top and the HUD's top edge (the whole
+// floor shows, and as much of the top wall as of the bottom one). Isaac's picture stays full size, so there is no
+// border in any room, and Isaac's own HUD stays put. Isaac adds the scroll wherever it converts between world and
+// screen (drawing, WorldToScreen, the mouse, the slide between rooms), so nothing else needs correcting.
+static bool g_hud_room = false;
+static int g_win_w = 0, g_win_h = 0;         // window client size in pixels (hooked_swap)
+static const unsigned kScreenPointsH = 0x53daa8;   // float: Isaac's screen height in points
+
+static float room_lift() {
+    if (!g_hud_room || g_win_h <= 0) return 0;
+    float points = *(float*)((unsigned char*)GetModuleHandleA(nullptr) + kScreenPointsH);
+    float hud = 1 - hud_top(g_win_w, g_win_h) / g_win_h;   // the HUD's share of the window's height
+    float lift = floorf(points * hud / 2);                 // whole points keep the pixel art on its grid
+    static float logged = -1;
+    if (lift != logged) {
+        logged = lift;
+        nlog("rooms drawn %.0f of %.0f points higher, clear of the HUD (window %dx%d)", lift, points, g_win_w, g_win_h);
+    }
+    return lift;
+}
+
 extern "C" void __cdecl cam_written(unsigned char* cam) {
-    if (!g_look_on || !g_cam_clamp || !cam) return;
+    if (!cam) return;
     unsigned char* room = *(unsigned char**)(cam + 0x68);
     if (!room) return;
-    float out[2];
-    g_cam_clamp(cam, out, g_look[0], g_look[1]);
-    *(float*)(room + 0xe84) = out[0];
-    *(float*)(room + 0xe88) = out[1];
+    float* scroll = (float*)(room + 0xe84);   // the game has just written its own scroll here
+    if (g_look_on && g_cam_clamp) {
+        float out[2];
+        g_cam_clamp(cam, out, g_look[0], g_look[1]);
+        scroll[0] = out[0];
+        scroll[1] = out[1];
+    }
+    scroll[1] -= room_lift();
 }
 
 static const unsigned char kCamEsi[21] = {0x8b, 0x4e, 0x68, 0x8b, 0x46, 0x6c, 0x89, 0x81, 0x84, 0x0e, 0x00, 0x00,
@@ -537,6 +560,14 @@ static int l_camlook(lua_State* L) {
     return 1;
 }
 
+// hudroom(on): draw rooms higher, clear of the League HUD (room_lift)
+static int l_hudroom(lua_State* L) {
+    bool on = lua_toboolean(L, 1) != 0;
+    g_hud_room = on && apply_camera_patch() == 1;
+    lua_pushboolean(L, g_hud_room);
+    return 1;
+}
+
 // mouseedge() -> dx, dy: -1 / 0 / 1 when the cursor is against the game window's left / right (top / bottom) edge,
 // as in League's edge pan (the cursor is held inside the window while playing)
 static int l_mouseedge(lua_State* L) {
@@ -596,12 +627,12 @@ static int l_hide_vanilla(lua_State* L) {
 static void register_native(lua_State* L) {
     lua_createtable(L, 0, 4);
     lua_pushcclosure(L, l_draw, 0);    lua_setfield(L, -2, "draw");
-    lua_pushcclosure(L, l_keepview, 0); lua_setfield(L, -2, "keepview");
     lua_pushcclosure(L, l_draw_extra, 0); lua_setfield(L, -2, "drawExtra");
     lua_pushcclosure(L, l_log, 0);     lua_setfield(L, -2, "log");
     lua_pushcclosure(L, l_model, 0);   lua_setfield(L, -2, "model");
     lua_pushcclosure(L, l_camera, 0);  lua_setfield(L, -2, "camera");
     lua_pushcclosure(L, l_camlook, 0); lua_setfield(L, -2, "camlook");
+    lua_pushcclosure(L, l_hudroom, 0); lua_setfield(L, -2, "hudroom");
     lua_pushcclosure(L, l_mouseedge, 0); lua_setfield(L, -2, "mouseedge");
     lua_pushcclosure(L, l_version, 0); lua_setfield(L, -2, "version");
     lua_pushcclosure(L, l_status, 0);  lua_setfield(L, -2, "status");
@@ -624,6 +655,11 @@ static SwapBuffers_t g_real_swap = nullptr;
 
 static BOOL WINAPI hooked_swap(HDC dc) {
     g_frames++;
+    {   // the window's size, for room_lift
+        HWND wnd = WindowFromDC(dc);
+        RECT rc;
+        if (wnd && GetClientRect(wnd, &rc) && rc.right > 0 && rc.bottom > 0) { g_win_w = rc.right; g_win_h = rc.bottom; }
+    }
     {   // League keeps the mouse inside the game window while you play: clip it to the client area while the champion
         // is being drawn (not in menus, while paused, or once you tab out), so screen-edge moves don't leave the window
         static int idle = 0;
@@ -664,13 +700,7 @@ static BOOL WINAPI hooked_swap(HDC dc) {
         }
         renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir, dc);
         g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops (or pauses)
-    } else if (g_keep_view) {
-        HWND wnd = WindowFromDC(dc);
-        RECT rc = {0, 0, 0, 0};
-        if (wnd) GetClientRect(wnd, &rc);
-        renderer_keep_view(rc.right - rc.left, rc.bottom - rc.top);
     }
-    g_keep_view = false;
     // League cursor replaces the system one only while the overlay draws it (not in menus or while paused)
     static bool cursor_hidden = false;
     bool want_hidden = overlay_wants_cursor();

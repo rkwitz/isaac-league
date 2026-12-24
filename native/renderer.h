@@ -26,10 +26,7 @@ void renderer_draw(const DrawRequest& req, int win_w, int win_h, const char* dll
 const char* renderer_status();
 bool renderer_ready();   // the champion's model and effects are loaded (they load on the first drawn frame)
 void renderer_set_champion(const char* name);   // "aatrox", "pyke": which <champ>.l3d / <champ>_hud.pak to draw
-void renderer_set_pitch(float deg);
+void renderer_set_pitch(float deg);          // camera elevation in degrees for the model (< 0: the model file's)
 // Extra models this frame (pets, clones, props): <model>.l3d posed by req, with its own animation blend per id
 void renderer_add_extra(const char* model, int id, const DrawRequest& req);
-void renderer_keep_view(int win_w, int win_h);   // a frame with no draw: only shrink Isaac's picture for the HUD
 void renderer_end_frame();   // SwapBuffers: the extra-model list empties (Lua asks again every frame)
-// Isaac's picture is shrunk above the HUD: the mouse point Isaac reports, q, is really q / view + off per axis
-void view_fix(float& view, float& offx, float& offy);          // camera elevation in degrees for the model (< 0: the model file's)

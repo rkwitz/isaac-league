@@ -14,5 +14,5 @@ void overlay_load(const char* path);                 // <champ>_hud.pak
 // points -> pixels, from renderer.cpp's measured mapping
 void map_point(float x, float y, float& px, float& py);
 float map_scale();
-// pixels: where the HUD's top edge is in a window this size (renderer.cpp shrinks Isaac's picture above it)
+// pixels: where the HUD's top edge is in a window this size (proxy.cpp centres Isaac's rooms above it)
 float hud_top(int w, int h);

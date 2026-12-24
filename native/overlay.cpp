@@ -431,15 +431,6 @@ static int l_bossbar(lua_State* L) {
     return 0;
 }
 
-// viewfix() -> view, offx, offy   Isaac's picture is shrunk to make room for the HUD; the point really under the
-//   mouse is q / view + off (q: the mouse in points as Isaac reads it)
-static int l_viewfix(lua_State* L) {
-    float v, ox, oy;
-    view_fix(v, ox, oy);
-    lua_pushnumber(L, v); lua_pushnumber(L, ox); lua_pushnumber(L, oy);
-    return 3;
-}
-
 static int l_screen(lua_State* L) {
     set_screen_points((float)luaL_checknumber(L, 1), (float)luaL_checknumber(L, 2));
     return 0;
@@ -466,7 +457,6 @@ void overlay_register(lua_State* L) {
     lua_pushcclosure(L, l_unitbar, 0); lua_setfield(L, -2, "unitbar");
     lua_pushcclosure(L, l_text, 0);   lua_setfield(L, -2, "text");
     lua_pushcclosure(L, l_bossbar, 0); lua_setfield(L, -2, "bossbar");
-    lua_pushcclosure(L, l_viewfix, 0); lua_setfield(L, -2, "viewfix");
     lua_pushcclosure(L, l_item, 0);   lua_setfield(L, -2, "item");
     lua_pushcclosure(L, l_itemtip, 0); lua_setfield(L, -2, "itemtip");
     lua_pushcclosure(L, l_gold, 0);   lua_setfield(L, -2, "gold");

@@ -444,7 +444,6 @@ MOCK.prevKeys, MOCK.mousePos, MOCK.deaths = {}, Vector(400, 280), {}
 ---------------------------------------------------------------------------------------------- native layer
 local nid = 0
 IsaacLeagueNative = setmetatable({
-    viewfix = function() return 1, 0, 0 end,
     clicked = function() return nil end,
     hit = function() return nil end,
     sound = function(name)
