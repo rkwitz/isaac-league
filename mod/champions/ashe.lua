@@ -191,7 +191,7 @@ local kit = T.define("ashe", {
         dealing = function(T, e, dmg, kind, isAuto)
             if not isAuto then return dmg end
             local K = T.state()
-            if K.autoCrit then dmg = dmg / (1 + T.critDamage()) end
+            if K.autoCrit then dmg = dmg / K.critMult end
             dmg = dmg * T.calc(P.def, "DamageBonus", 1)
             if T.hasBuff("Q") then dmg = dmg * T.calc(P.q, "DamagePerStrike", K.p.qRank or 1) end
             return dmg

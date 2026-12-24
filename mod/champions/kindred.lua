@@ -68,6 +68,7 @@ function KD.vigorTick(T, player)
     if p.vigor >= 100 then return end
     if p.lastPos then p.moved = (p.moved or 0) + player.Position:Distance(p.lastPos) end
     p.lastPos = player.Position
+    p.moved = p.moved or 0
     local per = T.lu(KD.VIGOR_UNITS)
     while p.moved >= per do p.moved = p.moved - per; KD.addVigor(T, 1) end
 end

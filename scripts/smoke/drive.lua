@@ -61,6 +61,8 @@ MOCK.fire(ModCallbacks.MC_POST_GAME_STARTED, false)
 frame(30)
 MOCK.fire(ModCallbacks.MC_EXECUTE_CMD, "aatroxxp", "200000")   -- level 18
 frame(2)
+for i, id in ipairs(DRIVE_LEAGUE or {}) do LI.state.inv[i] = { id = id, cd = 0, stacks = 1 } end   -- --league: League items
+LI.changed = true
 -- spend the points: Ctrl + key, basics 5 times, R 3 times
 MOCK.keys[K.KEY_LEFT_CONTROL] = true
 for _, k in ipairs({ "Q", "W", "E", "R" }) do
@@ -94,6 +96,7 @@ for round = 1, 3 do
     MOCK.mousePos = t.Position
     MOCK.mouse[2] = true; frame(2); MOCK.mouse[2] = false
     frame(150)
+    for i = 1, DRIVE_LEAGUE and 6 or 0 do MOCK.label = "item"; MOCK.mousePos = target().Position; tap(K["KEY_" .. i], 1); frame(10) end
     -- walk somewhere
     MOCK.label = "move"
     MOCK.mousePos = Vector(200, 200)

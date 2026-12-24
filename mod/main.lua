@@ -777,7 +777,10 @@ local function maxHp(player)
     return math.max(100, b.hp + b.hpLvl * (A.level - 1) + bonus)
 end
 
-local function heal(player, leagueHp)
+-- raw: not a heal of the champion's own (life steal, potions, regen): heal power doesn't scale it
+local function heal(player, leagueHp, raw)
+    leagueHp = leagueHp * LI.healMult(raw)
+    if not raw then LI.onSelfHeal(player, leagueHp) end
     if A.R.active > 0 then leagueHp = leagueHp * (1 + at(K.R.healAmp, rankR())) end
     H.hp = math.min(maxHp(player), H.hp + leagueHp)
 end
@@ -792,10 +795,13 @@ local function damageNumber(e, leagueDmg, ability)
                             t0 = Isaac.GetFrameCount(), col = ability and { 1.0, 0.55, 0.18 } or { 1, 1, 1 } }
 end
 
-local function bladeHit(player, e, dmg, ability)
+local function bladeHit(player, e, dmg, ability)   -- LI.kind: "magic" / "true" when the caller's damage isn't physical
+    local kind, before = LI.kind or "physical", e.HitPoints
+    LI.kind = nil
+    dmg = dmg * LI.amp(player, e, kind, ability and "ability" or "auto")   -- League items: penetration, bonus damage
     damageNumber(e, dmg / DMG_PER_LEAGUE, ability)
     dmg = dmg * C.damageScale
-    if e.isGrid then e:TakeDamage(dmg); return end
+    if e.isGrid then e:TakeDamage(dmg); return dmg / (DMG_PER_LEAGUE * C.damageScale) end
     e:TakeDamage(dmg, 0, EntityRef(player), 0)
     if S.II then S.II.onHit(player, e, dmg / C.damageScale, ability) end   -- Isaac's items (mod/isaac_items.lua)
     A.combat = frames(5)
@@ -808,9 +814,12 @@ local function bladeHit(player, e, dmg, ability)
         end
         if isChampion(e) then A.P.cd = math.max(0, A.P.cd - frames(K.P.chargeRate)) end
     end
+    LI.onHit(player, e, leagueDmg, kind, ability and true or false, before)
+    return leagueDmg
 end
 
 local function knockUp(e, sec)
+    LI.onCc(e, "stun")
     e:AddFreeze(EntityRef(getPlayer()), frames(sec))
     local ok, off = pcall(function() return e.SpriteOffset end)
     if ok and off then A.hops[#A.hops + 1] = { e = e, left = frames(sec), total = frames(sec), off = Vector(off.X, off.Y) } end
@@ -1184,7 +1193,7 @@ local function updateQ(player)
         Q.window = Q.window - 1
         if Q.window == 0 then Q.stage, Q.cd = 1, frames(at(K.Q.cd, A.rank.Q)) end
     elseif Q.cd > 0 then
-        Q.cd = math.max(0, Q.cd - LI.haste())
+        Q.cd = math.max(0, Q.cd - LI.haste("Q"))
     end
 end
 
@@ -1211,7 +1220,7 @@ end
 
 local function updateW(player)
     local W = A.W
-    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste()) end
+    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste("W")) end
     local m = W.missile
     if m then
         if m.delay > 0 then
@@ -1235,6 +1244,7 @@ local function updateW(player)
                         play("sfx_Aatrox_AatroxWChains_OnBuffActivate", 0.8)
                         vfxStop(m.vfx)
                         vfx("Aatrox_W_Hit_Tar", { follow = e, height = midHeight(e) })
+                        LI.onCc(e, "slow")
                         e:AddSlowing(EntityRef(player), frames(K.W.slowTime), 1 - at(K.W.slow, rank), Color(0.6, 0.2, 0.2, 1, 0, 0, 0))
                         W.tethered = { e = e, anchor = e.Position, left = frames(K.W.tether) }
                         -- the tether zone where it caught them, and the chain from them back to its middle
@@ -1324,7 +1334,7 @@ end
 
 local function updateE(player)
     local E = A.E
-    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste()) end
+    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste("E")) end
     if E.dash > 0 then
         E.dash = E.dash - 1
         -- over rocks, pits and enemies; only the room's outer walls stop him
@@ -1354,6 +1364,7 @@ local function castR(player)
     -- League: no cast time; he keeps moving while the transformation plays
     R.active, R.total = frames(K.R.duration), frames(K.R.duration)
     for _, e in ipairs(enemiesNear(player.Position, lu(K.R.fearRadius))) do
+        LI.onCc(e, "stun")
         e:AddFear(EntityRef(player), frames(isChampion(e) and K.R.champFear or K.R.minionFear))
     end
     A.rFlash = 0
@@ -1373,7 +1384,7 @@ end
 
 local function updateR(player)
     local R = A.R
-    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste()) end
+    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste("R")) end
     if A.rFlash then A.rFlash = A.rFlash + 1; if A.rFlash > 20 then A.rFlash = nil end end
     if R.active > 0 then
         if not R.speedFx and hasVfx() then R.speedFx = vfx("Aatrox_R_SpeedBuff", { model = true }) end
@@ -1412,7 +1423,7 @@ addCallback(ModCallbacks.MC_EVALUATE_CACHE, function(_, player, flag)
         -- for his extra max health (14 HP : 1 AD).
         local k = kit()
         local extra = b.ad + b.adLvl * (A.level - 1) + LI.bonusAd() + (k.adBonus and k.adBonus(player) or 0)
-        player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * (k.adMult and k.adMult(player) or adMult())
+        player.Damage = (player.Damage + extra * DMG_PER_LEAGUE) * (k.adMult and k.adMult(player) or adMult()) * LI.adMult(player)
     end
     -- League base move speed relative to Aatrox's 345 (= Isaac's speed 1.0): Pyke's 330 is 4% slower
     if flag == CacheFlag.CACHE_SPEED then player.MoveSpeed = player.MoveSpeed * b.ms / BASE.aatrox.ms * LI.msMult(b.ms) end
@@ -1434,7 +1445,6 @@ if ModCallbacks.MC_POST_NPC_DEATH then
         if not isAatrox(player) then return end
         local k = kit()
         if npc:IsBoss() then vo(k.killVo or "vo_" .. cname() .. "_Kill3DGeneral", 0.7) end
-        LI.onDeath(npc)   -- Death's Dance
         if k.onKill and npc:IsEnemy() then k.onKill(player, npc) end   -- e.g. Xerath's Mana Surge cooldown
         if CHAMP == "aatrox" and A.R.active > 0 and isChampion(npc) then
             A.R.active = A.R.active + frames(K.R.extension)
@@ -1466,6 +1476,7 @@ local function passiveHit(player, e)
         -- League caps it against monsters; Isaac's non-boss enemies are minions/monsters
         bonus = math.min(bonus, K.P.monsterCap * DMG_PER_LEAGUE * player.Damage / 3.5)
     end
+    bonus = bonus * LI.amp(player, e, "physical", "auto")
     e:TakeDamage(bonus, 0, EntityRef(player), 0)
     damageNumber(e, bonus / DMG_PER_LEAGUE / C.damageScale, true)
     heal(player, bonus / (DMG_PER_LEAGUE * C.damageScale) * (isChampion(e) and K.P.heal or K.P.minionHeal))
@@ -1574,9 +1585,10 @@ end
 function S.normalReach(player, t)
     local k = kit()
     local rm = S.II and S.II.rangeMult(player) or 1   -- Isaac's Range stat
-    if k.range then return lu(k.range(player, t)) * rm + t.Size + player.Size end
+    if k.range then return (lu(k.range(player, t)) + lu(LI.bonusRange(k.range(player, t)))) * rm + t.Size + player.Size end
     local r = C.autoRange
     if passiveReady() then r = r + lu(K.P.bonusRange) end
+    r = r + lu(LI.bonusRange(r / lu(1)))
     return r * rm + t.Size + player.Size
 end
 
@@ -1645,15 +1657,18 @@ addCallback(ModCallbacks.MC_ENTITY_TAKE_DMG, function(_, ent, amount, flags, sou
     local k = kit()
     if k.ignoreHit and k.ignoreHit(player, amount, flags, source) then return false end
     if S.II and S.II.ignoreSelfHit(flags) then return false end   -- the champion's own Dr. Fetus / Ipecac blasts   -- e.g. Kog'Maw already dead
-    local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags)   -- armor / magic resist from items
+    if LI.blockHit(player, flags, source) then return false end   -- stasis, spell shields
+    local dmg = LI.mitigate(player, amount * BLOOD_WELL_HP * damageScale(), flags, source, amount)   -- armor / magic resist from items
     if k.mitigate then dmg = k.mitigate(player, dmg, flags, source) end   -- the kit's damage reduction (Garen's Courage)
+    dmg = LI.beforeDamage(player, dmg, flags)   -- magic shields, Lifeline items
     local fromShield = math.min(H.shield, dmg)
     H.shield = H.shield - fromShield
+    LI.absorbed(fromShield)
     H.hp = H.hp - (dmg - fromShield)
     A.combat = frames(5)
     log("took", math.floor(dmg), "damage | hp", math.floor(H.hp), "/", math.floor(maxHp(player)))
     if k.onDamage then k.onDamage(player, dmg - fromShield) end
-    LI.afterDamage(player)
+    LI.afterDamage(player, dmg)
     S.muteGrunt = 3   -- Isaac's own "oof": Aatrox doesn't make it
     if k.minHp then H.hp = math.max(H.hp, k.minHp(player) or 0) end   -- e.g. Tryndamere's Undying Rage
     if H.hp <= 0 and k.onLethal then   -- Kog'Maw runs on for 4 s and explodes before Isaac's death
@@ -1747,7 +1762,7 @@ local function syncHealth(player)
     if player:GetHearts() < maxh then player:AddHearts(maxh - player:GetHearts()) end
     -- League HP regen per 5 s: Aatrox 3 (+0.5 per level), Pyke 7 (+0.5)
     local b = BASE[CHAMP]
-    H.hp = math.min(maxHp(player), H.hp + (b.regen + b.regenLvl * (A.level - 1)) * (1 + LI.stat("regen")) / 5 / FPS)
+    H.hp = math.min(maxHp(player), H.hp + (b.regen + b.regenLvl * (A.level - 1)) * (1 + LI.stat("regen")) / 5 * LI.healMult(true) / FPS)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1904,8 +1919,8 @@ local PKD = {   -- index [rank + 1], exactly as the bin arrays (entry 1 is rank 
 }
 PY.D = PKD
 
-function PY.maxMana() return PKD.mana.base + PKD.mana.perLevel * (charLevel() - 1) end
-function PY.manaCost(k) local t = PKD.mana[k]; return t[math.min(#t, math.max(1, A.rank[k]))] end
+function PY.maxMana() return PKD.mana.base + PKD.mana.perLevel * (charLevel() - 1) + LI.itemMana() end
+function PY.manaCost(k) local t = PKD.mana[k]; return t[math.min(#t, math.max(1, A.rank[k]))] * LI.costMult() end
 -- League refuses a cast you can't pay for; the cost is taken when the cast goes off
 function PY.canPay(k) return (A.PK.mana or 0) >= PY.manaCost(k) end
 function PY.pay(k) A.PK.mana = math.max(0, (A.PK.mana or 0) - PY.manaCost(k)) end
@@ -1988,6 +2003,7 @@ local function firstInLine(from, dir, len, width)
 end
 
 local function slowE(player, e, sec, amount)
+    LI.onCc(e, "slow")
     e:AddSlowing(EntityRef(player), frames(sec), 1 - amount, Color(0.3, 0.45, 0.5, 1, 0, 0, 0))
 end
 
@@ -2065,7 +2081,7 @@ end
 
 local function updatePykeQ(player)
     local Q = A.PK.Q
-    if Q.cd > 0 then Q.cd = math.max(0, Q.cd - LI.haste()) end
+    if Q.cd > 0 then Q.cd = math.max(0, Q.cd - LI.haste("Q")) end
     if Q.charge then
         Q.charge = Q.charge + 1
         if Q.charge > frames(PKD.Q.maxCharge) then qRelease(player, player.Position, true) end
@@ -2142,7 +2158,7 @@ end
 
 local function updatePykeW(player)
     local W = A.PK.W
-    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste()) end
+    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste("W")) end
     if W.ms > 0 then
         W.ms = W.ms - 1
         if W.ms % 6 == 0 then speedCache(player) end
@@ -2196,7 +2212,7 @@ end
 
 local function updatePykeE(player)
     local E = A.PK.E
-    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste()) end
+    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste("E")) end
     if E.dash > 0 then
         E.dash = E.dash - 1
         player.GridCollisionClass = EntityGridCollisionClass.GRIDCOLL_WALLS
@@ -2242,7 +2258,7 @@ local function updatePykeE(player)
                             and math.abs(rel.X * dir.Y - rel.Y * dir.X) <= lu(PKD.E.width) + e.Size then   -- mLineWidth: centre to edge
                         ph.hit[h] = true
                         bladeHit(player, e, pdmg(at(PKD.E.base, A.rank.E), PKD.E.ratio, player), true)
-                        if e:Exists() then e:AddFreeze(EntityRef(player), frames(PKD.E.stun)) end
+                        if e:Exists() then LI.onCc(e, "stun"); e:AddFreeze(EntityRef(player), frames(PKD.E.stun)) end
                         play("sfx_Pyke_PykeEMissile_hit")
                         vfx("Pyke_E_Tar", { follow = e, height = midHeight(e), track = frames(PKD.E.stun) })
                     end
@@ -2351,7 +2367,7 @@ end
 
 local function updatePykeR(player)
     local R = A.PK.R
-    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste()) end
+    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste("R")) end
     if R.recast > 0 then
         R.recast = R.recast - 1
         if R.recast == 0 then R.cd = frames(at(PKD.R.cd, math.max(1, A.rank.R))) end
@@ -2416,7 +2432,7 @@ function PY.tick(player)
     if A.PK.mana == nil then A.PK.mana = mx end
     if A.PK.manaMax and mx > A.PK.manaMax then A.PK.mana = A.PK.mana + (mx - A.PK.manaMax) end   -- level up adds the gain
     A.PK.manaMax = mx
-    A.PK.mana = math.min(mx, A.PK.mana + (PKD.mana.regen + PKD.mana.regenPerLevel * (charLevel() - 1)) / FPS)
+    A.PK.mana = math.min(mx, A.PK.mana + (PKD.mana.regen + PKD.mana.regenPerLevel * (charLevel() - 1)) * LI.manaRegenMult() / FPS)
     updatePykeQ(player)
     updatePykeW(player)
     updatePykeE(player)
@@ -2461,11 +2477,11 @@ end
 function PY.slots(player, slot, cdSec, flags)
     local P = A.PK
     slot(0, "icon_passive", 0, 1, P.regen and 1 or 0, P.grey >= 1 and tostring(math.floor(P.grey)) or "", 0, 0)
-    slot(1, "icon_q", cdSec(P.Q.cd), at(PKD.Q.cd, A.rank.Q), flags("Q", P.Q.charge and 1 or 0), "", A.rank.Q, 5)
-    slot(2, "icon_w", cdSec(P.W.cd), at(PKD.W.cd, A.rank.W), flags("W", P.W.camo > 0 and 1 or 0), "", A.rank.W, 5)
-    slot(3, "icon_e", cdSec(P.E.cd), at(PKD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    slot(1, "icon_q", cdSec(P.Q.cd, "Q"), at(PKD.Q.cd, A.rank.Q), flags("Q", P.Q.charge and 1 or 0), "", A.rank.Q, 5)
+    slot(2, "icon_w", cdSec(P.W.cd, "W"), at(PKD.W.cd, A.rank.W), flags("W", P.W.camo > 0 and 1 or 0), "", A.rank.W, 5)
+    slot(3, "icon_e", cdSec(P.E.cd, "E"), at(PKD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
     local recast = P.R.recast > 0
-    slot(4, "icon_r", recast and 0 or cdSec(P.R.cd), at(PKD.R.cd, math.max(1, A.rank.R)), flags("R", recast and 1 or 0),
+    slot(4, "icon_r", recast and 0 or cdSec(P.R.cd, "R"), at(PKD.R.cd, math.max(1, A.rank.R)), flags("R", recast and 1 or 0),
         recast and string.format("%.0f", P.R.recast / FPS) or "", A.rank.R, 3)
 end
 
@@ -2587,8 +2603,9 @@ function KG.reset()
              P = { zombie = 0, used = false }, missiles = {}, shred = {}, cast = nil, mana = nil, maxMana = nil }
 end
 
-function KG.maxMana() return KGD.mana + KGD.manaLvl * (charLevel() - 1) end
+function KG.maxMana() return KGD.mana + KGD.manaLvl * (charLevel() - 1) + LI.itemMana() end
 function KG.bonusAd(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - (KGD.baseAd + BASE.kogmaw.adLvl * (charLevel() - 1))) end
+function KG.ap(player) return LI.ap(KG.bonusAd(player), 0) end
 function KG.zombie() return A.KG ~= nil and A.KG.P.zombie > 0 end
 function KG.locked() return A.KG ~= nil and A.KG.cast ~= nil end
 function KG.busy() return KG.locked() or KG.zombie() end
@@ -2608,6 +2625,7 @@ function KG.attackAnim(n)
 end
 
 local function spend(cost)
+    cost = cost * LI.costMult()
     local K_ = A.KG
     if (K_.mana or 0) < cost then
         logOnce("kgmana" .. cost .. "@" .. Isaac.GetFrameCount() // 300, "Kog'Maw: not enough mana for a", cost, "mana ability")
@@ -2625,8 +2643,9 @@ local function kgHit(player, e, isaacDmg, ability, col)
         if s and s.left > 0 then isaacDmg = isaacDmg * (1 + s.amount / 100) end
     end
     local n = #DMGTXT
+    LI.kind = col and "magic" or nil
     bladeHit(player, e, isaacDmg, ability)
-    if col and #DMGTXT > n then DMGTXT[#DMGTXT].col = col end
+    if col and #DMGTXT > n then DMGTXT[n + 1].col = col end
 end
 
 local function moveVfx(id, pos)
@@ -2654,13 +2673,14 @@ local function autoLands(player, m)
     LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)
     play(m.w and "sfx_KogMaw_KogMawBioArcaneBarrageAttack_OnHit" or "sfx_KogMaw_KogMawBasicAttack_OnHit", 0.9)
     if m.w and not t.isGrid and not isFire(t) and t:Exists() then
-        local pct = (at(KGD.W.hp, A.rank.W) + KGD.W.ap * KG.bonusAd(player) / 100) / 100
+        local pct = (at(KGD.W.hp, A.rank.W) + KGD.W.ap * KG.ap(player) / 100) / 100
         local hpUnit = DMG_PER_LEAGUE * C.damageScale   -- Isaac HP per League HP
         local amt = pct * t.MaxHitPoints
         if not isChampion(t) then amt = math.min(amt, KGD.W.monsterCap * hpUnit) end
         -- straight to TakeDamage: a share of max health is already in Isaac HP (shred still applies)
         local s = A.KG.shred[GetPtrHash(t)]
         if s and s.left > 0 then amt = amt * (1 + s.amount / 100) end
+        amt = amt * LI.amp(player, t, "magic", "ability")
         t:TakeDamage(amt, 0, EntityRef(player), 0)
         damageNumber(t, amt / hpUnit, true)
         if #DMGTXT > 0 then DMGTXT[#DMGTXT].col = MAGIC end
@@ -2721,7 +2741,7 @@ end
 
 local function updateQ_(player)
     local Q = A.KG.Q
-    if Q.cd > 0 then Q.cd = math.max(0, Q.cd - LI.haste()) end
+    if Q.cd > 0 then Q.cd = math.max(0, Q.cd - LI.haste("Q")) end
     local q = Q.mis
     if not q then return end
     local step = math.min(q.speed, q.left)
@@ -2732,7 +2752,7 @@ local function updateQ_(player)
     if not q.vfx then fx("q_missile_head_half", q.pos, { dir = q.dir, w = 60, h = 120, life = 0.07, add = true }) end
     if e then
         local rank = A.rank.Q
-        kgHit(player, e, (at(KGD.Q.base, rank) + KGD.Q.ap * KG.bonusAd(player)) * DMG_PER_LEAGUE, true, MAGIC)
+        kgHit(player, e, (at(KGD.Q.base, rank) + KGD.Q.ap * KG.ap(player)) * DMG_PER_LEAGUE, true, MAGIC)
         A.KG.shred[GetPtrHash(e)] = { e = e, amount = at(KGD.Q.shred, rank), left = frames(KGD.Q.shredTime) }
         play("sfx_KogMaw_KogMawQ_hit")
         vfx("KogMaw_Q_tar", { follow = e, height = midHeight(e) })
@@ -2764,7 +2784,7 @@ end
 
 local function updateW_(player)
     local W = A.KG.W
-    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste()) end
+    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste("W")) end
     if W.left > 0 then
         W.left = W.left - 1
         if not W.buf and hasVfx() then W.buf = vfx("KogMaw_W_buf", { model = true }) end   -- remade after a new room
@@ -2804,7 +2824,7 @@ end
 
 local function updateE_(player)
     local E = A.KG.E
-    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste()) end
+    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste("E")) end
     local m = E.mis
     if m then
         local step = math.min(m.speed, m.left)
@@ -2817,7 +2837,7 @@ local function updateE_(player)
                 if along >= -e.Size and along <= step + e.Size
                         and math.abs(rel.X * m.dir.Y - rel.Y * m.dir.X) <= lu(KGD.E.width) + e.Size then   -- mLineWidth: centre to edge
                     m.hit[h] = true
-                    kgHit(player, e, (at(KGD.E.base, rank) + KGD.E.ap * KG.bonusAd(player)) * DMG_PER_LEAGUE, true, MAGIC)
+                    kgHit(player, e, (at(KGD.E.base, rank) + KGD.E.ap * KG.ap(player)) * DMG_PER_LEAGUE, true, MAGIC)
                     play("sfx_KogMaw_KogMawVoidOozeMissile_hit", 0.8)
                     vfx("KogMaw_E_tar", { follow = e, height = midHeight(e) })
                 end
@@ -2839,6 +2859,7 @@ local function updateE_(player)
         elseif p.left % 6 == 0 then
             for _, e in ipairs(enemiesNear(p.pos, lu(KGD.E.width) * 0.75 + 20)) do
                 if not e.isGrid and e.Position:Distance(p.pos) <= lu(KGD.E.width) * 0.75 + e.Size then
+                    LI.onCc(e, "slow")
                     e:AddSlowing(EntityRef(player), frames(KGD.E.slowTime) + 6, 1 - slow, Color(0.6, 0.85, 0.4, 1, 0, 0, 0))
                 end
             end
@@ -2877,7 +2898,7 @@ end
 local function rLands(player, sh)
     local hpUnit = DMG_PER_LEAGUE * C.damageScale
     local rr = rankR()
-    local base = at(KGD.R.base, rr) + at(KGD.R.ap, rr) * KG.bonusAd(player) + KGD.R.bonusAd * KG.bonusAd(player)
+    local base = at(KGD.R.base, rr) + at(KGD.R.ap, rr) * KG.ap(player) + KGD.R.bonusAd * KG.bonusAd(player)
     local hit = 0
     for _, e in ipairs(enemiesNear(sh.pos, lu(KGD.R.radius) + 40)) do
         if e.Position:Distance(sh.pos) <= lu(KGD.R.radius) + (e.Size or 10) then
@@ -2900,7 +2921,7 @@ end
 
 local function updateR_(player)
     local R = A.KG.R
-    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste()) end
+    if R.cd > 0 then R.cd = math.max(0, R.cd - LI.haste("R")) end
     if R.stackLeft > 0 then
         R.stackLeft = R.stackLeft - 1
         if R.stackLeft == 0 then R.stacks = 0 end
@@ -2987,7 +3008,7 @@ function KG.tick(player)
     if mx > K_.maxMana then K_.mana = K_.mana + (mx - K_.maxMana) end   -- level ups add the new mana, as in League
     K_.maxMana = mx
     if KG.zombie() then H.hp = 0 else   -- dead while the surprise runs: no regen or healing
-        K_.mana = math.min(mx, K_.mana + (KGD.manaRegen + KGD.manaRegenLvl * (charLevel() - 1)) / FPS)
+        K_.mana = math.min(mx, K_.mana + (KGD.manaRegen + KGD.manaRegenLvl * (charLevel() - 1)) * LI.manaRegenMult() / FPS)
     end
     local c = K_.cast
     if c then
@@ -3049,16 +3070,16 @@ function KG.slots(player, slot, cdSec, flags)
     local K_ = A.KG
     local P = K_.P
     slot(0, "icon_passive", 0, 1, P.zombie > 0 and 1 or 0, P.zombie > 0 and string.format("%.1f", P.zombie / FPS) or "", 0, 0)
-    slot(1, "icon_q", cdSec(K_.Q.cd), at(KGD.Q.cd, A.rank.Q), flags("Q"), "", A.rank.Q, 5)
-    slot(2, "icon_w", K_.W.left > 0 and 0 or cdSec(K_.W.cd), at(KGD.W.cd, A.rank.W), flags("W", K_.W.left > 0 and 1 or 0),
+    slot(1, "icon_q", cdSec(K_.Q.cd, "Q"), at(KGD.Q.cd, A.rank.Q), flags("Q"), "", A.rank.Q, 5)
+    slot(2, "icon_w", K_.W.left > 0 and 0 or cdSec(K_.W.cd, "W"), at(KGD.W.cd, A.rank.W), flags("W", K_.W.left > 0 and 1 or 0),
         K_.W.left > 0 and string.format("%.1f", K_.W.left / FPS) or "", A.rank.W, 5)
-    slot(3, "icon_e", cdSec(K_.E.cd), at(KGD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
-    slot(4, "icon_r", cdSec(K_.R.cd), at(KGD.R.cd, rankR()), flags("R", K_.R.stacks > 0 and 1 or 0),
+    slot(3, "icon_e", cdSec(K_.E.cd, "E"), at(KGD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    slot(4, "icon_r", cdSec(K_.R.cd, "R"), at(KGD.R.cd, rankR()), flags("R", K_.R.stacks > 0 and 1 or 0),
         K_.R.stacks > 0 and tostring(math.floor(KG.rCost())) or "", A.rank.R, 3)
 end
 
 function KG.tooltips(player, t, fmt, rankLine)
-    local bonus = KG.bonusAd(player)
+    local bonus = KG.ap(player)   -- his ratios here are ability power
     t[0] = { "Icathian Surprise", string.format(
         "League's tooltip text (taken out of the history)",
         fmt(KGD.P.dmgFrom + (KGD.P.dmgTo - KGD.P.dmgFrom) * (charLevel() - 1) / 17)) }
@@ -3167,8 +3188,9 @@ function XR.reset()
              P = { cd = 0 }, missiles = {}, cast = nil, mana = nil, maxMana = nil }
 end
 
-function XR.maxMana() return XRD.mana + XRD.manaLvl * (charLevel() - 1) end
+function XR.maxMana() return XRD.mana + XRD.manaLvl * (charLevel() - 1) + LI.itemMana() end
 function XR.bonusAd(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - (XRD.baseAd + BASE.xerath.adLvl * (charLevel() - 1))) end
+function XR.ap(player) return LI.ap(XR.bonusAd(player), 0) end
 function XR.charging() return A.XR ~= nil and A.XR.Q.charge ~= nil end
 function XR.channeling() return A.XR ~= nil and A.XR.R.active > 0 end
 function XR.locked() local X = A.XR; return X ~= nil and (X.cast ~= nil or X.Q.fire ~= nil or X.R.active > 0) end
@@ -3209,6 +3231,7 @@ function XR.attackAnim(n)
 end
 
 local function spend(amount)
+    amount = amount * LI.costMult()
     local X = A.XR
     if (X.mana or 0) < amount then
         logOnce("xrmana" .. amount .. "@" .. Isaac.GetFrameCount() // 300, "Xerath: not enough mana for a", amount, "mana ability")
@@ -3220,8 +3243,9 @@ end
 
 local function xrHit(player, e, isaacDmg, col)
     local n = #DMGTXT
+    LI.kind = col and "magic" or nil
     bladeHit(player, e, isaacDmg, true)
-    if col and #DMGTXT > n then DMGTXT[#DMGTXT].col = col end
+    if col and #DMGTXT > n then DMGTXT[n + 1].col = col end
 end
 
 local function moveVfx(id, pos)
@@ -3381,7 +3405,7 @@ local function qFires(player)
     end
     S.poopLine(f.from, f.dir, f.len, lu(XRD.Q.width))
     local rank, perp = A.rank.Q, Vector(-f.dir.Y, f.dir.X)
-    local dmg = (at(XRD.Q.base, rank) + XRD.Q.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
+    local dmg = (at(XRD.Q.base, rank) + XRD.Q.ap * XR.ap(player)) * DMG_PER_LEAGUE
     local hit = 0
     for _, e in ipairs(enemiesNear(f.from, f.len + 60)) do
         local along, side = S.bodyLine(e, f.from, f.dir)   -- feet to head, not just the feet
@@ -3397,7 +3421,7 @@ end
 
 local function updateQ_(player)
     local Q = A.XR.Q
-    if Q.cd > 0 and not Q.charge then Q.cd = math.max(0, Q.cd - LI.haste()) end
+    if Q.cd > 0 and not Q.charge then Q.cd = math.max(0, Q.cd - LI.haste("Q")) end
     if Q.charge then
         local before = XR.selfSlow()
         Q.charge = Q.charge + 1
@@ -3445,7 +3469,7 @@ local function wLands(player, z)
     end
     play("sfx_Xerath_XerathArcaneBarrage2_explosion")
     local rank = A.rank.W
-    local dmg = (at(XRD.W.base, rank) + XRD.W.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE
+    local dmg = (at(XRD.W.base, rank) + XRD.W.ap * XR.ap(player)) * DMG_PER_LEAGUE
     local direct = false
     S.poopCircle(z.pos, lu(XRD.W.radius))
     for _, e in ipairs(enemiesNear(z.pos, lu(XRD.W.radius) + 40)) do
@@ -3467,7 +3491,7 @@ end
 
 local function updateW_(player)
     local W = A.XR.W
-    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste()) end
+    if W.cd > 0 then W.cd = math.max(0, W.cd - LI.haste("W")) end
     for i = #W.zones, 1, -1 do
         local z = W.zones[i]
         z.left = z.left - 1
@@ -3481,6 +3505,7 @@ local function updateW_(player)
             table.remove(W.slows, i)
         elseif s.left % 3 == 0 or s.left == s.total - 1 then
             local cur = XRD.W.slow + (s.from - XRD.W.slow) * (s.left / s.total)
+            LI.onCc(s.e, "slow")
             s.e:AddSlowing(EntityRef(player), 4, 1 - cur, Color(0.55, 0.7, 1.0, 1, 0, 0, 0))
         end
     end
@@ -3513,7 +3538,7 @@ end
 
 local function updateE_(player)
     local E = A.XR.E
-    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste()) end
+    if E.cd > 0 then E.cd = math.max(0, E.cd - LI.haste("E")) end
     local m = E.mis
     if not m then return end
     local step = math.min(m.speed, m.left)
@@ -3524,8 +3549,9 @@ local function updateE_(player)
     if not m.vfx then fx("z_mote", m.pos, { w = 90, life = 0.07, add = true }) end
     if e then
         local rank = A.rank.E
-        xrHit(player, e, (at(XRD.E.base, rank) + XRD.E.ap * XR.bonusAd(player)) * DMG_PER_LEAGUE, MAGIC)
+        xrHit(player, e, (at(XRD.E.base, rank) + XRD.E.ap * XR.ap(player)) * DMG_PER_LEAGUE, MAGIC)
         local stun = XR.stun(player.Position:Distance(e.Position) / LU)
+        LI.onCc(e, "stun")
         e:AddFreeze(EntityRef(player), frames(stun))
         play("sfx_Xerath_XerathMageSpearMissile_hitchamp")
         vfx("Xerath_E_Explosion", { pos = e.Position, height = midHeight(e) })
@@ -3597,7 +3623,7 @@ local function rLands(player, sh)
     local R = A.XR.R
     vfxStop(sh.ret); vfxStop(sh.mis)
     local rr = rankR()
-    local bonus = XR.bonusAd(player)
+    local bonus = XR.ap(player)
     local dmg = (at(XRD.R.base, rr) + XRD.R.ap * bonus + R.ramp) * DMG_PER_LEAGUE
     local champs, hit = 0, 0
     S.poopCircle(sh.pos, lu(XRD.R.radius))
@@ -3619,7 +3645,7 @@ end
 
 local function updateR_(player)
     local R = A.XR.R
-    if R.cd > 0 and R.active <= 0 then R.cd = math.max(0, R.cd - LI.haste()) end
+    if R.cd > 0 and R.active <= 0 then R.cd = math.max(0, R.cd - LI.haste("R")) end
     if R.active > 0 then
         R.active = R.active - 1
         if R.next > 0 then R.next = R.next - 1 end
@@ -3648,7 +3674,7 @@ function XR.tick(player)
     if not X.mana then X.mana, X.maxMana = mx, mx end
     if mx > X.maxMana then X.mana = X.mana + (mx - X.maxMana) end   -- level ups add the new mana, as in League
     X.maxMana = mx
-    X.mana = math.min(mx, X.mana + (XRD.manaRegen + XRD.manaRegenLvl * (charLevel() - 1)) / FPS)
+    X.mana = math.min(mx, X.mana + (XRD.manaRegen + XRD.manaRegenLvl * (charLevel() - 1)) * LI.manaRegenMult() / FPS)
     local c = X.cast
     if c then
         c.left = c.left - 1
@@ -3729,16 +3755,16 @@ end
 function XR.slots(player, slot, cdSec, flags)
     local X = A.XR
     slot(0, "icon_passive", cdSec(X.P.cd), XRD.P.cd, X.P.cd <= 0 and 1 or 0, "", 0, 0)
-    slot(1, "icon_q", cdSec(X.Q.cd), at(XRD.Q.cd, A.rank.Q), flags("Q", X.Q.charge and 1 or 0), "", A.rank.Q, 5)
-    slot(2, "icon_w", cdSec(X.W.cd), at(XRD.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
-    slot(3, "icon_e", cdSec(X.E.cd), at(XRD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    slot(1, "icon_q", cdSec(X.Q.cd, "Q"), at(XRD.Q.cd, A.rank.Q), flags("Q", X.Q.charge and 1 or 0), "", A.rank.Q, 5)
+    slot(2, "icon_w", cdSec(X.W.cd, "W"), at(XRD.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
+    slot(3, "icon_e", cdSec(X.E.cd, "E"), at(XRD.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
     local on = X.R.active > 0
-    slot(4, "icon_r", on and 0 or cdSec(X.R.cd), at(XRD.R.cd, rankR()), flags("R", on and 1 or 0),
+    slot(4, "icon_r", on and 0 or cdSec(X.R.cd, "R"), at(XRD.R.cd, rankR()), flags("R", on and 1 or 0),
         on and tostring(X.R.shots - X.R.fired) or "", A.rank.R, 3)
 end
 
 function XR.tooltips(player, t, fmt, rankLine)
-    local bonus = XR.bonusAd(player)
+    local bonus = XR.ap(player)
     t[0] = { "Mana Surge", string.format(
         "League's tooltip text (taken out of the history)",
         fmt(XR.manaRestore(true)), fmt(XR.manaRestore(false))) }
@@ -4048,9 +4074,10 @@ end
 T.val = val
 local function costOf(sp, rank)
     local c = sp.cost
-    if type(c) == "function" then return c(T, rank) end   -- a cost that changes (Kassadin's Riftwalk stacks)
-    if type(c) == "table" then return c[math.max(1, rank)] or c[#c] end
-    return c or 0
+    local m = LI.costMult()   -- Actualizer
+    if type(c) == "function" then return (c(T, rank) or 0) * m end   -- a cost that changes (Kassadin's Riftwalk stacks)
+    if type(c) == "table" then return (c[math.max(1, rank)] or c[#c] or 0) * m end
+    return (c or 0) * m
 end
 T.costOf = costOf
 
@@ -4058,10 +4085,12 @@ T.costOf = costOf
 function T.baseAd() local b = D().base; return b.ad + b.adLvl * (charLevel() - 1) end
 function T.totalAd(player) return ad(player or getPlayer()) / DMG_PER_LEAGUE end
 function T.bonusAd(player) return math.max(0, T.totalAd(player) - T.baseAd()) end
-function T.ap(player)   -- no ability power in Isaac: bonus AD, plus AP buffs and the kit's own (hooks.ap)
+-- Ability power: League items' AP, plus the bonus AD that comes from Isaac (his Damage ups; items' AD stays AD, as in
+-- League), AP buffs and the kit's own (hooks.ap)
+function T.ap(player)
     local hooks = D().hooks or {}
-    return T.bonusAd(player) + buffSumLate("ap") + (hooks.ap and hooks.ap(T) or 0)
-end   -- no ability power in Isaac: bonus AD, plus AP buffs
+    return LI.ap(T.bonusAd(player), buffSumLate("ap") + (hooks.ap and hooks.ap(T) or 0))
+end
 function T.maxHp(player) return maxHp(player or getPlayer()) end
 -- armor and magic resist: the champion's own by level (Isaac's balance is tuned to it) plus items and buffs
 function T.bonusArmor() return LI.stat("armor") + buffSumLate("armor") end
@@ -4085,7 +4114,7 @@ function T.baseMaxMana()
 end
 function T.maxMana()   -- hooks.maxMana(T, base) -> max, for kits that grow it (Ryze)
     local hooks = D().hooks or {}
-    local base = T.baseMaxMana()
+    local base = T.baseMaxMana() + LI.itemMana()
     return hooks.maxMana and hooks.maxMana(T, base) or base
 end
 function T.bonusMana() return T.maxMana() - T.baseMaxMana() end
@@ -4173,9 +4202,10 @@ function T.damage(player, e, leagueDmg, kind, ability)
     local hooks = D().hooks or {}
     if hooks.dealing then leagueDmg = hooks.dealing(T, e, leagueDmg, kind, ability == false) or leagueDmg end
     local n = #DMGTXT
-    bladeHit(player, e, leagueDmg * DMG_PER_LEAGUE, ability ~= false)
+    LI.kind = kind
+    leagueDmg = bladeHit(player, e, leagueDmg * DMG_PER_LEAGUE, ability ~= false)
     if #DMGTXT > n then
-        DMGTXT[#DMGTXT].col = kind == "magic" and MAGIC_COL or (kind == "true" and TRUE_COL)
+        DMGTXT[n + 1].col = kind == "magic" and MAGIC_COL or (kind == "true" and TRUE_COL)
             or (ability == false and TRUE_COL or PHYS_COL)
     end
     return leagueDmg
@@ -4193,7 +4223,7 @@ end
 -- Crowd control on Isaac's enemies (bosses shrug off what Isaac's own effects can't do to them)
 local function ref() return EntityRef(getPlayer()) end
 function T.shun(set) S.shunned = set end   -- enemies out of his reach, hash -> true (Mordekaiser's realm); nil clears it
-function T.stun(e, sec) if not e.isGrid and e:Exists() then e:AddFreeze(ref(), frames(sec)) end end
+function T.stun(e, sec) if not e.isGrid and e:Exists() then LI.onCc(e, "stun"); e:AddFreeze(ref(), frames(sec)) end end
 T.root = T.stun   -- Isaac's monsters can't be held in place and still act: a freeze is the nearest
 -- a monster's current and max health in League HP (Fiddlesticks' Q takes % current health)
 function T.leagueHp(e)
@@ -4210,11 +4240,12 @@ function T.missingHpDamage(player, e, frac, kind, cap)
 end
 function T.slow(e, amount, sec, col)
     if e.isGrid or not e:Exists() then return end
+    LI.onCc(e, "slow")
     local c = col or { 0.55, 0.6, 0.8 }
     e:AddSlowing(ref(), frames(sec), 1 - amount, Color(c[1], c[2], c[3], 1, 0, 0, 0))
 end
-function T.fear(e, sec) if not e.isGrid and e:Exists() then e:AddFear(ref(), frames(sec)) end end
-function T.charm(e, sec) if not e.isGrid and e:Exists() then e:AddCharmed(frames(sec)) end end
+function T.fear(e, sec) if not e.isGrid and e:Exists() then LI.onCc(e, "stun"); e:AddFear(ref(), frames(sec)) end end
+function T.charm(e, sec) if not e.isGrid and e:Exists() then LI.onCc(e, "stun"); e:AddCharmed(frames(sec)) end end
 function T.knockback(e, from, units)
     if e.isGrid or not e:Exists() or e:IsBoss() then return end
     local d = dirTo(from, e.Position)
@@ -4273,6 +4304,8 @@ T.buffSum = buffSum
 
 -- Shields: League HP on top of health for a while (the shared health bar shows it)
 function T.shield(amount, sec)
+    amount = amount * LI.shieldMult()
+    LI.onSelfShield()
     H.shield = H.shield + amount
     local sh = { amount = amount, left = frames(sec) }
     A.K.shields[#A.K.shields + 1] = sh
@@ -4357,10 +4390,12 @@ function T.hit(ctx, e, mult, spec)
     end
     local dealt = 0
     if sp.dmg then
+        LI.key = ctx.key   -- Malignance: which hits are the ultimate's
         dealt = T.damage(ctx.player, e, T.amount(sp.dmg, ctx.rank, ctx, e) * (mult or 1), type(sp.dmg) == "table" and sp.dmg.type or sp.dmgType or "magic")
         if type(sp.dmg) == "table" and sp.dmg.maxHp then
             dealt = dealt + T.maxHpDamage(ctx.player, e, val(sp.dmg.maxHp, ctx.rank), sp.dmg.type or "magic", sp.dmg.maxHpCap)
         end
+        LI.key = nil
     end
     if validTarget(e) then T.applyCc(e, sp.cc, ctx.rank, ctx.ccFrom or ctx.player.Position) end
     local hv = sp.vfx and sp.vfx.hit
@@ -4866,7 +4901,7 @@ local function autoLands(player, t, crit, sw)
     local base = ad(player) * C.autoDamageMult
     local dealt = LI.autoDamage(player, t, base)   -- crits
     local c = dealt > base * 1.01
-    A.K.autoCrit = c
+    A.K.autoCrit, A.K.critMult = c, dealt / base
     dealt = T.damage(player, t, dealt / DMG_PER_LEAGUE, "physical", false) * DMG_PER_LEAGUE
     LI.onAutoHit(player, t, dealt / DMG_PER_LEAGUE)
     autoHitExtras(player, t, dealt / DMG_PER_LEAGUE, c)
@@ -4898,12 +4933,12 @@ local function tick(player)
         if not K_.mana then K_.mana, K_.maxMana = mx, mx end
         if mx > K_.maxMana then K_.mana = K_.mana + (mx - K_.maxMana) end   -- level ups add the new mana
         K_.maxMana = mx
-        K_.mana = math.min(mx, K_.mana + (def.mana[3] + def.mana[4] * (charLevel() - 1)) / FPS)
+        K_.mana = math.min(mx, K_.mana + (def.mana[3] + def.mana[4] * (charLevel() - 1)) * LI.manaRegenMult() / FPS)
     end
-    local haste0 = LI.haste()
     local hooks0 = def.hooks or {}
     for _, k in ipairs(KEYS4) do
         local st = K_.s[k]
+        local haste0 = LI.haste(k)
         local haste = hooks0.haste and haste0 + (hooks0.haste(T, k) or 0) / 100 or haste0   -- kit ability haste (Sona)
         if st.cd > 0 then st.cd = math.max(0, st.cd - haste) end
         local sp = def[k]
@@ -5065,7 +5100,7 @@ local function slots(player, slot, cdSec, flags)
         if sp and sp.charges and (st.charges or 0) <= 0 and st.recharge then cdLeft = math.max(cdLeft, st.recharge) end
         local maxRank = canRankUp(k, true)
         local icon = (hooks.icon and hooks.icon(T, k)) or ("icon_" .. k:lower())
-        slot(SLOT[k], icon, (active and st.recast) and 0 or cdSec(cdLeft), sp and val(sp.cd, math.max(1, rank)) or 1,
+        slot(SLOT[k], icon, (active and st.recast) and 0 or cdSec(cdLeft, k), sp and val(sp.cd, math.max(1, rank)) or 1,
             flags(k, active and 1 or 0), text, rank, maxRank)
     end
 end
@@ -5566,6 +5601,7 @@ local function updateModel(player, moving)
     if k.ghost and k.ghost() then model.flags = model.flags | 8 end   -- Pyke camouflaged, Kog'Maw after death: ghostly
     if k.modelFlags then model.flags = model.flags | k.modelFlags() end
     local goalScale = k.modelScale and k.modelScale() or (A.R.active > 0 and K.R.scale or 1)
+    goalScale = goalScale * LI.sizeMult(player)   -- Heartsteel
     -- Isaac's own short scenes (holding up a new item, pill or card; happy / sad; the thought bubbles over his head)
     -- place things at his head, about 30 px up: the champion shrinks to Isaac's height while one plays
     if not player:IsExtraAnimationFinished() and not S.hidIsaac then
@@ -5902,13 +5938,14 @@ local function onPlayerUpdate(_, player)
         SFX:Stop(SoundEffect.SOUND_ISAAC_HURT_GRUNT)
     end
     syncHealth(player)
-    updateKit(player)
+    local frozen = LI.frozen()   -- Zhonya's Hourglass: no casts or attacks, cooldowns keep ticking
+    if not frozen then updateKit(player) end
     tickKit(player)
-    autoAttack(player)
+    if not frozen then autoAttack(player) end
     LI.update(player)   -- League items: actives, buffs, gold, shop stands
     -- League has no momentum: with no move order he stops dead instead of sliding on Isaac's friction
     local l, r, u, d = steering(player)
-    if l + r + u + d == 0 and not dashing() then player.Velocity = Vector(0, 0) end
+    if l + r + u + d == 0 and not dashing() and not LI.dashing() then player.Velocity = Vector(0, 0) end
     updateLook(player)
 
     if S.markerTimer > 0 then
@@ -6195,7 +6232,7 @@ local function drawIndicators(player)
     drawMarkers()
 end
 
-local function cdSec(frames) return frames / FPS / LI.haste() end   -- ability haste: cooldowns tick faster
+local function cdSec(frames, k) return frames / FPS / LI.haste(k) end   -- ability haste: cooldowns tick faster
 
 -- minimap: the floor's rooms you know about, sent as grid cells (13 wide), refreshed twice a second
 local mini = { frame = -99, rooms = {} }
@@ -6251,7 +6288,7 @@ end
 
 local function drawHud(player)
     local xpFrac = A.level >= 18 and 1 or A.xp / xpToNext(A.level)
-    native.hud(A.level, H.hp, maxHp(player), H.shield, xpFrac, skillPoints(), kit().grey and kit().grey() or 0,
+    native.hud(A.level, H.hp, maxHp(player), H.shield + LI.magicShield(), xpFrac, skillPoints(), kit().grey and kit().grey() or 0,
         champMana())
     local function flags(k, extra)
         local f = extra or 0
@@ -6263,10 +6300,10 @@ local function drawHud(player)
     if kit().slots then kit().slots(player, native.slot, cdSec, flags) else
     native.slot(0, "icon_passive", cdSec(A.P.cd), lerpLevel(K.P.cdFrom, K.P.cdTo), passiveReady() and 1 or 0, "", 0, 0)
     local qIcon = A.Q.stage == 1 and "icon_q" or ("icon_q" .. A.Q.stage)
-    native.slot(1, qIcon, cdSec(A.Q.cd), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
-    native.slot(2, "icon_w", cdSec(A.W.cd), at(K.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
-    native.slot(3, "icon_e", cdSec(A.E.cd), at(K.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
-    native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd), at(K.R.cd, rankR()),
+    native.slot(1, qIcon, cdSec(A.Q.cd, "Q"), at(K.Q.cd, A.rank.Q), flags("Q", A.Q.window > 0 and 1 or 0), "", A.rank.Q, 5)
+    native.slot(2, "icon_w", cdSec(A.W.cd, "W"), at(K.W.cd, A.rank.W), flags("W"), "", A.rank.W, 5)
+    native.slot(3, "icon_e", cdSec(A.E.cd, "E"), at(K.E.cd, A.rank.E), flags("E"), "", A.rank.E, 5)
+    native.slot(4, "icon_r", A.R.active > 0 and 0 or cdSec(A.R.cd, "R"), at(K.R.cd, rankR()),
         flags("R", A.R.active > 0 and 1 or 0), A.R.active > 0 and string.format("%.1f", A.R.active / FPS) or "", A.rank.R, 3)
     end
     native.slot(5, "isaac_bomb", 0, 1, 0, tostring(player:GetNumBombs()), 0, 0)
@@ -6346,7 +6383,7 @@ local function drawUnitBars(player)
         local k = screenScale(player.Position)
         local p = Isaac.WorldToScreen(player.Position)
         local above = (lu(K_HEAD_HEIGHT) * VFX_MODEL.scale + 20) * k   -- League floats the bar clear of the head
-        native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, H.shield / math.max(1, total),
+        native.unitbar(p.X, p.Y - above, 34, frac, SELF_BAR.trail, 2, charLevel(), total, (H.shield + LI.magicShield()) / math.max(1, total),
             (function() local m, mx = champMana(); return mx > 0 and m / mx or -1 end)())
     end
     -- Bosses get Isaac's own boss bar (Ryan, 2026-12-18), moved to the top of the screen because Isaac draws it at
@@ -6400,7 +6437,7 @@ end
 --   * Six slots, keys 1-6 use actives (potion, Tiamat/Ravenous Hydra, Youmuu's), right-click a slot to sell it
 --     (League's 70%; potions 40%).
 -- Mapping to Isaac: League armor reduces contact and tear damage, magic resist reduces lasers, fire and explosions.
--- Isaac's enemies have no armor, so lethality and armor shred do nothing.
+-- What the items' passives and actives do: mod/league_effects.lua, loaded at the end of this block.
 ----------------------------------------------------------------------------------------------------
 LI = {}
 do
@@ -6488,7 +6525,7 @@ do
     }
     -- Every other item in League's Summoner's Rift shop (map11.bin lists: the main store, Doran's items, Cull, Dark Seal,
     -- Mejai's, World Atlas), generated by scripts/gen_shop_items.py from Global.wad.client's items bin. Their stats work;
-    -- their passives and actives are League's text only, not built for Isaac yet.
+    -- their passives, actives and texts are in mod/league_effects.lua.
     L.EXTRA = {
         [1001] = { name = "Boots", cost = 300, tier = "boots", stats = { ms = 25 } },
         [1004] = { name = "Faerie Charm", cost = 200, tier = "basic", stats = { manaRegen = 0.5 } },
@@ -6673,7 +6710,7 @@ do
         [8020] = { name = "Abyssal Mask", cost = 2650, tier = "legendary", stats = { ah = 15, hp = 350, mr = 45 }, from = { 3067, 1057 }, text = "League's tooltip text (taken out of the history)" },
     }
     for id, it in pairs(L.EXTRA) do
-        if not ITEMS[id] then it.generated = true; ITEMS[id] = it end
+        if not ITEMS[id] then ITEMS[id] = it end
     end
     L.EXTRA = nil
     LI.ITEMS = ITEMS
@@ -6686,8 +6723,9 @@ do
         { "regen", "% Base Health Regen", 100 }, { "ap", "Ability Power" }, { "mana", "Mana" },
         { "manaRegen", "% Base Mana Regen", 100 }, { "heal", "% Heal and Shield Power", 100 }, { "tenacity", "% Tenacity", 100 },
         { "armorPen", "% Armor Penetration", 100 }, { "magicPen", "Magic Penetration" }, { "magicPenPct", "% Magic Penetration", 100 },
-        { "hpRegenFlat", "Health Regen" } }
+        { "hpRegenFlat", "Health Regen per second" } }
 
+    function L.icon(id) return "item_" .. (ITEMS[id].icon or id) end   -- items that turned into another keep the picture
     function L.has(id)
         for _, s in ipairs(L.inv) do if s.id == id then return true end end
         return false
@@ -6698,13 +6736,9 @@ do
         return v + (L.stackStat and L.stackStat(k) or 0)
     end
     function LI.itemHp() return LI.stat("hp") * (L.has(3083) and 1.12 or 1) end   -- Warmog's Vitality
-    function LI.haste()   -- League items' AH plus Isaac's Tears stat (mod/isaac_items.lua)
-        return math.max(0.7, 1 + (LI.stat("ah") + (S.II and S.II.haste() or 0)) / 100)
-    end   -- cooldowns tick this much faster: cd * 100 / (100 + AH)
     function L.baseAd() return 60 + BASE[CHAMP].ad + BASE[CHAMP].adLvl * (A.level - 1) end
     function L.melee() local k = kit(); if k.isMelee then return k.isMelee() end return not k.ranged end
-    -- bonus AD in League units for the damage cache: items, Sterak's 50% base AD
-    function LI.bonusAd() return LI.stat("ad") + (L.has(3053) and 0.5 * L.baseAd() or 0) end
+    -- bonus AD in League units
     function L.bonusAdNow(player) return math.max(0, ad(player) / DMG_PER_LEAGUE - L.baseAd()) end
 
     -- move speed: League adds flat bonuses, then multiplies by the percent ones
@@ -6735,31 +6769,8 @@ do
         local typical = 10 + 4 * (math.min(game:GetLevel():GetStage(), 11) - 1)
         return npc.MaxHitPoints >= 3 * typical
     end
-    -- the takedown stacks items keep: Glory (Dark Seal 10 max, Mejai's 25), Gluttonous Greaves' omnivamp (10)
-    function L.takedown(npc)
-        local glory = L.has(3041) and 25 or (L.has(1082) and 10 or 0)
-        if glory > 0 then L.glory = math.min(glory, (L.glory or 0) + 1) end   -- the item text: one per takedown
-        if L.has(3008) then L.slay = math.min(10, (L.slay or 0) + 1) end
-        if glory > 0 or L.has(3008) then
-            LI.changed = true
-            log("takedown:", npc.Type .. "." .. npc.Variant, "| glory", L.glory or 0, "| greaves stacks", L.slay or 0)
-        end
-    end
-    function LI.onPlayerDeath()   -- League: dying costs Glory (5 with Dark Seal, 10 with Mejai's)
-        if (L.glory or 0) > 0 then L.glory = math.max(0, L.glory - (L.has(3041) and 10 or 5)); LI.changed = true end
-    end
-    -- the stats takedown stacks add (LI.stat adds them in)
-    function L.stackStat(k)
-        if k == "ap" and (L.glory or 0) > 0 then
-            if L.has(3041) then return 5 * math.min(L.glory, 25) end
-            if L.has(1082) then return 4 * math.min(L.glory, 10) end
-        end
-        if k == "msPct" and L.has(3041) and (L.glory or 0) >= 10 then return 0.1 end
-        if k == "ls" and L.has(3008) then return 0.006 * (L.slay or 0) end
-        return 0
-    end
     function LI.onKill(npc)
-        if LI.isTakedown(npc) then L.takedown(npc) end
+        if L.kill then L.kill(npc) end   -- kill and takedown effects (mod/league_effects.lua)
         if npc:IsBoss() then return   -- the boss pays League's 300 once, when its room is clear (LI.stands)
         elseif npc:IsChampion() then L.addGold(49, npc.Position)
         elseif npc.MaxHitPoints >= 10 then L.addGold(20, npc.Position)
@@ -6774,7 +6785,7 @@ do
         local used, cost = {}, ITEMS[id].cost
         local function take(cid)
             for i, s in ipairs(L.inv) do
-                if s.id == cid and not used[i] then used[i] = true; cost = cost - ITEMS[cid].cost; return end
+                if (s.id == cid or ITEMS[s.id].alias == cid) and not used[i] then used[i] = true; cost = cost - ITEMS[cid].cost; return end
             end
             for _, sub in ipairs(ITEMS[cid].from or {}) do take(sub) end
         end
@@ -6800,12 +6811,13 @@ do
         if free then cost, used, n = 0, {}, 0 end
         if L.gold < cost then return "gold" end
         if #L.inv - n >= 6 then return "full" end
-        local hpBefore = LI.itemHp()
+        local hpBefore, hadTear = LI.itemHp(), L.hasTear and L.hasTear()
         local keep = {}
         for i, s in ipairs(L.inv) do if not used[i] then keep[#keep + 1] = s end end
         L.inv = keep
         L.inv[#L.inv + 1] = { id = id, cd = 0, stacks = it.stack and 1 or 0, paid = it.cost }
         L.gold = L.gold - cost
+        if L.freshStacks then L.freshStacks(id, hadTear) end
         LI.changed = true
         -- League: new max health comes with the same current health (Pyke's turns into AD instead)
         if not kit().hpToAd and LI.itemHp() > hpBefore then H.hp = H.hp + LI.itemHp() - hpBefore end
@@ -6838,151 +6850,6 @@ do
         return idx ~= nil and idx >= 0
     end
 
-    ------------------------------------------------------------------------------------------------
-    -- Damage: crits, on-hits, life steal, cleave, Spellblade, Kraken Slayer, Shipwrecker
-    ------------------------------------------------------------------------------------------------
-    -- the auto attack's own damage (Isaac units), after a crit roll: League crits deal 175% (+ Infinity Edge)
-    function LI.autoDamage(player, t, dmg)
-        local k = kit()
-        local crit = math.min(1, LI.stat("crit") + (k.critBonus and k.critBonus(player) or 0))
-        L.lastCrit = crit > 0 and math.random() < crit
-        if L.lastCrit then dmg = dmg * (1.75 + LI.stat("critDmg")) end
-        return dmg
-    end
-    function L.phys(player, e, leagueDmg, color)
-        if leagueDmg <= 0 or not validTarget(e) then return 0 end
-        local d = leagueDmg * DMG_PER_LEAGUE * C.damageScale
-        if e.isGrid then e:TakeDamage(d); return leagueDmg end
-        e:TakeDamage(d, 0, EntityRef(player), 0)
-        damageNumber(e, leagueDmg, true)
-        if color and #DMGTXT > 0 then DMGTXT[#DMGTXT].col = color end
-        return leagueDmg
-    end
-    function L.lifeSteal(player, leagueDmg)
-        local ls = LI.stat("ls")
-        if ls <= 0 or leagueDmg <= 0 then return end
-        local amount, room = leagueDmg * ls, maxHp(player) - H.hp
-        heal(player, amount)
-        if L.has(3072) and amount > room then   -- Ichorshield
-            local cap = 165 + 15 * math.max(0, A.level - 8)
-            local add = math.min(amount - math.max(0, room), cap - (L.ichor or 0))
-            if add > 0 then L.ichor = (L.ichor or 0) + add; H.shield = H.shield + add end
-        end
-    end
-    function L.moveBuff(flat, sec)
-        L.msBuff = { flat = flat, left = frames(sec) }
-    end
-    -- after an auto attack landed on t (dealt `dealt` League damage itself)
-    function LI.onAutoHit(player, t, dealt)
-        A.lastHitFrame = game:GetFrameCount()
-        local total = dealt or 0
-        if t.isGrid then return end
-        local isCh = isChampion(t)
-        if L.has(1043) then total = total + L.phys(player, t, 15) end
-        if L.has(3091) then total = total + L.phys(player, t, 45, { 0.75, 0.45, 1.0 }) end
-        if L.has(3153) and validTarget(t) then
-            local pct = L.melee() and 0.09 or 0.06
-            local cur = S.pctHp(t, t.HitPoints) / (DMG_PER_LEAGUE * C.damageScale)   -- its health in League HP (capped on bosses)
-            local amt = pct * cur
-            if not isCh then amt = math.min(amt, 100) end
-            total = total + L.phys(player, t, amt)
-        end
-        if L.has(6672) then
-            L.kraken = (L.kraken or 0) + 1
-            L.krakenLeft = frames(4)
-            if L.kraken >= 3 then
-                L.kraken = 0
-                local dmg = 150 + 5 * math.max(0, A.level - 8)
-                if validTarget(t) and t.MaxHitPoints > 0 then dmg = dmg * (1 + 0.75 * (1 - t.HitPoints / t.MaxHitPoints)) end
-                if not L.melee() then dmg = dmg * 0.8 end
-                total = total + L.phys(player, t, dmg)
-            end
-        end
-        local sb = L.has(3078) and 2 or (L.has(3057) and 1 or 0)
-        if sb > 0 and L.spellblade and L.spellblade > 0 then
-            L.spellblade, L.sbCd = 0, frames(1.5)
-            total = total + L.phys(player, t, sb * L.baseAd())
-        end
-        if L.has(3742) and (L.momentum or 0) > 0 then
-            total = total + L.phys(player, t, (L.momentum / 100) * (L.baseAd() + 40))
-            L.momentum = 0
-        end
-        if L.has(3077) or L.has(3074) then   -- Cleave
-            local share = (L.melee() and 0.4 or 0.2) * ad(player) / DMG_PER_LEAGUE
-            local n = 0
-            for _, e in ipairs(enemiesNear(t.Position, lu(350))) do
-                if e.Index ~= t.Index and n < 10 then L.phys(player, e, share); n = n + 1; L.lifeSteal(player, share) end
-            end
-        end
-        if L.has(3044) or L.has(3078) then L.moveBuff(L.melee() and 20 or 10, 2) end
-        if L.has(3071) then L.moveBuff(L.melee() and 20 or 10, 2) end
-        if isCh then L.ddMark = { e = t, left = frames(3) } end
-        L.lifeSteal(player, total)
-    end
-
-    ------------------------------------------------------------------------------------------------
-    -- Damage taken: armor / magic resist, Steelcaps, Death's Dance, Sterak's, Warmog's timer
-    ------------------------------------------------------------------------------------------------
-    L.MAGIC_FLAGS = (DamageFlag.DAMAGE_LASER or 0) | (DamageFlag.DAMAGE_EXPLOSION or 0) | (DamageFlag.DAMAGE_FIRE or 0)
-        | (DamageFlag.DAMAGE_POISON_BURN or 0) | (DamageFlag.DAMAGE_ACID or 0)
-    function LI.mitigate(player, dmg, flags)
-        L.lastHurt = game:GetFrameCount()
-        if #L.inv == 0 then return dmg end
-        local r = kit().res or L.RES[CHAMP] or L.RES.aatrox
-        local magic = (flags or 0) & L.MAGIC_FLAGS ~= 0
-        local base = magic and (r[3] + r[4] * (A.level - 1)) or (r[1] + r[2] * (A.level - 1))
-        local bonus = LI.stat(magic and "mr" or "armor")
-        dmg = dmg * (100 + base) / (100 + base + bonus)   -- League: 100 / (100 + resist), relative to his own
-        if L.has(3047) and (flags or 0) & (DamageFlag.DAMAGE_EXPLOSION or 0) == 0 then dmg = dmg * 0.9 end
-        if L.has(6333) then
-            local part = dmg * (L.melee() and 0.3 or 0.1)
-            dmg = dmg - part
-            L.bleed = L.bleed or {}
-            L.bleed[#L.bleed + 1] = { left = frames(3), per = part / frames(3) }
-        end
-        return dmg
-    end
-    function LI.afterDamage(player)
-        if L.has(3053) and (L.sterakCd or 0) <= 0 and H.hp > 0 and H.hp < 0.3 * maxHp(player) then
-            local amt = 0.6 * (LI.itemHp() + math.max(0, maxHp(player) - BASE[CHAMP].hp - BASE[CHAMP].hpLvl * (A.level - 1) - LI.itemHp()))
-            L.sterak = { amount = amt, left = frames(4.5), hold = frames(0.75), total = frames(4.5) }
-            H.shield = H.shield + amt
-            L.sterakCd = frames(90)
-            log("Sterak's Lifeline:", math.floor(amt), "shield")
-        end
-    end
-
-    ------------------------------------------------------------------------------------------------
-    -- Actives (keys 1-6)
-    ------------------------------------------------------------------------------------------------
-    function L.useActive(player, i)
-        local s = L.inv[i]
-        if not s then return end
-        local it = ITEMS[s.id]
-        if not it.active or (s.cd or 0) > 0 then return end
-        if it.active == "potion" then
-            L.potion = (L.potion or 0) + frames(15)
-            s.stacks = s.stacks - 1
-            if s.stacks <= 0 then table.remove(L.inv, i) end
-            local gulp = SoundEffect.SOUND_VAMP_GULP or SoundEffect.SOUND_POWERUP1
-            if gulp then SFX:Play(gulp, 0.7, 0, false, 1.1) end
-            log("Health Potion: drank one,", s.stacks, "left |", math.floor(L.potion / FPS), "s of healing queued")
-        elseif it.active == "crescent" then
-            local dmg = it.crescent * ad(player) / DMG_PER_LEAGUE
-            for _, e in ipairs(enemiesNear(player.Position, lu(450))) do
-                local d = L.phys(player, e, dmg)
-                if it.vamp then L.lifeSteal(player, d) end
-            end
-            s.cd = frames(it.cd)
-            SFX:Play(SoundEffect.SOUND_SWORD_SPIN or SoundEffect.SOUND_SHELLGAME, 0.8, 0, false, 1.0)
-            if native and native.ground then L.ring = { left = frames(0.3) } end
-        elseif it.active == "wraith" then
-            L.wraith = frames(6)
-            s.cd = frames(it.cd)
-        end
-        LI.changed = true
-    end
-
     -- ability casts: any of the champion's cooldowns starting counts (Spellblade)
     function L.abilityCds()
         local k = kit()
@@ -7001,63 +6868,11 @@ do
         L.numHeld = L.numHeld or {}
         for i, k in ipairs(L.NUMKEYS) do
             local down = Input.IsButtonPressed(k, ci)
-            if down and not L.numHeld[i] then L.useActive(player, i) end
+            if down and not L.numHeld[i] then LI.useActive(player, i) end
             L.numHeld[i] = down
         end
-        for _, s in ipairs(L.inv) do if (s.cd or 0) > 0 then s.cd = s.cd - 1 end end
-        -- Spellblade: armed for 10 s by an ability cast, 1.5 s cooldown after it procs
-        local cds = { L.abilityCds() }
-        L.prevCds = L.prevCds or cds
-        for i = 1, 4 do
-            if (cds[i] or 0) > (L.prevCds[i] or 0) + 1 and (L.sbCd or 0) <= 0 then L.spellblade = frames(10) end
-        end
-        L.prevCds = cds
-        if L.spellblade and L.spellblade > 0 then L.spellblade = L.spellblade - 1 end
-        if L.sbCd and L.sbCd > 0 then L.sbCd = L.sbCd - 1 end
-        if L.krakenLeft and L.krakenLeft > 0 then L.krakenLeft = L.krakenLeft - 1; if L.krakenLeft == 0 then L.kraken = 0 end end
-        if L.sterakCd and L.sterakCd > 0 then L.sterakCd = L.sterakCd - 1 end
-        if L.ddMark then L.ddMark.left = L.ddMark.left - 1; if L.ddMark.left <= 0 then L.ddMark = nil end end
-        -- Health Potion: 120 HP over 15 s
-        if L.potion and L.potion > 0 then L.potion = L.potion - 1; heal(player, 120 / frames(15)) end
-        -- Death's Dance bleed (never the killing blow here: Isaac's death runs from a real hit)
-        if L.bleed then
-            for i = #L.bleed, 1, -1 do
-                local b = L.bleed[i]
-                H.hp = math.max(1, H.hp - b.per)
-                b.left = b.left - 1
-                if b.left <= 0 then table.remove(L.bleed, i) end
-            end
-        end
-        if L.ddHeal and L.ddHeal.left > 0 then L.ddHeal.left = L.ddHeal.left - 1; heal(player, L.ddHeal.per) end
-        -- Sterak's shield decays after 0.75 s over the rest of its 4.5 s
-        if L.sterak then
-            local st = L.sterak
-            st.left = st.left - 1
-            if st.hold > 0 then st.hold = st.hold - 1
-            else
-                local drop = math.min(H.shield, st.amount / math.max(1, st.total - frames(0.75)))
-                H.shield = H.shield - drop
-            end
-            if st.left <= 0 then L.sterak = nil end
-        end
-        L.ichor = math.min(L.ichor or 0, H.shield)
-        -- Warmog's Heart: 2000 bonus health, 8 s without damage, 3% max health per second
-        if L.has(3083) then
-            local bonusHp = maxHp(player) - BASE[CHAMP].hp - BASE[CHAMP].hpLvl * (A.level - 1)
-            if bonusHp >= 2000 and game:GetFrameCount() - (L.lastHurt or -9999) > frames(8) then
-                heal(player, maxHp(player) * 0.03 / FPS)
-            end
-        end
-        -- move speed buffs
         local flat, pct = 0, 0
-        if L.msBuff then flat = L.msBuff.flat; L.msBuff.left = L.msBuff.left - 1; if L.msBuff.left <= 0 then L.msBuff = nil end end
-        if L.has(3142) and A.combat <= frames(2) then flat = flat + 20 end   -- Haunt: 3 s after the last fight
-        if L.wraith and L.wraith > 0 then L.wraith = L.wraith - 1; pct = pct + (L.melee() and 0.20 or 0.15) end
-        if L.has(3742) then   -- Shipwrecker momentum: 100 stacks over 4 s of moving = 20 move speed
-            if player.Velocity:Length() > 0.5 then L.momentum = math.min(100, (L.momentum or 0) + 100 / frames(4))
-            else L.momentum = math.max(0, (L.momentum or 0) - 100 / frames(4)) end
-            flat = flat + 20 * (L.momentum or 0) / 100
-        end
+        if L.tick then flat, pct = L.tick(player) end   -- every item effect
         flat = math.floor(flat + 0.5)
         if flat ~= (L.tempMs or 0) or pct ~= (L.tempPct or 0) or LI.changed then
             L.tempMs, L.tempPct = flat, pct
@@ -7073,15 +6888,6 @@ do
         LI.shopInput(player)
     end
 
-    -- Death's Dance Defy: a boss / champion enemy marked in the last 3 s died
-    function LI.onDeath(npc)
-        if L.has(6333) and L.ddMark and L.ddMark.e and GetPtrHash(L.ddMark.e) == GetPtrHash(npc) then
-            L.bleed = nil
-            local player = getPlayer()
-            L.ddHeal = { left = frames(2), per = 0.75 * L.bonusAdNow(player) / frames(2) }
-        end
-    end
-
     ------------------------------------------------------------------------------------------------
     -- Rooms: boss gold. Shop: League's item shop window, opened by clicking the gold counter (or P)
     ------------------------------------------------------------------------------------------------
@@ -7090,6 +6896,7 @@ do
         local key = level:GetStage() .. ":" .. (level:GetStageType() or 0) .. ":" .. game:GetSeeds():GetStartSeed()
         if key ~= L.levelKey then L.levelKey, L.rooms = key, {} end
         L.fightGold = 0
+        if L.newRoomEffects then L.newRoomEffects() end
         local idx = level:GetCurrentRoomIndex()
         if not L.rooms[idx] then L.rooms[idx] = { boss = game:GetRoom():GetType() == RoomType.ROOM_BOSS } end
     end
@@ -7469,7 +7276,7 @@ do
             local sel = key == (L.selKey or "")
             if sel then L.selId = id end
             local flags = (cost <= L.gold and 1 or 0) + (sel and 2 or 0) + (owned and 4 or 0) + (covered and 8 or 0)
-            local i = native.shoptree("item_" .. id, cost, flags, depth, parent, it.name, L.tipBody(id, ">Cost: " .. cost))
+            local i = native.shoptree(L.icon(id), cost, flags, depth, parent, it.name, L.tipBody(id, ">Cost: " .. cost))
             L.shopIdx[i] = { "tree", id, key }
             if depth < 3 then
                 for n, c in ipairs(it.from or {}) do node(c, depth + 1, i, key .. "." .. n, covered or owned) end
@@ -7482,7 +7289,7 @@ do
         local it, cost = ITEMS[id], L.plan(id)
         local flags = (cost <= L.gold and 1 or 0) + (L.root == id and 2 or 0) + (L.has(id) and 4 or 0)
         local line = ">Cost: " .. cost .. (cost ~= it.cost and (" (" .. it.cost .. ", your components count)") or "")
-        L.shopIdx[native.shopitem("item_" .. id, cost, flags, it.name, L.tipBody(id, line), panel or 0)] = { "grid", id }
+        L.shopIdx[native.shopitem(L.icon(id), cost, flags, it.name, L.tipBody(id, line), panel or 0)] = { "grid", id }
     end
     function L.drawShop()
         if not (L.shopOpen and native.shop) then return end
@@ -7514,21 +7321,21 @@ do
             if s then
                 local it = ITEMS[s.id]
                 local back = math.floor(it.cost * (it.sell or 0.7))
-                L.shopIdx[native.shopinv(i - 1, "item_" .. s.id, (L.invSel == i) and 2 or 0, it.stack and s.stacks or 0, it.name,
+                L.shopIdx[native.shopinv(i - 1, L.icon(s.id), (L.invSel == i) and 2 or 0, it.stack and s.stacks or 0, it.name,
                     L.tipBody(s.id, ">Sells for " .. back .. " (right-click)"))] = { "inv", i }
             end
         end
         if not (L.root and ITEMS[L.root]) then return end
         for _, id in ipairs(L.INTO[L.root] or {}) do
             local cost = L.plan(id)
-            local i = native.shopinto("item_" .. id, (cost <= L.gold and 1 or 0) + (L.has(id) and 4 or 0), ITEMS[id].name,
+            local i = native.shopinto(L.icon(id), (cost <= L.gold and 1 or 0) + (L.has(id) and 4 or 0), ITEMS[id].name,
                 L.tipBody(id, ">Cost: " .. cost))
             L.shopIdx[i] = { "into", id }
         end
         L.drawTree()
         local it, cost = ITEMS[L.selId], L.plan(L.selId)
         local body = L.tipBody(L.selId, cost ~= it.cost and (">Full price " .. it.cost .. ", your components count") or nil)
-        native.shopsel("item_" .. L.selId, it.name, body, cost, (cost <= L.gold and L.canShop()) and 1 or 0, "")
+        native.shopsel(L.icon(L.selId), it.name, body, cost, (cost <= L.gold and L.canShop()) and 1 or 0, "")
     end
 
     ------------------------------------------------------------------------------------------------
@@ -7549,7 +7356,6 @@ do
         local it = ITEMS[id]
         local lines = L.statLines(it)
         if it.text then lines[#lines + 1] = it.text end
-        if it.generated and it.text then lines[#lines + 1] = "(In Isaac: the stats work; this effect isn't built yet.)" end
         if priceLine then lines[#lines + 1] = priceLine end
         return table.concat(lines, "\n")
     end
@@ -7562,7 +7368,10 @@ do
             if s then
                 local it = ITEMS[s.id]
                 local flags = (it.active and (s.cd or 0) <= 0) and 1 or 0
-                native.item(i - 1, "item_" .. s.id, (s.cd or 0) / FPS, (it.cd or 1), it.stack and s.stacks or 0, flags, it.active and tostring(i) or "")
+                local cd, cdMax = (s.cd or 0) / FPS, it.cd or 1
+                local count = it.stack and s.stacks or 0
+                if L.slotCd then cd, cdMax = L.slotCd(s); count = L.counter(s) end   -- passives' cooldowns and stacks
+                native.item(i - 1, L.icon(s.id), cd, cdMax, count, flags, it.active and tostring(i) or "")
                 native.itemtip(i - 1, it.name, L.tipBody(s.id, ">Sells for " .. math.floor(it.cost * (it.sell or 0.7)) .. " (right-click)"))
             else
                 native.item(i - 1, "", 0, 1, 0, 0, "")
@@ -7582,11 +7391,7 @@ do
                 else native.text(p.X, p.Y - 20 - age * 14, t.s, 8, 1, 0.84, 0.25, a) end
             end
         end
-        if L.ring and L.ring.left > 0 then
-            L.ring.left = L.ring.left - 1
-            local p, k = Isaac.WorldToScreen(player.Position), screenScale(player.Position)
-            native.ground("circle", p.X, p.Y, 0, 1, lu(450) * k, 3, 1.0, 0.75, 0.3, 0.8 * L.ring.left / frames(0.3))
-        end
+        if L.drawRings and native.ground then L.drawRings(native, player, screenScale) end   -- auras and areas
     end
 
     ------------------------------------------------------------------------------------------------
@@ -7594,10 +7399,11 @@ do
     ------------------------------------------------------------------------------------------------
     function LI.start(continued, t)
         L.inv, L.rooms, L.levelKey, L.texts, L.fightGold = {}, {}, nil, {}, 0
-        L.bleed, L.sterak, L.potion, L.ichor, L.msBuff, L.wraith, L.momentum = nil, nil, nil, 0, nil, nil, 0
+        if L.resetEffects then L.resetEffects() end
         L.gold, L.glory, L.slay = 500, 0, 0
         if continued and t and t.gold then
             L.gold, L.glory, L.slay = t.gold, t.glory or 0, t.slay or 0
+            for k in pairs(L.P or {}) do L.P[k] = t["p" .. k] or 0 end   -- Heartsteel's health, Rod of Ages' stacks...
             for i = 1, 6 do
                 local id = t["i" .. i]
                 if id and ITEMS[id] then L.inv[#L.inv + 1] = { id = id, cd = 0, stacks = t["n" .. i] or 0 } end
@@ -7607,9 +7413,36 @@ do
     end
     function LI.save(t)
         t.gold, t.glory, t.slay = math.floor(L.gold), L.glory or 0, L.slay or 0
+        for k, v in pairs(L.P or {}) do t["p" .. k] = string.format("%.2f", v) end
         for i, s in ipairs(L.inv) do t["i" .. i] = s.id; t["n" .. i] = s.stacks or 0 end
     end
-    LI.plan, LI.buy, LI.sell, LI.addGold, LI.useActive = L.plan, L.buy, L.sell, L.addGold, L.useActive
+    -- Without mod/league_effects.lua (no native layer to load it) the kits still ask these: items are then only stats
+    ;(function()
+        local function same(v) return function() return v end end
+        for v, names in pairs({ [1] = "healMult amp adMult manaRegenMult costMult shieldMult sizeMult", [0] = "itemMana bonusRange magicShield",
+                [false] = "blockHit frozen dashing onSelfHeal onHit onCc absorbed afterDamage onAutoHit onSelfShield onPlayerDeath useActive" }) do
+            for n in names:gmatch("%a+") do LI[n] = same(v) end
+        end
+        function LI.autoDamage(_, _, dmg) return dmg end
+        function LI.mitigate(_, dmg) return dmg end
+        function LI.beforeDamage(_, dmg) return dmg end
+        function LI.bonusAd() return LI.stat("ad") end
+        function LI.ap(bonusAd, extra) return bonusAd + extra end
+        function LI.haste() return math.max(0.7, 1 + (LI.stat("ah") + (S.II and S.II.haste() or 0)) / 100) end   -- cd * 100 / (100 + AH)
+        local N = IsaacLeagueNative
+        if not (N and N.include) then return end
+        local chunk, err = N.include("league_effects.lua")
+        local ok = false
+        if chunk then
+            ok, err = pcall(chunk, { L = L, LI = LI, ITEMS = ITEMS, T = S.T, S = S, A = A, H = H, BASE = BASE, C = C, FPS = FPS,
+                DMG_PER_LEAGUE = DMG_PER_LEAGUE, frames = frames, lu = lu, log = log, kit = kit, ad = ad, maxHp = maxHp, heal = heal,
+                validTarget = validTarget, enemiesNear = enemiesNear, isChampion = isChampion, getPlayer = getPlayer,
+                damageNumber = damageNumber, addCallback = addCallback, gainXp = gainXp, xpToNext = xpToNext })
+        end
+        if not ok then log("ERROR loading league_effects.lua", err) end
+    end)()
+    LI.plan, LI.buy, LI.sell, LI.addGold = L.plan, L.buy, L.sell, L.addGold
+    if L.useActive then LI.useActive = L.useActive end
 end
 
 local function onRender()

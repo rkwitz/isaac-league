@@ -6,6 +6,8 @@ Needs `pip install lupa`.
 
     python scripts/smoke_test.py                 every champion in players.xml
     python scripts/smoke_test.py annie ashe      just these
+    python scripts/smoke_test.py --league        each champion holding six League items, a different six each time
+    python scripts/smoke_test.py --league=2503,6653 annie      holding these
 """
 import json
 import pathlib
@@ -136,6 +138,13 @@ def run(champ, names):
     g.DRIVE_HOLD = L.table_from(HOLD.get(champ, {}))
     g.DRIVE_RECAST = L.table_from(RECAST.get(champ, {}))
     g.DRIVE_SEQ = L.table_from(SEQ[champ]) if champ in SEQ else None
+    picked = next((a[9:] for a in sys.argv if a.startswith("--league=")), None)
+    if picked:
+        g.DRIVE_LEAGUE = L.table_from([int(i) for i in picked.split(",")])
+    elif "--league" in sys.argv:
+        ids = sorted(i for i, it in g.LI.ITEMS.items() if it.name)
+        at = names.index(next(n for n in names if n.lower() == champ)) * 6
+        g.DRIVE_LEAGUE = L.table_from([ids[(at + j * 31) % len(ids)] for j in range(6)])
     L.execute((SMOKE / "drive.lua").read_text())
     M = g.MOCK
     if "--actions" in sys.argv:

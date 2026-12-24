@@ -26,6 +26,7 @@ isaac-league/
     champ_lua.py        writes a first mod/champions/<champ>.lua from those numbers (kinds and extras are then hand-finished)
     add_champion.py     runs every asset step for a champion (extract, model, hud, vfx, sounds, players.xml, select)
     smoke_test.py       plays each champion against a mock Isaac API (scripts/smoke/) and checks effect and sound names
+    item_test.py        checks each League item's effect against League's numbers on the same mock
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
 ```
@@ -80,6 +81,10 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
   locomotion, speedMult, adBonus, onKill, onDamage, ...) instead of checking names. Aatrox's kit is the default path.
 - **Smoke test**: `python scripts/smoke_test.py [champ...]` runs main.lua against a mock of the AB+ API
   (`scripts/smoke/`) and plays each champion through a scripted fight, reporting Lua errors and damage per input.
+  `--league` gives each champion six League items; `--league=2503,6653` gives those.
+- **Item test**: `python scripts/item_test.py [champ...]` gives a champion one League item at a time, sets its effect
+  off and compares the result with League's numbers (`scripts/smoke/items.lua`). Run it after touching either
+  `mod/league_effects.lua` or the damage code. It works on champions from `mod/champions/`, not the four in main.lua.
 - **Effects (Aatrox)**: League's own particle systems. `scripts/export_vfx.py` writes every `VfxSystemDefinitionData`
   the skin names (in the bin's field layout), their textures and meshes, the bind pose and each animation's
   `ParticleEventData` into `<champ>_vfx.pak`. `native/vfx.cpp` simulates them with the client's rules (emission,
@@ -99,11 +104,16 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **Death**: the death clip's `SubmeshVisibilityEventData` (animations/skin0.bin) is baked into each submesh's
   `hidden` byte (bit 1) by export_model.py; draw flag 16 hides those submeshes (Aatrox's banner) while dying.
 - **League items** (main.lua, `LI`): gold (League's 500 start, minion/champion kill gold, passive income paid on room
-  clear), a 48-item pool with stats, recipes and passives from Global.wad's items bin, League stands in Isaac shops
+  clear), the item table with stats and recipes from Global.wad's items bin, League stands in Isaac shops
   (recipe discount, basic items never sell out), free legendaries in some treasure/boss rooms, actives on keys 1-6,
   right-click a slot to sell. Stats plug into the kit through `LI.bonusAd`, `LI.itemHp`, `LI.stat("as")`,
   `LI.haste()` (cooldowns tick faster), `LI.msMult`, `LI.mitigate`. The overlay draws the inventory
   (`native.item/itemtip/gold`) and shop tooltips (`native.worldtip`); `native.hit()` reports inventory slots as 7-12.
+- **League item effects** (`mod/league_effects.lua`, loaded by the LI block): every passive, active and tooltip, with
+  the rules for what "champions", allies, armor and magic damage mean in Isaac at the top of the file. The kits' damage
+  functions (`T.damage`, `bladeHit`, `kgHit`, `xrHit`) multiply by `LI.amp` and then call `LI.onHit`; attacks go through
+  `LI.autoDamage` and `LI.onAutoHit`, crowd control through `LI.onCc`, damage taken through `LI.blockHit`,
+  `LI.mitigate`, `LI.beforeDamage` and `LI.afterDamage`. If the file fails to load, items still give their stats.
 - **Mapping before calibration**: Lua sends Isaac's screen size in points (`native.screen`), so the model is placed
   correctly before the mouse has moved.
 
