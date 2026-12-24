@@ -1647,6 +1647,20 @@ static void solid(float x, float y, float w, float h, float r, float g, float b,
     rect(x, y, w, h);
 }
 
+// How a champion bar's ticks are spaced: a thick tick every `major` HP with `thin` thin ones between two of them.
+// League's own table (UI.wad.client, HealthBarTickStyleHero.MicroTickPerStandardTickData): one thin tick per 100 HP,
+// fewer from 3000 HP up, none from 10000. maxhp counts shields. A bar too narrow for that many gets fewer ticks, and
+// past what thick ticks can show each stands for ten times as much, so a bar is never without lines for being too full.
+static void tick_layout(float maxhp, float bw, float& major, int& thin) {
+    static const struct { float min_health; int between; } kLeague[] = {
+        {10000, 0}, {9000, 1}, {7000, 2}, {6000, 3}, {5000, 4}, {4000, 5}, {3500, 6}, {3000, 7}, {0, 9} };
+    const float min_gap = 3;   // pixels
+    major = 1000; thin = 9;
+    for (auto& t : kLeague) if (maxhp >= t.min_health) { thin = t.between; break; }
+    while (thin > 0 && major / (thin + 1) / maxhp * bw < min_gap) thin--;
+    while (major < 1e9f && major / maxhp * bw < min_gap) major *= 10;
+}
+
 static void draw_unit_bars(HDC dc) {
     float k = map_scale();   // pixels per point
     for (auto& b : g_bars) {
@@ -1670,15 +1684,15 @@ static void draw_unit_bars(HDC dc) {
         if (sh > 0) solid(x + bw * f, y, bw * sh, bh, 0.92f, 0.92f, 0.92f, 1);
         // top highlight
         solid(x, y, bw * f, std::max(1.0f, bh * 0.25f), 1, 1, 1, 0.12f);
-        // League's tick marks: thin every 100 HP, thick every 1000 (champion bars)
+        // League's tick marks: a thick one every 1000 HP, thin ones between them (champion bars)
         if (big && b.maxhp > 0) {
-            float step = 100.0f / b.maxhp;
-            if (step * bw >= 3) {
-                for (int i = 1; i * step < 1.0f; i++) {
-                    bool thick = i % 10 == 0;
-                    solid(x + bw * i * step - (thick ? 1.0f : 0.5f), y, thick ? 2.0f : 1.0f, thick ? bh : bh * 0.55f,
-                          0, 0, 0, 0.85f);
-                }
+            float major; int thin;
+            tick_layout(b.maxhp, bw, major, thin);
+            float step = major / (thin + 1) / b.maxhp;
+            for (int i = 1; i * step < 0.9999f; i++) {
+                bool thick = i % (thin + 1) == 0;
+                solid(x + bw * i * step - (thick ? 1.0f : 0.5f), y, thick ? 2.0f : 1.0f, thick ? bh : bh * 0.55f,
+                      0, 0, 0, 0.85f);
             }
         }
         // the resource (mana) strip right under the health, inside the same frame, like League's own champion bar
