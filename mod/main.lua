@@ -477,7 +477,15 @@ local function followPath(player, goal)
         -- second instead of pulling it tight
         if (S.stuck or 0) > 12 then S.pathRawUntil = frame + 30 end
         refreshHazards(room)
-        S.path, S.pathGoal, S.pathFrame, S.pathFlying, S.stuck = findPath(room, player.Position, goal, flying), goal, frame, flying, 0
+        if (S.stuck or 0) > 12 then   -- pinned while trying to walk: worth a line in the log
+            local a = S.attackTarget
+            log(string.format("stuck at %.0f,%.0f in room %d | %s to %.0f,%.0f | cell %d of %d wide, speed %.2f, vel %.2f",
+                player.Position.X, player.Position.Y, game:GetLevel():GetCurrentRoomIndex(),
+                a and ("attacking type " .. tostring(a.Type)) or "walking", goal.X, goal.Y,
+                room:GetGridIndex(player.Position), room:GetGridWidth(), player.MoveSpeed, player.Velocity:Length()))
+        end
+        if (S.stuck or 0) > 12 then S.stuck = 0 end   -- (not on every replan: chasing a moving enemy replans all the time)
+        S.path, S.pathGoal, S.pathFrame, S.pathFlying = findPath(room, player.Position, goal, flying), goal, frame, flying
     end
     local path = S.path
     if not path then return goal, true end   -- off the grid: head straight at it
@@ -505,11 +513,7 @@ local function steeringGoal(player)
             S.path = nil; return nil, false, false
         end
         goal, isGround = S.attackTarget.Position, false
-        -- something in the way: go to the nearest spot he can attack from. Walking to the target itself would take a
-        -- ranged champion round the rocks he can shoot over, and leave a melee one beside a flyer he can't hit.
-        if not clearLine(game:GetRoom(), player.Position, goal, S.passesRocks(player), player.Size) then
-            goal = S.attackSpot(player, S.attackTarget, S.normalReach(player, S.attackTarget)) or goal
-        end
+        goal = S.attackGoal(player, S.attackTarget) or goal
     else
         S.attackTarget = nil
         goal, isGround = S.moveTarget, true
@@ -1498,42 +1502,46 @@ function S.passesRocks(player)   -- same rule as followPath
     return player.CanFly or gc == EntityGridCollisionClass.GRIDCOLL_WALLS or gc == EntityGridCollisionClass.GRIDCOLL_NONE
 end
 
--- The cells he can walk to, cell -> steps from where he was. Redone every 10 frames, and when the room, his flying or
--- his region changes.
-function S.walkable(player)
+-- The cells he can walk to, cell -> length of the way there in cells (the costs findPath uses). Redone every 10
+-- frames, when the room, his flying or his region changes, and with `fresh` when he has left the cell it started from.
+function S.walkable(player, fresh)
     local room, frame, flying = game:GetRoom(), game:GetFrameCount(), S.passesRocks(player)
     local start, id = room:GetGridIndex(player.Position), game:GetLevel():GetCurrentRoomIndex()
     local w = S.walk
-    if w and w.id == id and w.flying == flying and frame >= w.frame and frame - w.frame < 10 and w.steps[start] then
-        return w.steps
+    if w and w.id == id and w.flying == flying and frame >= w.frame and frame - w.frame < 10 and w.cost[start]
+        and not (fresh and w.start ~= start) then
+        return w.cost
     end
     local flips = S.spikeCells   -- the current path's own record of the spikes: leave it alone
     refreshHazards(room)
     S.spikeCells = flips
     S.spikesOk = true
-    local W, steps, queue, open = room:GetGridWidth(), { [start] = 0 }, { start }, {}
+    local W, cost, done, queue, open = room:GetGridWidth(), { [start] = 0 }, {}, { start }, {}
     local function free(i)
         if open[i] == nil then open[i] = not blocked(room, i, flying) end
         return open[i]
     end
-    local head = 1
-    while start >= 0 and queue[head] do
-        local cur = queue[head]
-        head = head + 1
+    while start >= 0 and #queue > 0 do
+        local bi = 1
+        for k = 2, #queue do if cost[queue[k]] < cost[queue[bi]] then bi = k end end
+        local cur = table.remove(queue, bi)
+        done[cur] = true
         for dy = -1, 1 do
             for dx = -1, 1 do
                 local n, nx = cur + dx + dy * W, cur % W + dx
-                if nx >= 0 and nx < W and not steps[n] and free(n)
+                if nx >= 0 and nx < W and not done[n] and free(n)
                     and (dx == 0 or dy == 0 or (free(cur + dx) and free(cur + dy * W))) then
-                    steps[n] = steps[cur] + 1
-                    queue[#queue + 1] = n
+                    local c = cost[cur] + ((dx ~= 0 and dy ~= 0) and 1.414 or 1)
+                        + ((hazard[n] == "spikes" and not player.CanFly) and S.SPIKE_COST or 0)
+                    if cost[n] == nil then queue[#queue + 1] = n end
+                    if cost[n] == nil or c < cost[n] then cost[n] = c end
                 end
             end
         end
     end
     S.spikesOk = false
-    S.walk = { id = id, frame = frame, flying = flying, steps = steps }
-    return steps
+    S.walk = { id = id, frame = frame, flying = flying, start = start, cost = cost }
+    return cost
 end
 
 -- No rock, block or wall between `from` and the target's body (pits, spikes and fires don't stop a blade)
@@ -1561,25 +1569,49 @@ function S.meleeNow()
     return not k.ranged
 end
 
--- The nearest spot he can walk to and attack t from at his normal range, or nil
-function S.attackSpot(player, t, range)
-    local room, steps = game:GetRoom(), S.walkable(player)
+-- Can he attack t from the middle of the cell at p, at his normal range?
+function S.spotWorks(player, t, range, p)
+    return p:Distance(t.Position) <= range - S.SPOT_MARGIN and (not S.meleeNow() or S.swingClear(player, p, t))
+end
+
+-- The nearest cell he can walk to and attack t from at his normal range: its middle, or nil
+function S.attackSpot(player, t, range, fresh)
+    local room, cost = game:GetRoom(), S.walkable(player, fresh)
     local cell = room:GetGridIndex(t.Position)
-    local W, n, melee = room:GetGridWidth(), math.ceil(range / 40), S.meleeNow()
-    local best, bestCost = steps[cell] and t.Position or nil, steps[cell] or math.huge
+    local W, n = room:GetGridWidth(), math.ceil(range / 40)
+    local best, bestCost = nil, math.huge
     for dy = -n, n do
         for dx = -n, n do
             local i, x = cell + dx + dy * W, cell % W + dx
-            if x >= 0 and x < W and steps[i] and steps[i] < bestCost + 1 then
+            if x >= 0 and x < W and cost[i] and cost[i] < bestCost then
                 local p = room:GetGridPosition(i)
-                local cost = steps[i] + p:Distance(player.Position) / 1000   -- as many steps: the closer one
-                if cost < bestCost and p:Distance(t.Position) <= range - S.SPOT_MARGIN and (not melee or S.swingClear(player, p, t)) then
-                    best, bestCost = p, cost
-                end
+                if S.spotWorks(player, t, range, p) then best, bestCost = p, cost[i] end
             end
         end
     end
     return best
+end
+
+-- Where to walk to attack t when that isn't simply t itself, or nil. A melee champion walks to t if there is a way.
+-- To shoot over what's between them, or to hit a flyer hovering over rocks or a pit, he goes to the nearest spot that
+-- works, and sticks with it until it no longer does: choosing again every frame made him turn back and forth between
+-- two ways round (Ryan, 2026-12-24).
+function S.attackGoal(player, t)
+    local room, range = game:GetRoom(), S.normalReach(player, t)
+    local cost = S.walkable(player)
+    local reachable = cost[room:GetGridIndex(t.Position)] ~= nil
+    local key = type(t) == "userdata" and GetPtrHash(t) or t
+    local spot = S.spot
+    if spot and spot.key == key and spot.walkId == S.walk.id and cost[room:GetGridIndex(spot.pos)]
+        and not (reachable and S.meleeNow()) and S.spotWorks(player, t, range, spot.pos) then
+        return spot.pos
+    end
+    S.spot = nil
+    if reachable and (S.meleeNow()
+        or clearLine(room, player.Position, t.Position, S.passesRocks(player), player.Size + 4)) then return nil end
+    local p = S.attackSpot(player, t, range, true)
+    if p then S.spot = { key = key, walkId = S.walk.id, pos = p } end
+    return p
 end
 
 -- His League range to t, centre to centre, whatever stands between them
@@ -5648,7 +5680,10 @@ local function updateLook(player)
         S.stillFrames = (S.stillFrames or 0) + 1
         if S.stillFrames >= 3 then S.moving = false end
     end
-    if (S.moveTarget or validTarget(S.attackTarget)) and v < 0.3 and not S.moveLocked then S.stuck = (S.stuck or 0) + 1
+    -- pinned: he has a way to go and isn't moving. Standing in range attacking (no path) used to count too, and then he
+    -- followed the raw cell-by-cell path, zigzagging, for a second whenever the enemy moved off
+    if (S.moveTarget or validTarget(S.attackTarget)) and v < 0.3 and not S.moveLocked and S.path and #S.path > 0 then
+        S.stuck = (S.stuck or 0) + 1
     else S.stuck = 0 end
     local base = "Idle"
     local t = S.attackTarget
