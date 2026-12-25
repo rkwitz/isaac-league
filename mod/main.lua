@@ -3992,7 +3992,8 @@ champion("xerath", {
 --   self                 { shield = { base, ap, seconds }, heal = { base, ap }, buff = { ms, as, ad, seconds, decay } }
 --   empower              the next basic attack: { dmg, cc, seconds, range, onHit(T, ctx, e) }
 --   zone                 a lasting area: { seconds, every (s), dmg, slow = { amount }, vfx }
---   vfx                  { cast (on the model), mis, hit, area, start }   League effect keys
+--   vfx                  { cast (on the model), tell (on the ground from his feet, as the cast starts: the area it
+--                          will hit), mis, hit, area, start }   League effect keys
 --   snd                  { cast, mis, hit }   sound events (default from the spell's League name in sp.spell)
 --   vo                   voice line on cast (with sp.voChance)
 --   onHit(T, ctx, e, dealt), onFire(T, ctx), canCast(T, ctx) -> bool
@@ -4929,6 +4930,7 @@ function T.cast(key, player, aim)
     if S.action and S.action.interruptible then S.action = nil end
     if sp.anim then playAction(sp.anim, sp.animRate or 1, ctx.dir, (sp.cast or 0) <= 0) end
     if sp.vfx and sp.vfx.cast then vfx(sp.vfx.cast, { model = true, bone = sp.vfx.castBone }) end
+    if sp.vfx and sp.vfx.tell then vfx(sp.vfx.tell, { pos = player.Position, dir = ctx.dir }) end
     T.sound(sp, "cast")
     if sp.vo then vo(sp.vo, sp.voChance or 0.5) end
     local hooks = def.hooks or {}

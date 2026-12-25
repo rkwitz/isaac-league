@@ -110,6 +110,7 @@ local kit = T.define("xinzhao", {
             ThrustDamage = function(T, v, c) return (v("ThrustBaseDamage") + 0.9 * T.totalAd() + 0.65 * T.ap()) * ((1 + v("CritChanceAmp") * T.crit())) end,
             TotalSlowDuration = function(T, v, c) return v("BaseSlowDuration") + 0.005 * T.ap() end,
         },
+        vfx = { tell = "XinZhao_W_IndicatorProjection" },
         snd = { cast = "sfx_XinZhao_XinZhaoW_OnCast", mis = false, hit = false },
         vo = "vo_XinZhao_XinZhaoW_cast3D",
         fire = function(T, ctx)
@@ -217,6 +218,8 @@ local kit = T.define("xinzhao", {
             p.guard = T.frame() + T.frames(sp.dv.MissileDefenseBaseDuration)
             T.vfxStop(p.guardFx)
             p.guardFx = T.vfx("XinZhao_R_Shield_Self", { model = true, track = sp.dv.MissileDefenseBaseDuration })
+            T.vfxStop(p.guardRing)   -- the circle ranged attacks can't reach him through
+            p.guardRing = T.vfx("XinZhao_R_IndicatorRing", { model = true, track = sp.dv.MissileDefenseBaseDuration })
             T.play("sfx_XinZhao_XinZhaoRRangedImmunity_OnBuffActivate", 0.8)
         end,
         tip = "League's tooltip text (taken out of the history)",
@@ -273,7 +276,7 @@ local kit = T.define("xinzhao", {
             for i = #p.later, 1, -1 do local l = p.later[i]; if now >= l.f then table.remove(p.later, i); l.fn() end end
             if p.q then p.q.left = p.q.left - 1; if p.q.left <= 0 then T.vfxStop(p.qFx); p.q = nil end end
             if p.chal and (now > p.chal.untilF or not T.validTarget(p.chal.e)) then T.vfxStop(p.chal.fx); p.chal = nil end
-            if p.guard > 0 and now == p.guard then T.play("sfx_XinZhao_XinZhaoRRangedImmunity_OnBuffDeactivate", 0.6) end
+            if p.guard > 0 and now == p.guard then T.vfxStop(p.guardRing); T.play("sfx_XinZhao_XinZhaoRRangedImmunity_OnBuffDeactivate", 0.6) end
         end,
         newRoom = function(T) local p = T.state().p; p.later, p.chal = {}, nil end,
     },

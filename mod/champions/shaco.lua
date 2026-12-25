@@ -124,12 +124,14 @@ function SC.box(T, pos, o)
         onEnd = function(T, pet) T.vfx("Shaco_W_box_poof", { pos = pet.pos }) end })
     box.dormant, box.arm, box.box = true, T.frames(o.arm), o
     box.yaw = math.random() * 6.28
+    box.ring = T.petVfx(box, "Shaco_W_CollisionBox_Ring", o.life)   -- how near an enemy springs it
     if o.arm <= 0 then SC.spring(T, box) end
     return box
 end
 function SC.spring(T, box)
     local o = box.box
     box.sprung, box.dormant = true, false
+    T.vfxStop(box.ring)
     box.left = math.min(box.left, T.frames(SC.BOX_FIRING))
     T.vfx("Shaco_W_box_aoe", { pos = box.pos })
     T.play("sfx_Shaco_JackInTheBox_BuffActivate", 0.8)

@@ -364,7 +364,7 @@ local kit = T.define("illaoi", {
         name = "Tentacle Smash", spell = "IllaoiQ",
         kind = "line",
         cd = { 11, 10, 9, 8, 7, 6, 6 }, cost = { 40, 45, 50, 55, 60, 65 }, cast = 0.75, anim = "illaoi_spell1", range = 800, width = 105,   -- IllaoiQ targeter lineWidth
-        vfx = { cast = "Illaoi_Q_cas" },
+        vfx = { tell = "Illaoi_Q_IndicatorBLU", cast = "Illaoi_Q_cas" },
         snd = { hit = false },
         dv = { TentacleDamageAmp = { 0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35 }, TotalADRatio = 1.1, APRatio = 0.4, TentacleLength = 800, TentacleWidth = 200 },
         calc = {

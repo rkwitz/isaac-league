@@ -1460,7 +1460,13 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
             if (pp) {
                 float w[3]; particle_world(*par, par->def->ems[pp->em], *pp, w);
                 s.x_pt = -w[0] * s.kpt; s.y_pt = w[2] * g_sp * s.kpt; s.height = w[1];
-            } else s.parentId = 0;   // the particle is gone: the child stays where it was
+            } else {
+                // the particle is gone: League stops the child where it stood, and its particles last only as long as
+                // their emitters' linger (none written: gone at once). It used to play out its full time, so Miss
+                // Fortune's E bullets hung over the ground for most of a second (Ryan, 2026-12-24)
+                s.parentId = 0;
+                s.stopped = true;
+            }
         }
         step_system(s, dt * s.timescale);
         if (system_done(s)) { g_live.erase(g_live.begin() + i); continue; }

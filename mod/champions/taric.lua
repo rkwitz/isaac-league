@@ -122,6 +122,7 @@ local kit = T.define("taric", {
         fire = function(T, ctx)
             local sp, r, p = ctx.sp, ctx.rank, T.state().p
             p.rDelay = T.frames(T.calc(sp, "InitialDelay", r))
+            T.vfx("Taric_R_Indicator", { model = true })   -- the area, over the same 2.5 s
             p.rFx = T.vfx("Taric_R_Delay", { model = true, track = T.calc(sp, "InitialDelay", r) })
         end,
         tip = "League's tooltip text (taken out of the history)",

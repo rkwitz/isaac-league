@@ -321,7 +321,7 @@ What was approximated instead of using League's real assets, what was fixed in t
 
 ### Lissandra
 - Fixed: ability indicators now League's own targeter art; 2 ground projections now drawn.
-- Left: 12 League effects the kit never plays: `Lissandra_Passive_Freeze_AOE_Tar_Minion`, `Lissandra_Passive_Green`, `Lissandra_Passive_Ready`, `Lissandra_Passive_self`, `Lissandra_Q_tar2`, `Lissandra_R_Dirt_Impact`, `Lissandra_R_Mark`, `Lissandra_R_Mark_deadwood`, `Lissandra_R_cast`, `Lissandra_R_iceblock_Lulu`, `Lissandra_R_ring_green`, `Lissandra_R_stun_Shatter`.
+- Left: 11 League effects the kit never plays: `Lissandra_Passive_Freeze_AOE_Tar_Minion`, `Lissandra_Passive_Green`, `Lissandra_Passive_Ready`, `Lissandra_Passive_self`, `Lissandra_Q_tar2`, `Lissandra_R_Dirt_Impact`, `Lissandra_R_Mark`, `Lissandra_R_Mark_deadwood`, `Lissandra_R_cast`, `Lissandra_R_iceblock_Lulu`, `Lissandra_R_stun_Shatter`.
 
 ### Locke
 - Fixed: ability indicators now League's own targeter art; 10 trail emitters now drawn; 4 ground projections now drawn.
@@ -365,7 +365,7 @@ What was approximated instead of using League's real assets, what was fixed in t
 
 ### Miss Fortune
 - Fixed: ability indicators now League's own targeter art; 10 trail emitters now drawn.
-- Left: 6 League effects the kit never plays: `MissFortune_E_Hit_Water`, `MissFortune_E_Unit_Tar_Large`, `MissFortune_E_Unit_Tar_green`, `MissFortune_P_Buff`, `MissFortune_P_Refresh`, `MissFortune_Q_Mis_Dud_Dust`.
+- Left: 5 League effects the kit never plays: `MissFortune_E_Hit_Water`, `MissFortune_E_Unit_Tar_Large`, `MissFortune_P_Buff`, `MissFortune_P_Refresh`, `MissFortune_Q_Mis_Dud_Dust`.
 
 ### Mordekaiser
 - Fixed: ability indicators now League's own targeter art; 7 trail emitters now drawn.
@@ -511,7 +511,7 @@ What was approximated instead of using League's real assets, what was fixed in t
 ### Shaco
 - Fixed: ability indicators now League's own targeter art; 2 trail emitters now drawn.
 - Left: indicator still a flat stand-in shape: R (custom, spell HallucinateFull).
-- Left: 12 League effects the kit never plays: `Shaco_E_buf`, `Shaco_P_Backstab_Timer_buf`, `Shaco_Q_Attack_buf`, `Shaco_Q_tar_Backstab`, `Shaco_R_Ring_Range`, `Shaco_R_Timer`, `Shaco_R_box_beam`, `Shaco_R_box_beam_reveal`, `Shaco_R_mis`, `Shaco_W_CollisionBox_Ring`, `Shaco_W_Placement_mis`, `Shaco_W_Reveal_buf`.
+- Left: 11 League effects the kit never plays: `Shaco_E_buf`, `Shaco_P_Backstab_Timer_buf`, `Shaco_Q_Attack_buf`, `Shaco_Q_tar_Backstab`, `Shaco_R_Ring_Range`, `Shaco_R_Timer`, `Shaco_R_box_beam`, `Shaco_R_box_beam_reveal`, `Shaco_R_mis`, `Shaco_W_Placement_mis`, `Shaco_W_Reveal_buf`.
 
 ### Shen
 - Fixed: ability indicators now League's own targeter art; 1 trail emitter now drawn.
@@ -581,11 +581,11 @@ What was approximated instead of using League's real assets, what was fixed in t
 
 ### Teemo
 - Fixed: ability indicators now League's own targeter art; 8 trail emitters now drawn; 3 ground projections now drawn.
-- Left: 6 League effects the kit never plays: `Teemo_E_Tar`, `Teemo_E_mis`, `Teemo_P_cas`, `Teemo_R_CollisionBox_Ring`, `Teemo_R_Mushroom_Killed`, `Teemo_W_buf2`.
+- Left: 5 League effects the kit never plays: `Teemo_E_Tar`, `Teemo_E_mis`, `Teemo_P_cas`, `Teemo_R_Mushroom_Killed`, `Teemo_W_buf2`.
 
 ### Thresh
 - Fixed: ability indicators now League's own targeter art; 11 trail emitters now drawn; 1 ground projection now drawn.
-- Left: 8 League effects the kit never plays: `Thresh_E_Warn_green`, `Thresh_Q_Dummy_controller_01`, `Thresh_R_wall_barbs_green`, `Thresh_R_wall_teeth`, `Thresh_SpinningScythe_Passive`, `Thresh_W_RingLarge`, `Thresh_W_Souls_Trail`, `Thresh_W_break_01`.
+- Left: 7 League effects the kit never plays: `Thresh_Q_Dummy_controller_01`, `Thresh_R_wall_barbs_green`, `Thresh_R_wall_teeth`, `Thresh_SpinningScythe_Passive`, `Thresh_W_RingLarge`, `Thresh_W_Souls_Trail`, `Thresh_W_break_01`.
 
 ### Tristana
 - Fixed: ability indicators now League's own targeter art; 6 trail emitters now drawn.

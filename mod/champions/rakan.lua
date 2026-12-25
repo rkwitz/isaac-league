@@ -201,6 +201,7 @@ local kit = T.define("rakan", {
             local to = ctx.point or T.clamp(player.Position, ctx.aim, RK.W_RANGE)
             T.play("sfx_Rakan_RakanW_OnCast", 0.9)
             T.playAction("rakan_w_dash", 1, ctx.dir, false)
+            T.vfx("Rakan_W_indicator", { pos = to, dir = ctx.dir })
             local trail = T.vfx("Rakan_W_shadowDash_mis", { model = true, track = 1 })
             T.dash(ctx, to, sp.dv.BaseDashSpeed, { onEnd = function(T)
                 T.vfxStop(trail)

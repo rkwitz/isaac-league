@@ -116,6 +116,8 @@ function RE.crash(T, ctx)
     p.mounted = false
     p.moldDirty = true
     T.vfx("Rell_W_Dismount_Jump", { model = true })
+    T.vfx("Rell_W_Dismount_AOE_Indicator_Friendly", { pos = to, dir = ctx.dir })
+    T.vfx("Rell_W_Dismount_Slide_Indicator_Friendly", { pos = to, dir = ctx.dir })
     T.play("sfx_Rell_RellW_Dismount_OnCast", 0.9)
     T.playAction("rell_spell2_dismount", 1, ctx.dir, false)
     T.dash(ctx, to, dist / RE.W_LEAP, { onEnd = function(T, c, pos) RE.land(T, c, pos) end })

@@ -233,8 +233,10 @@ local kit = T.define("zyra", {
             local a = ctx.point - side * T.lu(ZY.Q_LEN / 2)
             local b = ctx.point + side * T.lu(ZY.Q_LEN / 2)
             T.vfx("Zyra_Q_Cas", { pos = ctx.point, dir = side })
+            local area = T.vfx("Zyra_Q_Team_ID_green", { pos = ctx.point, dir = ctx.dir, track = ZY.Q_DELAY + 0.2 })
             ZY.trail(T, a, side, ZY.Q_LEN, ZY.Q_LEN / ZY.Q_DELAY, "Zyra_Z_Sequence_Impact")
             p.later[#p.later + 1] = { left = T.frames(ZY.Q_DELAY), fn = function()
+                T.vfxStop(area)
                 T.play("sfx_Zyra_ZyraQ_buffactivate", 0.8)
                 ctx.hits = {}
                 for _, e in ipairs(T.inLine(a, side, T.lu(ZY.Q_LEN), T.lu(sp.radius))) do

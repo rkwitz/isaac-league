@@ -205,6 +205,7 @@ local kit = T.define("xayah", {
             p.rLeft = T.frames(XA.R_UP)
             p.rShoot = { left = T.frames(ctx.sp.dv.RAttackDelay), ctx = ctx }
             T.vfx("Xayah_R_Ground_Cas", { pos = player.Position, track = XA.R_UP })
+            T.vfx("Xayah_R_Ground_Cas_indicator", { pos = player.Position, dir = ctx.dir })   -- the cone
         end,
         tip = "League's tooltip text (taken out of the history)",
     },

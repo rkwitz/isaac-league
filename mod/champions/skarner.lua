@@ -421,7 +421,7 @@ local kit = T.define("skarner", {
         kind = "custom",
         cd = { 120, 120, 105, 90, 90, 90, 90 }, cost = 100, cast = 0.75, anim = "spell4_channel", range = 625,
         snd = { cast = "sfx_Skarner_SkarnerR_cast", mis = false, hit = false },
-        vfx = { cast = "Skarner_R_cas_01" },
+        vfx = { tell = "Skarner_R_Indicator", cast = "Skarner_R_cas_01" },
         dv = { BackwardOffset = 50, HitboxStartHalfWidth = 175, HitboxEndHalfWidth = 100, BaseDamage = { 50, 150, 250, 350, 450, 550, 650 }, Duration = 1.5, HoldDistance = 300, SpeedBoostAmount = 0.4, SpeedBoostDuration = 1.5, DropDistance = 200 },
         calc = {
             Damage = function(T, v, c) return v("BaseDamage") + 1 * T.ap() end,

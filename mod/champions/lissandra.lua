@@ -59,7 +59,8 @@ end
 function LI.field(T, ctx, pos)
     local p = T.state().p
     p.fields[#p.fields + 1] = { ctx = ctx, pos = pos, t = 0, tickT = 0,
-        fx = T.vfx("Lissandra_R_expand", { pos = pos, track = LI.R_GROW + LI.R_STAY }) }
+        fx = T.vfx("Lissandra_R_expand", { pos = pos, track = LI.R_GROW + LI.R_STAY }),
+        ring = T.vfx("Lissandra_R_ring_green", { pos = pos, track = LI.R_GROW + LI.R_STAY }) }
     T.play("sfx_Lissandra_LissandraRExpand_buffactivate", 0.7)
 end
 
@@ -87,7 +88,7 @@ function LI.tickFields(T, player)
                 end
             end
         end
-        if f.t >= LI.R_GROW + LI.R_STAY then T.vfxStop(f.fx); table.remove(p.fields, i) end
+        if f.t >= LI.R_GROW + LI.R_STAY then T.vfxStop(f.fx); T.vfxStop(f.ring); table.remove(p.fields, i) end
     end
 end
 
@@ -143,7 +144,7 @@ end
 function LI.clear(T)
     local p = T.state().p
     for _, th in ipairs(p.thralls) do T.vfxStop(th.fx); T.vfxStop(th.fx2) end
-    for _, f in ipairs(p.fields) do T.vfxStop(f.fx) end
+    for _, f in ipairs(p.fields) do T.vfxStop(f.fx); T.vfxStop(f.ring) end
     p.thralls, p.fields, p.e, p.rHeal = {}, {}, nil, nil
 end
 

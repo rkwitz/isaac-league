@@ -237,7 +237,7 @@ local kit = T.define("tahmkench", {
         kind = "custom",
         cd = { 7.5, 7, 6.5, 6, 5.5, 5, 4.5 }, cost = { 50, 46, 42, 38, 34, 30 }, cast = 0.25, anim = "tahmkench_spell1", range = TK.Q_RANGE, speed = 2800,
         snd = { cast = "sfx_TahmKench_TahmKenchQ_OnCast", mis = false, hit = false },
-        vfx = { cast = "TahmKench_Q_Cas" },
+        vfx = { tell = "TahmKench_Q_Indicator", cast = "TahmKench_Q_Cas" },
         dv = { BaseDamage = { 30, 75, 120, 165, 210, 255, 300 }, SlowAmount = 0.5, SlowDuration = 2, StunDuration = 1.5, PercentHealthHealing = { 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075 }, BaseHeal = { 0, 10, 20, 30, 40, 50, 60 } },
         calc = {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 1 * T.ap() end,

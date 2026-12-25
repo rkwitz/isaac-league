@@ -61,5 +61,13 @@ every effect each ability starts in the native renderer with no model and no GL,
 
 - Child systems (`childParticleSetDefinition`) start where each particle is and ride it. Many emitters have no
   texture and exist only to start children (her E's musket ball and falling bullets).
+  When the particle dies its child is stopped where it is: only `particleLinger` lets the child's own particles
+  live on. (They used to play out in place, so her E's bullets hung in the ground for a second.)
+- League marks many areas with a separate effect in the caster's own colour (`_green`, `_ally`, `_Friendly`,
+  `Indicator`; `_red` / `_enemy` is what the other team sees). Its script plays it beside the main one, so a kit has
+  to as well: `vfx = { tell = key }` for one shown on the ground during the cast, or a `T.vfx` / `T.zone` `vfx`
+  stopped with the area. Render it first (`render_shot.exe` with `RS_FX`): some are empty, hidden or for another shape.
+  Left out on purpose: `Rumble_R_Team_ID_green` (alpha 0 in the data), `Yorick_E_Indicator2` (a lane from him, not
+  the kit's circle), `Zilean_Q_Indicator_Green` (drawn wider than the kit's 250 blast), `JarvanIV_E_tar_green`.
 - An effect key whose system has no emitters is a League placeholder for a script's choice or a skin's version: its
   named variants play instead (`E_Hit` -> `E_Hit_Dirt`, `R_Buff` -> `R_Buff_Back` / `_L_Hand` / `_R_Hand`).

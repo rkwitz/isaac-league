@@ -122,7 +122,8 @@ function IV.seed(T, ctx)
         T.shield(T.calc(D.E, "TotalShield", ctx.rank), sec)
     end
     local fx = onDaisy and T.petVfx(d, "Ivern_E_DamageShield", sec) or T.vfx("Ivern_E_DamageShield", { model = true, track = sec })
-    p.seed = { left = T.frames(sec), daisy = onDaisy and d or nil, rank = ctx.rank, fx = fx, again = true }
+    p.seed = { left = T.frames(sec), daisy = onDaisy and d or nil, rank = ctx.rank, fx = fx, again = true,
+        ring = onDaisy and T.petVfx(d, "Ivern_E_Indicator_Green", sec) or T.vfx("Ivern_E_Indicator_Green", { model = true, track = sec }) }   -- where it bursts
 end
 function IV.seedTick(T, player)
     local p = IV.p(T)
@@ -131,7 +132,7 @@ function IV.seedTick(T, player)
     s.left = s.left - 1
     if s.left > 0 then return end
     p.seed = nil
-    T.vfxStop(s.fx)
+    T.vfxStop(s.fx); T.vfxStop(s.ring)
     local at = s.daisy and s.daisy.pos or player.Position
     T.vfx("Ivern_E_damageShield_nova", { pos = at })
     T.play("sfx_Ivern_IvernE_OnBuffDeactivate", 0.7)

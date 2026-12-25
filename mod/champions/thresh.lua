@@ -256,6 +256,7 @@ local kit = T.define("thresh", {
         name = "Flay", spell = "ThreshE",
         kind = "custom",
         cd = { 13, 13, 12.25, 11.5, 10.75, 10, 9.25 }, cost = { 60, 65, 70, 75, 80, 85 }, cast = 0.3889, anim = "thresh_spell3", range = TH.E_LEN - TH.E_BACK, width = TH.E_WIDTH,
+        vfx = { tell = "Thresh_E_Warn_green" },
         snd = { cast = "sfx_Thresh_ThreshE_OnCast", mis = false, hit = false },
         vo = "vo_Thresh_ThreshE_cast3D",
         dv = { PassiveADRatioTT = { 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4 }, PassiveADRatio = { 60, 90, 120, 150, 180, 210, 240 }, APRatio = 0.6, ActiveBaseDamage = { 20, 65, 110, 155, 200, 245, 290 }, ActiveSlowPercentage = { 20, 20, 25, 30, 35, 40, 45 }, SlowDuration = 1, PassiveDmgPerSoul = 1.5, DmgPerSoul = 1.7, FullChargeDuration = 10, Icon1ThresholdPercentage = 0.3, Icon2ThresholdPercentage = 0.6, Icon3ThresholdPercentage = 0.975, Effect1Amount = { 75, 75, 120, 165, 210, 255, 300 }, Effect2Amount = { 20, 20, 25, 30, 35, 40, 45 }, Effect3Amount = { 80, 80, 110, 140, 170, 200, 225 }, Effect4Amount = 1, Effect5Amount = 1.5, Effect6Amount = 1.7 },

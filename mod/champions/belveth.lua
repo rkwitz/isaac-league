@@ -343,7 +343,7 @@ local kit = T.define("belveth", {
         kind = "custom",
         cd = { 12, 12, 11, 10, 9, 8, 10 }, cast = 0.5, anim = "spell2_0", range = BV.W_LEN, width = BV.W_WIDTH,
         snd = { cast = "sfx_Belveth_BelvethW_OnCast", hit = false }, vo = "vo_BelVeth_BelVethW_cast3D", voChance = 0.4,
-        vfx = { cast = "Belveth_W_TailTell" },
+        vfx = { tell = "Belveth_W_Tell", cast = "Belveth_W_TailTell" },
         dv = { Duration = { 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1 }, BaseDamage = { 20, 80, 140, 200, 260, 320, 380 }, SlowPercent = 0.3, SlowDuration = 2 },
         calc = {
             Damage = function(T, v, c) return v("BaseDamage") + 1.5 * T.ap() end,

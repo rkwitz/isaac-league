@@ -168,6 +168,7 @@ function TA.wTick(T, player)
     end
     if w.t < T.frames(TA.W_DELAY) then return end
     p.w = nil
+    T.vfxStop(w.ring)
     T.vfx("Taliyah_W_aoe", { pos = w.point })
     T.play("sfx_Taliyah_TaliyahWKnockUp_cast", 0.9)
     T.play("sfx_Taliyah_TaliyahWSound_cast", 0.7)
@@ -493,6 +494,7 @@ local kit = T.define("taliyah", {
         fire = function(T, ctx)
             local p = TA.p(T)
             p.w = { point = ctx.point or ctx.player.Position, rank = ctx.rank, t = 0,
+                ring = T.vfx("Taliyah_W_indicator_ally", { pos = ctx.point or ctx.player.Position, track = TA.W_AIM + TA.W_DELAY + 0.2 }),
                 arrow = T.vfx("Taliyah_W_indicator_arrow", { pos = ctx.point or ctx.player.Position, dir = ctx.dir, track = 1 }) }
         end,
         tip = "League's tooltip text (taken out of the history)",

@@ -422,7 +422,8 @@ local kit = T.define("udyr", {
                 s.left = s.left - 1
                 local f = s.aw and p.lastTarget and T.validTarget(p.lastTarget) and p.lastTarget or player
                 s.pos = f.Position
-                if s.fxOn ~= f then T.vfxStop(s.fx); s.fx = T.vfx("Udyr_R_AOE_EnemyVer_Overlay", { follow = f, track = s.left / T.FPS }); s.fxOn = f end
+                if s.fxOn ~= f then T.vfxStop(s.fx); s.fx = T.vfx("Udyr_R_AOE_EnemyVer_Overlay", { follow = f, track = s.left / T.FPS })
+                    T.vfxStop(s.area); s.area = T.vfx("Udyr_R_AOE", { follow = f, track = s.left / T.FPS }); s.fxOn = f end
                 s.t = s.t - 1
                 if s.t <= 0 then
                     s.t = T.frames(D.R.dv.TickSeconds)
@@ -439,13 +440,13 @@ local kit = T.define("udyr", {
                     end
                     T.play("sfx_Udyr_UdyrR_storm_hit", 0.4)
                 end
-                if s.left <= 0 then T.vfxStop(s.fx); p.storm = nil end
+                if s.left <= 0 then T.vfxStop(s.fx); T.vfxStop(s.area); p.storm = nil end
             end
         end,
         newRoom = function(T)
             local p = T.state().p
             p.bolts, p.eIcd, p.pounced, p.lastTarget = {}, {}, nil, nil
-            if p.storm then p.storm.fx, p.storm.fxOn = nil, nil end
+            if p.storm then p.storm.fx, p.storm.area, p.storm.fxOn = nil, nil, nil end
             if p.stance then p.idleFx = T.vfx(US.IDLE[p.stance], { model = true, track = 600 }) end
         end,
     },
@@ -453,6 +454,6 @@ local kit = T.define("udyr", {
 
 function US.storm(player, rank, aw)
     local p = T.state().p
-    if p.storm then T.vfxStop(p.storm.fx) end
+    if p.storm then T.vfxStop(p.storm.fx); T.vfxStop(p.storm.area) end
     p.storm = { left = T.frames(D.R.dv.BuffDuration), t = 0, rank = rank, aw = aw, pos = player.Position }
 end

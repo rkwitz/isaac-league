@@ -170,7 +170,8 @@ local kit = T.define("teemo", {
                     if not room:IsPositionInRoom(pos, 0) then pos = room:FindFreeTilePosition(pos, 0) end
                     local q = T.state().p
                     q.shrooms[#q.shrooms + 1] = { pos = pos, arm = T.frames(sp.dv.ArmTime), rank = r,
-                        fx = T.vfx("Teemo_R_Arming", { pos = pos, track = sp.dv.ArmTime }) }
+                        fx = T.vfx("Teemo_R_Arming", { pos = pos, track = sp.dv.ArmTime }),
+                        ring = T.vfx("Teemo_R_CollisionBox_Ring", { pos = pos, track = 1e6 }) }
                     T.vfx("Teemo_R_GroundImpact_Dust", { pos = pos })
                     T.play("sfx_TeemoMushroom_TeemoRTrap_buffactivate_arm", 0.6)
                 end
@@ -268,7 +269,7 @@ local kit = T.define("teemo", {
                         if not e.isGrid then trig = true; break end
                     end
                     if trig then
-                        T.vfxStop(s.fx)
+                        T.vfxStop(s.fx); T.vfxStop(s.ring)
                         table.remove(p.shrooms, i)
                         Burst(T, player, s)
                     end

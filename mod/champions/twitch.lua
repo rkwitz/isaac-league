@@ -164,7 +164,8 @@ local kit = T.define("twitch", {
                 end
                 local p = T.state().p
                 p.clouds[#p.clouds + 1] = { pos = pos, left = T.frames(sp.dv.Duration), tick = T.frames(1), slow = slow,
-                    fx = T.vfx("Twitch_W_Persist", { pos = pos, track = sp.dv.Duration }) }
+                    fx = T.vfx("Twitch_W_Persist", { pos = pos, track = sp.dv.Duration }),
+                    ring = T.vfx("Twitch_W_indicator_ally_01", { pos = pos, track = sp.dv.Duration }) }
             end
         end,
         tip = "League's tooltip text (taken out of the history)",
@@ -275,7 +276,7 @@ local kit = T.define("twitch", {
                         end
                     end
                 end
-                if c.left <= 0 then T.vfxStop(c.fx); table.remove(p.clouds, i) end
+                if c.left <= 0 then T.vfxStop(c.fx); T.vfxStop(c.ring); table.remove(p.clouds, i) end
             end
             local q = p.q
             if q then
@@ -293,7 +294,7 @@ local kit = T.define("twitch", {
         newRoom = function(T)
             local p = T.state().p
             for _, v in pairs(p.venom) do T.vfxStop(v.fx) end
-            for _, c in ipairs(p.clouds) do T.vfxStop(c.fx) end
+            for _, c in ipairs(p.clouds) do T.vfxStop(c.fx); T.vfxStop(c.ring) end
             p.venom, p.clouds = {}, {}
         end,
     },

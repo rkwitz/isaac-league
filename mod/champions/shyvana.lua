@@ -143,6 +143,8 @@ function SY.emberHit(T, player, t)
         SY.strike(T, t, false)
         T.vfx("Shyvana_Q_3_tar", { follow = t, height = T.midHeight(t) })
     else
+        if step == 1 then T.vfx("Shyvana_Q_AoE_Cone", { pos = player.Position, dir = dir })
+        else T.vfx("Shyvana_Q_AoE_Circle", { pos = t.Position }) end
         local list = step == 1 and T.inCone(player.Position, dir, dv.Q1Length, 90) or T.enemiesNear(t.Position, T.lu(dv.Q2Radius))
         for _, e in ipairs(list) do
             if not e.isGrid and T.validTarget(e) then
@@ -207,6 +209,7 @@ function SY.detonate(T)
     T.state().s.W.recast = nil
     a.sh.amount = 0
     local dragon = SY.dragon(T)
+    T.vfx("Shyvana_W_AoE", { pos = player.Position })
     T.play(dragon and "sfx_Shyvana_ShyvanaDragonW_buffdeactivate" or "sfx_Shyvana_ShyvanaW_buffdeactivate", 0.7)
     local hit = false
     for _, e in ipairs(T.enemiesNear(player.Position, T.lu(D.W.dv.Radius))) do
@@ -352,6 +355,7 @@ function SY.descent(T, ctx)
     T.dash(ctx, to, SY.R_SPEED, { hitPath = true, width = dv.Width, spec = spec, onEnd = function(T)
         p.flying = false
         SY.bodyPlay(T, "spell4")
+        T.vfx("Shyvana_R_AoE_Landing", { pos = player.Position, dir = ctx.dir })
         T.play("sfx_Shyvana_ShyvanaDragonR_obd", 0.6)
     end })
 end

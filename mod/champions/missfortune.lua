@@ -202,7 +202,9 @@ local kit = T.define("missfortune", {
                     T.vfx("MissFortune_E_Hit_Dirt", { pos = pos + Vector(math.cos(a) * d, math.sin(a) * d) })
                 end
             end
+            -- E_Unit_Tar_green is the area itself: the ring in her own side's colour and the pulsing orange ground
             T.zone(ctx, pos, { radius = sp.radius, seconds = sp.dv.BaseDuration + 2 * every, every = every, spec = false,
+                vfx = "MissFortune_E_Unit_Tar_green",
                 onLand = function(T, c, z)
                     z.n = 0
                     rain(3)
