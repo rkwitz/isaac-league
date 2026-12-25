@@ -7,7 +7,10 @@ local D
 local DI = {}
 DI.P_RADIUS, DI.P_EMP = 175, 5                   -- wiki: cleave 175 around the target; 5 s faster after an ability
 DI.Q_RANGE, DI.Q_SPEED, DI.Q_WIDTH = 900, 1900, 100   -- wiki 900 / 1900; bin width
-DI.Q_BOW, DI.Q_BLAST = 0.35, 185                  -- guesses: how far the crescent bows out (x distance); blast radius
+DI.Q_BLAST = 185                                  -- blast radius (guess)
+-- the crescent's curve: halfway between DianaQInnerMissile's and DianaQOuterMissile's HermiteSplineInfo { right, forward }
+DI.Q_OFF, DI.Q_M0, DI.Q_M1 = { 20.89, 81.78 }, { 1.5132, 0.0056 }, { -1.1411, -0.0176 }
+DI.Q_BOW = (DI.Q_M0[1] - DI.Q_M1[1]) / 8          -- so how far it swings out, x its length
 DI.W_ORBIT, DI.W_TOUCH, DI.W_SPIN = 150, 60, 1.25 -- guesses: orbit radius, contact radius, turns a second
 DI.E_RANGE, DI.E_SPEED, DI.E_RESET = 825, 2000, 0.25  -- wiki 825 and the 0.25 s reset; dash speed a guess
 DI.R_RADIUS, DI.R_DELAY, DI.R_EXTRA = 475, 1, 4   -- wiki: 475; the beam after 1 s; up to 4 more counted
@@ -23,12 +26,11 @@ function DI.light(T, e)
                   fx = T.vfx(T.isChampion(e) and "Diana_Q_Moonlight_Champ" or "Diana_Q_Moonlight", { follow = e, height = T.midHeight(e), track = D.Q.dv.MoonlightDuration }) }
 end
 
--- the crescent's path: a bow from her to the point, swinging counter-clockwise
+-- the crescent's path: out to her right and in to the point, counter-clockwise; t 0..1 along it
 function DI.arc(q, t)
-    local a, b = q.from, q.to
-    local mid = (a + b) * 0.5 + q.side * q.bow
-    local u = 1 - t
-    return a * (u * u) + mid * (2 * u * t) + b * (t * t)
+    local x = t * (#q.path - 1)
+    local i = math.min(#q.path - 1, math.floor(x) + 1)
+    return q.path[i] + (q.path[i + 1] - q.path[i]) * (x - i + 1)
 end
 
 function DI.endOrbs(T)
@@ -84,7 +86,7 @@ local kit = T.define("diana", {
     Q = {
         name = "Crescent Strike", spell = "DianaQ",
         kind = "circle",
-        cd = { 8, 8, 7.5, 7, 6.5, 6, 6 }, cost = 50, cast = 0.25, anim = "diana_spell1", range = DI.Q_RANGE, radius = DI.Q_BLAST, width = DI.Q_WIDTH, speed = DI.Q_SPEED,
+        cd = { 8, 8, 7.5, 7, 6.5, 6, 6 }, cost = 50, cast = 0.25, anim = "diana_spell1", range = DI.Q_RANGE, radius = DI.Q_BLAST, width = DI.Q_WIDTH, speed = DI.Q_SPEED, bow = DI.Q_BOW,
         dv = { MoonlightDuration = 3, BaseDamage = { 35, 70, 105, 140, 175, 210, 245 }, APRatio = 0.7, Effect2Amount = 1, Effect3Amount = 1.5, Effect4Amount = 3 },
         calc = {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("APRatio") * T.ap() end,
@@ -96,11 +98,10 @@ local kit = T.define("diana", {
         fire = function(T, ctx)
             local player = ctx.player
             local from, to = player.Position, ctx.point
-            local d = to - from
-            local len = d:Length()
+            local path, len = T.spline(from, to, DI.Q_OFF, DI.Q_M0, DI.Q_M1, 24)
             ctx.hits = {}
             table.insert(T.state().p.crescents, { ctx = ctx, from = from, to = to, t = 0,
-                side = Vector(d.Y, -d.X) * (1 / math.max(1, len)), bow = len * DI.Q_BOW,
+                path = path,
                 dur = math.max(4, T.frames(len / T.lu(1) / DI.Q_SPEED)),
                 fx = T.vfx("Diana_Q_Mis", { pos = from, dir = ctx.dir, height = 60, track = 2 }) })
         end,

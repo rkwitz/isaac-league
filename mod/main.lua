@@ -4374,6 +4374,31 @@ function T.clamp(from, to, range)
     if d:Length() > r then return from + d:Normalized() * r end
     return to
 end
+-- a League missile's curve (its HermiteSplineInfo) from `from` to `to` as n + 1 points, evenly spaced along it: it starts
+-- off = { right, forward } League units from `from`, leaves along m0 and arrives along m1 ({ right, forward } x the distance)
+function T.spline(from, to, off, m0, m1, n)
+    local d = to - from
+    local dist = d:Length()
+    if dist < 0.01 then d, dist = Vector(0, 1), 0.01 else d = d / dist end
+    local side = Vector(-d.Y, d.X)
+    local a = from + side * lu(off[1]) + d * lu(off[2])
+    local v0, v1 = (side * m0[1] + d * m0[2]) * dist, (side * m1[1] + d * m1[2]) * dist
+    local fine, len = { a }, { 0 }
+    for i = 1, 40 do
+        local t = i / 40
+        local t2, t3 = t * t, t * t * t
+        fine[i + 1] = a * (2 * t3 - 3 * t2 + 1) + v0 * (t3 - 2 * t2 + t) + to * (3 * t2 - 2 * t3) + v1 * (t3 - t2)
+        len[i + 1] = len[i] + fine[i + 1]:Distance(fine[i])
+    end
+    local out, j = {}, 1
+    for i = 0, n do
+        local want = len[41] * i / n
+        while j < 40 and len[j + 1] < want do j = j + 1 end
+        local seg = len[j + 1] - len[j]
+        out[i + 1] = fine[j] + (fine[j + 1] - fine[j]) * (seg > 0 and math.min(1, (want - len[j]) / seg) or 0)
+    end
+    return out, len[41]
+end
 function T.inCone(from, dir, range, angleDeg)
     local out = {}
     S.poopCone(from, dir, lu(range), angleDeg)
@@ -5122,7 +5147,8 @@ local function indicators(player, pos, aim, dir, p, k, col, castCol)
         on = e and e.Position or false
     end
     if sp and A.K.s[key].cd == 0 and TGT.draw(CHAMP, sp.targeter or sp.spell, pos, aim, { rank = A.rank[key], range = sp.range,
-            radius = sp.radius, width = sp.width, angle = sp.angle, target = on,
+            radius = sp.radius, width = sp.width, angle = sp.angle, target = on, bow = sp.bow,
+            center = sp.indicatorCenter and sp.indicatorCenter(T, player, aim),
             from = sp.indicatorFrom and sp.indicatorFrom(T, player, aim), wall = sp.indicatorWall and (sp.indicatorWall(T, player, aim) or false) }) then
         -- League's own indicator for this spell (mod/targeters.lua)
     elseif sp and A.K.s[key].cd == 0 then
@@ -6146,7 +6172,7 @@ do
     -- line, Brand R's bounce circle) are drawn there, and not at all without one. from: a list of places (world) for the
     -- parts League starts on the champion's ball, shadows or soldiers or at a drag's start, one copy each (a kit's
     -- sp.indicatorFrom). wall: { near, far } (world) for the parts on a wall in the way, false when there is none (a
-    -- kit's sp.indicatorWall). Returns true when something was drawn.
+    -- kit's sp.indicatorWall). bow: how far an arc swings out (x its length). Returns true when something was drawn.
     function TGT.draw(champ, spell, pos, aim, o)
         local list = TGT.has(champ, spell) and TGT.data[champ][spell]
         local N = IsaacLeagueNative
@@ -6249,6 +6275,36 @@ do
                     local from, dir = ends(t, src)
                     local s = Isaac.WorldToScreen(from)
                     quad(t.tex or "conicrangeindicator", s.X + dir.X * L / 2, s.Y + dir.Y * L / 2, dir.X, dir.Y, math.max(W, L * 0.2), L, a)
+                    drawn = true
+                end
+            elseif t.t == "arc" and t.tex and o.bow then
+                -- the picture is half a ring bulging right, from the bottom (him) to the top (the cursor), its path
+                -- `thick` of the width in from that side; its width follows the blades' real bow
+                local e = clamped(o.range)
+                local L = (e - pos):Length() * k
+                local inset = 1 - (t.thick or 0)
+                local W = L * o.bow / inset
+                local m = Isaac.WorldToScreen((pos + e) * 0.5)
+                quad(t.tex, m.X - sd.Y * W / 2, m.Y + sd.X * W / 2, sd.X, sd.Y, W, L / inset, a)
+                drawn = true
+            elseif t.t == "spline" then
+                local n = 14
+                local pts = S.T.spline(pos, clamped(o.range), t.off, t.m0, t.m1, n)
+                for i = 1, n do
+                    local p0, p1 = Isaac.WorldToScreen(pts[i]), Isaac.WorldToScreen(pts[i + 1])
+                    local v = p1 - p0
+                    local len = v:Length()
+                    if len > 0.01 then
+                        quad(t.tex, (p0.X + p1.X) / 2, (p0.Y + p1.Y) / 2, v.X / len, v.Y / len, lu(rk(t.w, rank)) * k, len, a, 0, 1 - i / n, 1, 1 - (i - 1) / n)
+                    end
+                end
+                drawn = true
+            elseif t.t == "multi" then
+                local r = rk(t.r, rank) or o.radius
+                local arm = clamped(rk(t.maxRange, rank) or o.range) - pos
+                for i = 1, r and t.n or 0 do
+                    local turn = math.deg((i - (t.n + 1) / 2) * t.step)
+                    ring(i == 1 and t.left or i == t.n and t.right or t.tex, Isaac.WorldToScreen(pos + arm:Rotated(turn)), lu(r) * k, a, sd:Rotated(turn))
                     drawn = true
                 end
             elseif t.t == "wall" then

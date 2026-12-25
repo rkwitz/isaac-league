@@ -17,6 +17,17 @@ local function Unflux(T, e)
     return true
 end
 
+-- Realm Warp's far end: the point, brought back into the room and off rocks and pits
+local function warpTo(T, player, to)
+    local room = T.room()
+    local back = (player.Position - to):Normalized() * 10
+    for _ = 1, 400 do
+        if room:IsPositionInRoom(to, 10) then break end
+        to = to + back
+    end
+    return room:FindFreeTilePosition(to, 0)
+end
+
 -- W and E charge a rune and refresh Overload
 local function Rune(T)
     local p, K = T.state().p, T.state()
@@ -191,6 +202,11 @@ local kit = T.define("ryze", {
     -- goes through if he's still within 365 of the first. The bigger Overload bonus on Flux is in Overload.
     R = {
         name = "Realm Warp", spell = "RyzeR",
+        indicatorCenter = function(T, player, aim)   -- the same point as the cast's: 1000 to 3000 away
+            local to = T.clamp(player.Position, aim, D.R.range)
+            if to:Distance(player.Position) < T.lu(D.R.minRange) then to = player.Position + T.dirTo(player.Position, aim) * T.lu(D.R.minRange) end
+            return warpTo(T, player, to)
+        end,
         kind = "circle",
         cd = { 180, 180, 160, 140, 140, 140, 140 }, cost = 100, anim = "ryze_spell4", range = 3000, minRange = 1000, radius = 365,
         vfx = { cast = "Ryze_R_cas" },
@@ -199,14 +215,7 @@ local kit = T.define("ryze", {
         vo = "vo_Ryze_RyzeR_cast3D", voChance = 1,
         fire = function(T, ctx)
             local sp, r, p, player = ctx.sp, ctx.rank, T.state().p, ctx.player
-            local room = Game():GetRoom()
-            local to = ctx.point
-            local back = (player.Position - to):Normalized() * 10
-            for _ = 1, 400 do
-                if room:IsPositionInRoom(to, 10) then break end
-                to = to + back
-            end
-            to = room:FindFreeTilePosition(to, 0)
+            local to = warpTo(T, player, ctx.point)
             local secs = T.calc(sp, "ChargeTime", r)
             if p.warp then T.vfxStop(p.warp.fxA); T.vfxStop(p.warp.fxB) end
             p.warp = { from = player.Position, to = to, left = T.frames(secs),

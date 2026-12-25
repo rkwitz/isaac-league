@@ -7,6 +7,7 @@ local D
 local GA = {}
 GA.P_RADIUS, GA.P_AS = 250, 0.4                    -- wiki: 250 around the target; +40% attack speed while it's up
 GA.Q_RANGE, GA.Q_SIDE, GA.Q_WIDTH, GA.Q_SPEED = 825, 250, 60, 1400   -- wiki: blasts start 250 to either side; width centre to edge (bin 60)
+GA.Q_BACK, GA.Q_M0, GA.Q_M1 = -100, { 0.27, 1.0747 }, { -0.8415, 0.1434 }   -- GalioQMissile / R's HermiteSplineInfo { right, forward }
 GA.Q_TORNADO, GA.Q_TICK = 150, 0.5                 -- wiki: tornado radius 150, a tick every 0.5 s
 GA.W_RMIN, GA.W_RMAX, GA.W_FULL = 175, 350, 1.25   -- wiki: radius grows 175-350 over the first 1.25 s
 GA.E_RANGE, GA.E_SPEED = 650, 2300                 -- wiki: 250-650, 2300
@@ -134,18 +135,16 @@ local kit = T.define("galio", {
         fire = function(T, ctx)
             local sp, player = ctx.sp, ctx.player
             local to = ctx.point
-            local side = Vector(-ctx.dir.Y, ctx.dir.X) * T.lu(GA.Q_SIDE)
-            local arrived = 0
-            for i, from in ipairs({ player.Position + side, player.Position - side }) do
+            local gusts = T.state().p.gusts
+            local step = T.perFrame(sp.speed) * (T.S.II and T.S.II.shotSpeed(player) or 1)   -- Isaac's Shot Speed stat, as T.launch
+            for i, s in ipairs({ -1, 1 }) do   -- from his left, from his right
                 local c = { key = "Q", sp = sp, rank = ctx.rank, player = player, aim = ctx.aim, dir = ctx.dir, point = to, hits = {} }
-                local d = to - from
-                local m = T.launch(c, { from = from, dir = d:Length() > 0.01 and d:Normalized() or ctx.dir, range = math.max(1, d:Length() / T.lu(1)),
-                    speed = sp.speed, width = sp.width, pierce = true, height = 60, vfx = i == 1 and "Galio_Q_mis" or "Galio_Q_mis_R" })
-                m.onEnd = function(T, cc, pos)
-                    if pos:Distance(to) > T.lu(40) then return end
-                    arrived = arrived + 1
-                    if arrived == 2 then GA.tornado(T, ctx, to) end
-                end
+                local ends = { s * GA.Q_SIDE, GA.Q_BACK }
+                local m0, m1 = { s * GA.Q_M0[1], GA.Q_M0[2] }, { s * GA.Q_M1[1], GA.Q_M1[2] }
+                local _, len = T.spline(player.Position, to, ends, m0, m1, 1)
+                local path = T.spline(player.Position, to, ends, m0, m1, math.max(1, math.ceil(len / step)))
+                gusts[#gusts + 1] = { ctx = c, path = path, i = 1, last = i == 2 and ctx or nil,   -- the tornado: once, when both are in
+                    fx = T.vfx(i == 1 and "Galio_Q_mis" or "Galio_Q_mis_R", { pos = path[1], dir = ctx.dir, height = 60, track = 1 }) }
             end
         end,
         tip = "League's tooltip text (taken out of the history)",
@@ -293,7 +292,7 @@ local kit = T.define("galio", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
-        reset = function(T, K) K.p = { pCd = 0, mshield = 0, ooc = 0, taunt = {}, tornados = {}, wLinger = 0, rShieldLeft = 0 } end,
+        reset = function(T, K) K.p = { pCd = 0, mshield = 0, ooc = 0, taunt = {}, tornados = {}, gusts = {}, wLinger = 0, rShieldLeft = 0 } end,
         asBonus = function(T) return (T.state().p.pCd or 0) <= 0 and GA.P_AS or 0 end,
         noCast = function(T, key) return T.state().p.w ~= nil and key ~= "W" end,
         speedMult = function(T) return T.state().p.w and (1 - D.W.dv.SelfSlowPercent / 100) or 1 end,
@@ -366,6 +365,24 @@ local kit = T.define("galio", {
                     GA.fillShield(T, T.calc(D.W, "TotalPassiveShield", wr))
                 end
             end
+            for i = #p.gusts, 1, -1 do   -- a stretch of the curve a frame
+                local g = p.gusts[i]
+                local a, b = g.path[g.i], g.path[g.i + 1]
+                local d = b - a
+                if d:Length() > 0.01 then
+                    local dir = d:Normalized()
+                    for _, e in ipairs(T.inLine(a, dir, d:Length(), T.lu(g.ctx.sp.width))) do
+                        if not e.isGrid then T.hit(g.ctx, e) end
+                    end
+                    T.moveVfx(g.fx, b, dir)
+                end
+                g.i = g.i + 1
+                if g.i >= #g.path then
+                    T.vfxStop(g.fx)
+                    table.remove(p.gusts, i)
+                    if g.last then GA.tornado(T, g.last, b) end
+                end
+            end
             for i = #p.tornados, 1, -1 do
                 local tn = p.tornados[i]
                 tn.left = tn.left - 1
@@ -394,6 +411,8 @@ local kit = T.define("galio", {
         newRoom = function(T)
             local p = T.state().p
             p.taunt, p.tornados, p.flying = {}, {}, false
+            for _, g in ipairs(p.gusts) do T.vfxStop(g.fx) end
+            p.gusts = {}
             if p.w then T.vfxStop(p.w.fx); p.w = nil; T.state().s.W.recast = nil; T.recache() end
         end,
     },

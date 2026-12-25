@@ -20,6 +20,20 @@ function CA.fadingSlow(e, amt, secs)
     p.later[#p.later + 1] = { left = T.frames(third * 2), f = function() if T.validTarget(e) then T.slow(e, amt / 3, third) end end }
 end
 
+-- Miasma's clouds: seven (wiki) round her at the cursor's distance, 0.13 rad apart (CassiopeiaW's targeter); those past
+-- the room's walls are left out
+CA.W_CLOUDS, CA.W_STEP = 7, 0.13
+function CA.clouds(T, from, pos)
+    local out, room = { pos }, T.room()
+    for i = 1, (CA.W_CLOUDS - 1) / 2 do
+        for _, s in ipairs({ -1, 1 }) do
+            local at = from + (pos - from):Rotated(math.deg(s * i * CA.W_STEP))
+            if room:IsPositionInRoom(at, 0) then out[#out + 1] = at end
+        end
+    end
+    return out
+end
+
 local kit = T.define("cassiopeia", {
     base = { hp = 610, hpLvl = 98, regen = 5.5, regenLvl = 0.5, ad = 53, adLvl = 3, armor = 18, armorLvl = 4.7, mr = 32, mrLvl = 1.3, ms = 335, range = 550, as = 0.647, asLvl = 0.015, windupOffset = -0.108 },
     mana = { 450, 40, 1.6, 0.16 },   -- base, per level, regen/s, regen/s per level
@@ -109,8 +123,14 @@ local kit = T.define("cassiopeia", {
             T.vo("vo_Cassiopeia_CassiopeiaW_cast3D")
             local travel = pos:Distance(player.Position) / T.lu(sp.dv.BoltSpeed)
             -- the venom is only a visual on its way: the cloud does the work
-            T.launch(ctx, { dir = ctx.dir, range = pos:Distance(player.Position) / T.lu(1), speed = sp.dv.BoltSpeed, width = 1, vfx = "Cassiopeia_W_mis", height = 60,
-                pierce = true, spec = {} })
+            local clouds = CA.clouds(T, player.Position, pos)
+            for i, at in ipairs(clouds) do
+                T.launch(ctx, { dir = T.dirTo(player.Position, at), range = at:Distance(player.Position) / T.lu(1), speed = sp.dv.BoltSpeed, width = 1,
+                    vfx = "Cassiopeia_W_mis", height = 60, pierce = true, spec = {} })
+                if i > 1 then   -- the first cloud below does the work for all of them
+                    T.zone(ctx, at, { radius = sp.radius, delay = travel, seconds = sp.dv.CloudDuration, spec = false, vfx = "Cassiopeia_W_WCircle_tar_Red" })
+                end
+            end
             local total = T.frames(sp.dv.CloudDuration)
             T.zone(ctx, pos, { radius = sp.radius, delay = travel, seconds = sp.dv.CloudDuration, every = sp.dv.TickRate, spec = false,
                 vfx = "Cassiopeia_W_WCircle_tar_Red",
@@ -118,13 +138,15 @@ local kit = T.define("cassiopeia", {
                 onTick = function(T, c, z)
                     local f = math.max(0, 1 - (T.frame() - z.t0) / total)
                     local slow = T.calc(sp, "SlowPercent", r) / 100 * f
-                    for _, e in ipairs(T.enemiesNear(pos, T.lu(sp.radius))) do
-                        if not e.isGrid then
+                    local seen = {}   -- standing in two clouds hurts no more than one
+                    for _, at in ipairs(clouds) do for _, e in ipairs(T.enemiesNear(at, T.lu(sp.radius))) do
+                        if not e.isGrid and not seen[GetPtrHash(e)] then
+                            seen[GetPtrHash(e)] = true
                             T.damage(player, e, T.calc(sp, "DamagePerSecond", r) * sp.dv.TickRate, "magic")
                             CA.poison(e, sp.dv.PoisonDuration)
                             if slow > 0.01 then T.slow(e, slow, sp.dv.TickRate + 0.1) end
                         end
-                    end
+                    end end
                 end })
         end,
         tip = "League's tooltip text (taken out of the history)",
