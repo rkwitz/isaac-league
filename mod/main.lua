@@ -5486,6 +5486,7 @@ function T.define(key, def)
             if not A.K then return 0, 0, 0, 0 end
             return A.K.s.Q.cd, A.K.s.W.cd, A.K.s.E.cd, A.K.s.R.cd
         end,
+        newRoomLate = true,   -- after the room change clears every effect: the kits start theirs again (Strut, Despair...)
         newRoom = function(player)
             local K_ = A.K
             if not K_ then return end
