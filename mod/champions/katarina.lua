@@ -225,13 +225,11 @@ local kit = T.define("katarina", {
         canCast = function(T, ctx) return #T.enemiesNear(ctx.player.Position, T.lu(ctx.sp.dv.CastRange)) > 0 end,
         fire = function(T, ctx)
             local sp, player, r = ctx.sp, ctx.player, ctx.rank
-            local start = player.Position
             local fx = { T.vfx("Katarina_R_cas", { model = true, track = sp.dv.Duration }),
                 T.vfx("Katarina_R_Indicator_Ring", { follow = player, track = sp.dv.Duration }) }
             local every, t = T.frames(1 / sp.dv.TicksPerSecond), 0
-            T.channel({ seconds = sp.dv.Duration, anim = "katarina_spell4", key = "R",
+            T.channel({ seconds = sp.dv.Duration, anim = "katarina_spell4", key = "R", hold = true,
                 onTick = function(T, ch)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     t = t - 1
                     if t > 0 then return end
                     t = every

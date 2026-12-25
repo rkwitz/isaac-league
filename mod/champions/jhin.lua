@@ -327,13 +327,12 @@ local kit = T.define("jhin", {
             T.vfx("Jhin_R_Petals", { model = true, track = JH.R_CHANNEL })
             p.r = { dir = ctx.dir, rank = ctx.rank, shots = 0, ready = T.frame(), down = true,
                     fx = T.vfx("Jhin_R_ViewCone", { pos = player.Position, dir = ctx.dir, track = JH.R_CHANNEL }) }
-            T.channel({ key = "R", seconds = JH.R_CHANNEL, anim = "jhin_spell4_idle", lock = true, face = ctx.dir,
+            T.channel({ key = "R", seconds = JH.R_CHANNEL, anim = "jhin_spell4_idle", lock = true, orderEnds = true, face = ctx.dir,
                 onTick = function(T, ch)
                     if ch.shotLeft then
                         ch.shotLeft = ch.shotLeft - 1
                         if ch.shotLeft <= 0 then ch.shotLeft, ch.anim, ch.t = nil, "jhin_spell4_idle", 0 end
                     end
-                    if T.S.moveTarget then T.endChannel("moved") end
                 end,
                 onEnd = function(T)
                     local r = T.state().p.r

@@ -206,7 +206,7 @@ local kit = T.define("caitlyn", {
         end,
         tip = "League's tooltip text (taken out of the history)",
     },
-    -- Ace in the Hole: on an enemy near the cursor (3500); a 1 s channel (moving cancels it: 5 s cooldown), then a
+    -- Ace in the Hole: on an enemy near the cursor (3500); a 1 s channel (losing the target or stasis ends it: 5 s cooldown), then a
     -- 3200-speed shot for RTotalDamage. A champion (boss) in its path takes it instead.
     R = {
         name = "Ace in the Hole", spell = "CaitlynR",
@@ -224,7 +224,6 @@ local kit = T.define("caitlyn", {
             local player, tgt = ctx.player, ctx.target
             T.state().s.R.cd = T.frames(CA.R_CANCEL_CD)
             if not T.validTarget(tgt) then return end
-            local start = player.Position
             local fx = {
                 T.vfx("Caitlyn_R_Scope_Hologram", { model = true, dir = ctx.dir, track = CA.R_CHANNEL }),
                 T.vfx("Caitlyn_R_targetting_beam", { model = true, dir = ctx.dir, track = CA.R_CHANNEL }),
@@ -232,9 +231,8 @@ local kit = T.define("caitlyn", {
                 T.vfx("Caitlyn_R_Tar_Indicator_Floor", { follow = tgt, track = CA.R_CHANNEL }),
             }
             T.play("sfx_Caitlyn_CaitlynR_OnBuffActivate", 0.8)
-            T.channel({ seconds = CA.R_CHANNEL, key = "AceInTheHole", face = ctx.dir,
+            T.channel({ seconds = CA.R_CHANNEL, key = "AceInTheHole", hold = true, lock = true, face = ctx.dir,
                 onTick = function(T, ch)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     if not T.validTarget(tgt) then T.endChannel("lost") end
                 end,
                 onEnd = function(T, ch, reason)

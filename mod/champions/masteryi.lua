@@ -129,21 +129,18 @@ local kit = T.define("masteryi", {
             local every = T.frames(T.calc(sp, "TickFrequency", r))
             local perTick = T.calc(sp, "TotalHeal", r) / ticks
             local drainPerFrame = T.calc(sp, "PercentManaCostPerSecond", r) * T.maxMana() / T.FPS
-            local start = player.Position
             T.S.attackCooldown = 0
             T.buff("W", { dr = T.calc(sp, "InitialDR", r), seconds = T.calc(sp, "InitialExtraDRDuration", r) })
             T.play("sfx_MasterYi_Meditate_OnBuffActivate", 0.8)
             K.p.wFx = T.vfx("MasterYi_W_Buf", { model = true })
             local foley = T.play("sfx_MasterYi_Meditate_foley", 0.6)
             local ch
-            ch = T.channel({ seconds = secs, anim = "masteryi_2013_spell2_loop",
+            ch = T.channel({ seconds = secs, anim = "masteryi_2013_spell2_loop", key = "W", hold = true,
                 onTick = function()
                     local el = ch.total - ch.left
                     if el == T.frames(T.calc(sp, "InitialExtraDRDuration", r)) then
                         T.buff("W", { dr = T.calc(sp, "DamageReduction", r), seconds = secs })
                     end
-                    -- moving breaks the channel, as in League
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     if not T.spend(drainPerFrame) then T.endChannel("mana"); return end
                     if el > 0 and el % every == 0 then
                         local missing = 1 - math.min(1, T.H.hp / T.maxHp(player))

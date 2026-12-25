@@ -169,11 +169,10 @@ local kit = T.define("janna", {
                 end
             end
             local secs = T.calc(sp, "Duration", r)
-            local start, n, every = player.Position, 0, T.frames(sp.dv.TickSeconds)
+            local n, every = 0, T.frames(sp.dv.TickSeconds)
             local fx = { T.vfx("Janna_R_cas_Green", { model = true, track = secs }), T.vfx("Janna_Base_R_Staff_Glow", { model = true, track = secs }) }
-            T.channel({ seconds = secs, anim = "janna_spell4_loop", key = "R",
+            T.channel({ seconds = secs, anim = "janna_spell4_loop", key = "R", hold = true,
                 onTick = function(T, c)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     n = n + 1
                     if n % every == 0 then
                         T.heal(player, T.calc(sp, "HealPerSecond", r) * sp.dv.TickSeconds)
@@ -186,10 +185,6 @@ local kit = T.define("janna", {
     },
     hooks = {
         reset = function(T, K) K.p = {} end,
-        onCast = function(T, ctx)
-            local ch = T.state().channel
-            if ch and ch.key == "R" and ctx.key ~= "R" then T.endChannel("cast") end
-        end,
         onAutoHit = function(T, player, t)
             local b = JAN.tailwind()
             if b > 0 and not t.isGrid then T.damage(player, t, b, "magic") end

@@ -227,7 +227,7 @@ local kit = T.define("missfortune", {
         end,
         tip = "League's tooltip text (taken out of the history)",
     },
-    -- Bullet Time: a 3 s channel (moving ends it; no attacks) firing BaseWaves waves into a 30 degree cone, 1450 long:
+    -- Bullet Time: a 3 s channel (a move or attack order or another cast ends it, see T.channel) firing BaseWaves waves into a 30 degree cone, 1450 long:
     -- each wave is six streams at +-3, 9 and 15 degrees (2000 speed, 40 wide, piercing), hitting each enemy once for
     -- PhysicalDamagePerWave; a wave can crit (one roll a wave) for CritDamagePerWave. First wave at 0.066 s, last at 2.904 s.
     R = {
@@ -247,12 +247,11 @@ local kit = T.define("missfortune", {
             local sp, r, player = ctx.sp, ctx.rank, ctx.player
             local waves = T.calc(sp, "BaseWaves", r)
             local gap = (sp.dv.LastWave - sp.dv.FirstWave) / math.max(1, waves - 1)
-            local start, dir = player.Position, ctx.dir
+            local dir = ctx.dir
             T.vo("vo_MissFortune_MissFortuneBulletTime_cast3D")
             local shot = 0
-            T.channel({ seconds = sp.dv.BaseChannelDuration, anim = "missfortune_spell4_loop", key = "BulletTime", face = dir,
+            T.channel({ seconds = sp.dv.BaseChannelDuration, anim = "missfortune_spell4_loop", key = "BulletTime", hold = true, face = dir,
                 onTick = function(T, ch)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     local t = (ch.total - ch.left) / T.FPS
                     while shot < waves and t >= sp.dv.FirstWave + shot * gap do
                         shot = shot + 1

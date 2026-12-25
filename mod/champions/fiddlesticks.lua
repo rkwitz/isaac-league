@@ -141,7 +141,7 @@ local kit = T.define("fiddlesticks", {
             local body = T.vfx("FiddleSticks_W_Body_Tendrils", { model = true, track = 2.2 })
             T.vfx("FiddleSticks_W_indicator_ring", { model = true, track = 2 })
             T.play("sfx_Fiddlesticks_FiddlesticksWdrain_OnBuffActivate", 0.9)
-            local every, start, n = T.frames(1 / sp.dv.TicksPerSecond), player.Position, 0
+            local every, n = T.frames(1 / sp.dv.TicksPerSecond), 0
             local function drain(e, last)
                 local per = T.calc(sp, "DrainDamageCalc", r) / sp.dv.TicksPerSecond
                 local champ = T.isChampion(e)
@@ -156,9 +156,8 @@ local kit = T.define("fiddlesticks", {
                 T.heal(player, (dealt or 0) * heal)
             end
             local ch
-            ch = T.channel({ seconds = sp.dv.DrainDuration, anim = "fiddlesticks_spell2_channel", key = "W",
+            ch = T.channel({ seconds = sp.dv.DrainDuration, anim = "fiddlesticks_spell2_channel", key = "W", hold = true,
                 onTick = function(T, c)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved"); return end
                     for i = #ties, 1, -1 do
                         local t = ties[i]
                         if not T.validTarget(t.e) or t.e.Position:Distance(player.Position) > T.lu(sp.dv.DrainLeashRange) then
@@ -268,9 +267,6 @@ local kit = T.define("fiddlesticks", {
             ctx.dread = FID.dread() and T.rank("Q") > 0
             p.still, p.ooc = 0, 0
             FID.effigy(false)
-            -- any other cast ends the drain
-            local ch = T.state().channel
-            if ch and ch.key == "W" and ctx.key ~= "W" then T.endChannel("cast") end
         end,
         onSpellHit = function(T, ctx, e, dealt)
             if ctx.dread and ctx.key ~= "Q" and not e.isGrid and (dealt or 0) > 0 and not FID.recent(e) then FID.fear(e) end

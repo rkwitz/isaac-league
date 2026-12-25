@@ -154,7 +154,7 @@ local kit = T.define("shen", {
         tip = "League's tooltip text (taken out of the history)",
     },
     -- Stand United: with no allies in Isaac, it lands on himself: a Shield to MaxShield (by missing health, full at
-    -- 60% missing) for 5 s, and a 3 s channel (moving ends it) after which the blade blinks to him
+    -- 60% missing) for 5 s, and a 3 s channel (nothing he does ends it) after which the blade blinks to him
     R = {
         name = "Stand United", spell = "ShenR",
         kind = "self",
@@ -175,13 +175,9 @@ local kit = T.define("shen", {
             T.shield(amt, sp.dv.ShieldDuration)
             T.vfx(f >= 1 and "Shen_R_tar_ShieldPowerUp" or "Shen_R_tar_Shield", { model = true, track = sp.dv.ShieldDuration })
             T.play("sfx_Shen_ShenRshield_OnBuffActivate", 0.8)
-            local start = player.Position
             local fx = T.vfx("Shen_R_Buf_Teleport", { model = true, track = sp.dv.ChannelDuration })
             T.play("sfx_Shen_ShenRChannelBuffBar_OnBuffActivate", 0.6)
-            T.channel({ seconds = sp.dv.ChannelDuration, anim = "shen_channel", key = "StandUnited", face = ctx.dir,
-                onTick = function(T, ch)
-                    if player.Position:Distance(start) > 6 then T.endChannel("moved") end
-                end,
+            T.channel({ seconds = sp.dv.ChannelDuration, anim = "shen_channel", key = "StandUnited", hold = true, lock = true, face = ctx.dir,
                 onEnd = function(T, ch, reason)
                     T.vfxStop(fx)
                     T.play("sfx_Shen_ShenRChannelManager_OnBuffDeactivate", 0.6)

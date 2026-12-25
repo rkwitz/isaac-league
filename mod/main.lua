@@ -5035,7 +5035,7 @@ function T.rooted()
     local K_ = A.K
     if not K_ then return false end
     local c, ch = K_.cast, K_.channel
-    return K_.dash ~= nil or (c ~= nil and (c.move == nil or c.t < c.move)) or (ch ~= nil and ch.lock and not ch.move)
+    return K_.dash ~= nil or (c ~= nil and (c.move == nil or c.t < c.move)) or (ch ~= nil and (ch.hold or (ch.lock and not ch.move)))
 end
 -- The cast time of a spell that isn't started by T.cast: letting go of a charge, a recast (their own spells in League,
 -- with their own spellCastTime). o: key, seconds, move (as castMove), fn (what it does when the time is up). Cooldowns
@@ -5073,6 +5073,7 @@ function T.cast(key, player, aim)
     end
     if sp.canCast and not sp.canCast(T, ctx) then return false end
     if not T.spend(costOf(sp, rank)) then return false end
+    if K_.channel and K_.channel.hold then T.endChannel("cast") end   -- another cast ends a channel
     T.stopKeySounds(key)   -- a new cast restarts the ability's sounds
     S.sndKey = key
     st.cd = frames(val(sp.cd, rank))
@@ -5237,6 +5238,12 @@ local function tick(player)
         if K_.empower.left <= 0 then K_.empower = nil end
     end
     local ch = K_.channel
+    if ch and ch.hold then   -- stasis, a dash or a teleport takes him out of it; being pushed about by enemies doesn't
+        local jumped = ch.pos ~= nil and player.Position:Distance(ch.pos) > 40
+        ch.pos = Vector(player.Position.X, player.Position.Y)
+        if LI.frozen() then T.endChannel("stasis") elseif LI.dashing() or jumped then T.endChannel("moved") end
+        ch = K_.channel
+    end
     if ch then
         ch.left = ch.left - 1
         if ch.onTick then ch.onTick(T, ch) end
@@ -5254,12 +5261,23 @@ local function tick(player)
     updateHops()
 end
 
--- channels: held in place (lock) or moving, ticking every frame until done or cancelled
+-- channels: held in place (lock) or moving, ticking every frame until done or cancelled.
+-- hold: League's ordinary channel. He stands still and neither attacks nor picks targets by himself; it ends early only
+-- by the player's own doing (a new move or attack order, another cast) or stasis, never from damage or a push. With
+-- lock too (the spell's mCantCancelWhileChanneling: Caitlyn's and Shen's R) orders and casts are ignored instead.
+-- orderEnds: a locked channel with casts of its own that a move order still ends (Jhin's R).
 function T.channel(o)
     o.left = frames(o.seconds)
     o.total = o.left
     A.K.channel = o
+    -- the target he was attacking goes too: he walked after it when it left his range, which ended the channel
+    if o.hold then S.moveTarget, S.path, S.attackTarget, S.attackMove, S.swing = nil, nil, nil, nil, nil end
     return o
+end
+-- A new order from the player (a fresh click, not a button still held from before the cast)
+function S.order()
+    local ch = A.K and A.K.channel
+    if ch and ((ch.hold and not ch.lock) or ch.orderEnds) then T.endChannel("moved") end
 end
 function T.endChannel(reason)
     local ch = A.K and A.K.channel
@@ -5396,7 +5414,7 @@ function T.define(key, def)
             for _, kk in ipairs(KEYS4) do A.K.s[kk] = { cd = 0 } end
             if hooks.reset then hooks.reset(T, A.K) end
         end,
-        busy = function() return T.locked() end,
+        busy = function() return T.locked() or (A.K ~= nil and A.K.channel ~= nil and A.K.channel.hold == true) end,
         locked = function() return T.rooted() end,
         dashing = function() return T.dashing() end,
         tick = tick, keys = keys, slots = slots, tooltips = tooltips, indicators = indicators,
@@ -6111,6 +6129,7 @@ local function onPlayerUpdate(_, player)
     if rightDown and (S.hudHold or (not S.rightWasDown and LI.hudClick())) then S.hudHold, rightDown = true, false end
     if not Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_RIGHT) then S.hudHold = nil end
     if rightDown then
+        if not S.rightWasDown then S.order() end
         S.travel = nil   -- a move or attack order of his own ends minimap travel
         local pos = mouseWorld()
         local enemy = enemyAt(pos)
@@ -6162,6 +6181,7 @@ local function onPlayerUpdate(_, player)
     end
     local leftHeld = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
+        S.order()
         S.attackMoveArmed, S.hold = nil, nil
         local pos = mouseWorld()
         local e = nearestEnemy(player, pos, lu(400))
