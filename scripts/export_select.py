@@ -21,7 +21,7 @@ player). This writes those three files (git-ignored) plus their sheet, gfx/leagu
   * Death Screen "<Name>":       the small portrait and name on the death diary
 The art is League's square champion portrait (hud/<champ>_square.tex).
 
-    python scripts/export_select.py [--champ aatrox pyke]   (default: every champion in players.xml)
+    python scripts/export_select.py [--champ aatrox pyke] [--names-only]   (default: every champion in players.xml)
 """
 import argparse
 import pathlib
@@ -81,16 +81,44 @@ def framed(art, size):
     return im
 
 
+# The versus screen (gfx/ui/boss/versusscreen.anm2) draws the name image's 224x64 with its left 14 px off a 480 px wide
+# screen and the VS lettering over its right end, and "Double Trouble" fights only draw the first 192 px. Isaac's own
+# names stay within about 170 px and put long two-word ones on two lines (Headless Horseman), so ours do too.
+NAME_LEFT, NAME_RIGHT = 22, 190   # px of the name image the whole name, outline and shadow included, stays between
+NAME_SIZE, NAME_SPLIT = 30, 24    # font size of short names; a two-word name that would need less than NAME_SPLIT on
+                                  # one line goes on two, at NAME_SPLIT at most
+
+
+def draw_name(lines, size):
+    """The name's lines, centred on each other, cropped to what was drawn. Drawn on a canvas nothing can run off."""
+    f = font(size)
+    im = Image.new("RGBA", (800, 200), (0, 0, 0, 0))
+    shadow = im.copy()
+    d, ds = ImageDraw.Draw(im), ImageDraw.Draw(shadow)
+    for i, line in enumerate(lines):
+        at = (400, 60 + i * round(size * 0.96))
+        ds.text((at[0] + 1, at[1] + 2), line, font=f, anchor="ms", fill=(0, 0, 0, 200), stroke_width=3,
+                stroke_fill=(0, 0, 0, 200))
+        d.text(at, line, font=f, anchor="ms", fill=GOLD, stroke_width=2, stroke_fill=EDGE)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(1))
+    shadow.alpha_composite(im)
+    return shadow.crop(shadow.getbbox())
+
+
 def name_image(text):
+    def largest(lines, size):
+        while True:
+            art = draw_name(lines, size)
+            if art.width <= NAME_RIGHT - NAME_LEFT:
+                return art, size
+            size -= 1
+
+    art, size = largest([text], NAME_SIZE)
+    if size < NAME_SPLIT and " " in text:
+        art, size = largest(text.rsplit(" ", 1), NAME_SPLIT)
     im = Image.new("RGBA", (224, 64), (0, 0, 0, 0))
-    f = font(30)
-    d = ImageDraw.Draw(im)
-    l, t, r, b = d.textbbox((0, 0), text, font=f)
-    x, y = (224 - (r - l)) // 2 - l, 20 - (b - t) // 2 - t
-    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).text((x + 1, y + 2), text, font=f, fill=(0, 0, 0, 200), stroke_width=3, stroke_fill=(0, 0, 0, 200))
-    im.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(1)))
-    d.text((x, y), text, font=f, fill=GOLD, stroke_width=2, stroke_fill=EDGE)
+    x = min((224 - art.width) // 2, NAME_RIGHT - art.width)
+    im.alpha_composite(art, (x, max(2, 23 - art.height // 2)))
     return im
 
 
@@ -287,11 +315,32 @@ def nightmare_portrait(model):
     return big
 
 
+def name_sheet(champ):
+    """The <champ>_name.png sheet: the versus-screen name top-left, and small copies in the menu's name cells."""
+    name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
+    big_name = name_image(NAME[champ])
+    name.alpha_composite(big_name, (0, 0))
+    bb = big_name.getbbox()
+    tight = big_name.crop(bb)
+    for x, y, w, h in NAMES:
+        t = tight.copy()
+        t.thumbnail((w - 4, h - 4), Image.LANCZOS)
+        name.alpha_composite(t, (x + (w - t.width) // 2, y + (h - t.height) // 2))
+    return name
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--champ", nargs="+", default=roster())
     ap.add_argument("--menu-only", action="store_true", help="only the select menu files (no portraits redrawn)")
+    ap.add_argument("--names-only", action="store_true", help="only the <champ>_name.png images")
     args = ap.parse_args()
+    if args.names_only:
+        out = REPO / "mod" / "resources" / "gfx" / "generated" / "select"
+        for champ in args.champ:
+            name_sheet(champ).save(out / f"{champ}_name.png")
+        print("wrote", len(args.champ), "names to", out)
+        return
     if args.menu_only:
         args.champ = []
     out = REPO / "mod" / "resources" / "gfx" / "generated" / "select"
@@ -311,16 +360,7 @@ def main():
             portrait.alpha_composite(face, (x, y))
         portrait.save(out / f"{champ}_portrait.png")
         nightmare_portrait(model).save(out / f"{champ}_bigportrait.png")
-        name = Image.new("RGBA", SHEET, (0, 0, 0, 0))
-        big_name = name_image(NAME[champ])
-        name.alpha_composite(big_name, (0, 0))
-        bb = big_name.getbbox()
-        tight = big_name.crop(bb)
-        for x, y, w, h in NAMES:
-            t = tight.copy()
-            t.thumbnail((w - 4, h - 4), Image.LANCZOS)
-            name.alpha_composite(t, (x + (w - t.width) // 2, y + (h - t.height) // 2))
-        name.save(out / f"{champ}_name.png")
+        name_sheet(champ).save(out / f"{champ}_name.png")
         print("wrote", champ, "select art to", out)
     champs = roster()   # the select page always lists every champion
     for champ in champs:   # the select page needs every champion's square art, even when only some were redrawn
