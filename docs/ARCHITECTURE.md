@@ -26,6 +26,7 @@ isaac-league/
     champ_lua.py        writes a first mod/champions/<champ>.lua from those numbers (kinds and extras are then hand-finished)
     add_champion.py     runs every asset step for a champion (extract, model, hud, vfx, sounds, players.xml, select)
     smoke_test.py       plays each champion against a mock Isaac API (scripts/smoke/) and checks effect and sound names
+    bodies_test.py      checks that enemies made of several parts are attacked as one target
     item_test.py        checks each League item's effect against League's numbers on the same mock
   native/               the 3D layer: a proxy for Isaac's Lua5.3.3r.dll (build with native/build.sh, mingw i686)
   docs/
@@ -85,6 +86,9 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **Item test**: `python scripts/item_test.py [champ...]` gives a champion one League item at a time, sets its effect
   off and compares the result with League's numbers (`scripts/smoke/items.lua`). Run it after touching either
   `mod/league_effects.lua` or the damage code. It works on champions from `mod/champions/`, not the four in main.lua.
+- **Enemies in parts**: Larry Jr., Pin, Mom, Mega Satan and the like are one target for right-clicks and autos: any part
+  in reach is attacked, and he walks only when none is (`S.CHAINED` / `S.ROOMWIDE` and `S.trackBody` in main.lua; a
+  new multi-part enemy goes in one of those tables). `python scripts/bodies_test.py [champ...]` checks it.
 - **Effects (Aatrox)**: League's own particle systems. `scripts/export_vfx.py` writes every `VfxSystemDefinitionData`
   the skin names (in the bin's field layout), their textures and meshes, the bind pose and each animation's
   `ParticleEventData` into `<champ>_vfx.pak`. `native/vfx.cpp` simulates them with the client's rules (emission,

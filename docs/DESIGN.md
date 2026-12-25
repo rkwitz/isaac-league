@@ -7,7 +7,7 @@ Status: draft for Ryan to review. Numbers are starting points to tune in play.
 | Input | Does | How (Afterbirth+ API) |
 |---|---|---|
 | Right-click ground | Move to that point | `Input.IsMouseBtnPressed(1)` + `Input.GetMousePosition(true)`; steer by overriding `ACTION_LEFT/RIGHT/UP/DOWN` values in `MC_INPUT_ACTION`, so Speed items still apply |
-| Right-click enemy | Walk into range and auto-attack | Same, plus a target lock; auto-attack fires when in range |
+| Right-click enemy | Walk into range and auto-attack | Same, plus a target lock; auto-attack fires when in range. An enemy made of several parts (worms, Mom, Mega Satan) is one target |
 | Q / W / E / R | Abilities, aimed at the cursor (quick cast) | `Input.IsButtonTriggered(Keyboard.KEY_Q, 0)` etc. |
 | S | Stop | Clears the move target |
 | Ctrl + Q/W/E/R | Rank up that ability with a skill point | League's level-up shortcut |

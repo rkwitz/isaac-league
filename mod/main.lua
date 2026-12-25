@@ -507,6 +507,7 @@ end
 -- Where the player should be walking this frame (nil to stand still), and whether that's the final point.
 local function steeringGoal(player)
     local goal, isGround
+    S.trackBody(player)
     if validTarget(S.attackTarget) then
         local reach = autoReach(player, S.attackTarget)
         if player.Position:Distance(S.attackTarget.Position) <= reach then
@@ -1648,6 +1649,142 @@ function autoReach(player, t)
         S.reachCache[key] = c
     end
     return c == "gap" and range + S.GAP_REACH or c == "blocked" and 0 or range
+end
+
+-- Enemies made of several hittable parts count as one target, like one big League monster (Ryan, 2026-12-24): he
+-- attacks any part in range and walks only when none is. S.attackTarget is still a single part; S.trackBody moves it
+-- to another part of the same body when it has to. Bosses that are really separate enemies (Gemini and the baby,
+-- Sisters Vis, the Lamb and its body, Peep's loose eyes) aren't here: each of those is its own target.
+S.CHAINED = {   -- parts joined by Parent / Child; several of these can share a room
+    [19] = true,    -- Larry Jr., The Hollow
+    [28] = true,    -- Chub, C.H.A.D., The Carrion Queen
+    [62] = true,    -- Pin, Scolex, The Frail
+    [239] = true,   -- Grub
+    [35] = true,    -- Mr. Maw: body, neck, head
+    [216] = true,   -- Swinger: body, neck, head
+    [412] = true,   -- Delirium, should a form of his come in parts
+}
+S.ROOMWIDE = {   -- one creature whose parts sit around the room
+    [45] = true,    -- Mom: a part at each door, and her foot
+    [84] = true,    -- Satan's feet
+    [266] = true,   -- Mama Gurdy and her hands
+    [274] = true, [275] = true,   -- Mega Satan and his hands
+}
+S.PART_SWITCH = 60   -- world units another part must be nearer by before he walks to that one instead
+
+-- Every part of e's body that can be attacked now, e included; nil for a single-body enemy.
+function S.bodyParts(e)
+    if e == nil or e.isGrid or not (S.CHAINED[e.Type] or S.ROOMWIDE[e.Type]) then return nil end
+    local all = Isaac.FindByType(e.Type, -1, -1, false, false)
+    local parts = {}
+    if S.ROOMWIDE[e.Type] then
+        for _, o in ipairs(all) do if validTarget(o) then parts[#parts + 1] = o end end
+        return parts
+    end
+    local at, joined, linked = {}, {}, false
+    for i, o in ipairs(all) do at[GetPtrHash(o)], joined[i] = i, {} end
+    for i, o in ipairs(all) do
+        for _, rel in ipairs({ o.Parent or false, o.Child or false, o.SpawnerEntity or false }) do
+            local j = rel and at[GetPtrHash(rel)]
+            if j and j ~= i then joined[i][j], joined[j][i], linked = true, true, true end
+        end
+    end
+    if not linked then   -- the game gave no links: parts that touch belong together
+        for i, o in ipairs(all) do
+            for j = i + 1, #all do
+                if o.Position:Distance(all[j].Position) <= o.Size + all[j].Size + 15 then
+                    joined[i][j], joined[j][i] = true, true
+                end
+            end
+        end
+    end
+    local first = at[GetPtrHash(e)]
+    if not first then return nil end
+    local seen, queue = { [first] = true }, { first }
+    while #queue > 0 do
+        local i = table.remove(queue)
+        if validTarget(all[i]) then parts[#parts + 1] = all[i] end
+        for j in pairs(joined[i]) do
+            if not seen[j] then seen[j] = true; queue[#queue + 1] = j end
+        end
+    end
+    if #all > 1 then
+        logOnce("body" .. e.Type, "enemy in parts: type", e.Type, "|", #all, "in the room,", #parts, "in this body, joined by",
+            linked and "links" or "touching")
+    end
+    return parts
+end
+
+function S.partInReach(player, e)
+    return player.Position:Distance(e.Position) <= autoReach(player, e)
+end
+
+-- The part to go for: the nearest one in reach, else the one with the shortest walk. Returns part, in reach, walk.
+function S.pickPart(player, parts)
+    local best, bestD = nil, math.huge
+    for _, e in ipairs(parts) do
+        local d = player.Position:Distance(e.Position) - e.Size
+        if d < bestD and S.partInReach(player, e) then best, bestD = e, d end
+    end
+    if best then return best, true, 0 end
+    for _, e in ipairs(parts) do
+        local d = S.partWalk(player, e)
+        if d < bestD then best, bestD = e, d end
+    end
+    return best, false, bestD
+end
+function S.partWalk(player, e)
+    local cells = S.walkable(player)[game:GetRoom():GetGridIndex(e.Position)]
+    return cells and cells * 40 or 10000 + player.Position:Distance(e.Position)   -- no way there: last choice
+end
+
+-- Attack another part of the same body. A swing under way goes on: to him it's still the same target.
+function S.toPart(player, e)
+    local sw = S.swing
+    if sw and sw.target == S.attackTarget then
+        sw.target = e
+        local d = e.Position - player.Position
+        if d:Length() > 1 then sw.dir = d:Normalized() end
+    end
+    S.attackTarget = e
+    if S.body then S.body.of = e end
+end
+
+-- A right-click on an enemy. On another part of the body he's already attacking, he keeps the part in reach.
+function S.orderAttack(player, e)
+    local t = S.attackTarget
+    if validTarget(t) and not t.isGrid and not e.isGrid then
+        for _, o in ipairs(S.bodyParts(t) or {}) do
+            if GetPtrHash(o) == GetPtrHash(e) then
+                if S.partInReach(player, e) or not S.partInReach(player, t) then S.toPart(player, e) end
+                return
+            end
+        end
+    end
+    S.attackTarget = e
+end
+
+function S.trackBody(player)
+    local t = S.attackTarget
+    if t == nil or t.isGrid then S.body = nil; return end
+    if validTarget(t) then
+        local parts = S.bodyParts(t)
+        S.body = parts and { of = t, parts = parts }
+        if not parts or #parts < 2 or S.partInReach(player, t) then return end
+        local e, near, walk = S.pickPart(player, parts)
+        if near or walk + S.PART_SWITCH < S.partWalk(player, t) then S.toPart(player, e) end
+        return
+    end
+    -- that part died: on to the rest of the body. If it only can't be hurt for now (Mom's door shut), only to a part
+    -- already in reach, so he never sets off across the room on his own.
+    local body = S.body
+    S.body = nil
+    if not body or body.of ~= t then return end
+    local left = {}
+    for _, o in ipairs(body.parts) do if validTarget(o) then left[#left + 1] = o end end
+    if #left == 0 then return end
+    local e, near = S.pickPart(player, left)
+    if near or not t:Exists() or t:IsDead() then S.attackTarget = e end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -5975,7 +6112,7 @@ local function onPlayerUpdate(_, player)
             end
             -- keep the same stand-in for a grid target so a held click doesn't restart the swing
             if not (enemy.isGrid and S.attackTarget and S.attackTarget.isGrid and S.attackTarget.index == enemy.index) then
-                S.attackTarget = enemy
+                S.orderAttack(player, enemy)
             end
             S.moveTarget = nil
         else
@@ -6024,6 +6161,7 @@ local function onPlayerUpdate(_, player)
         S.moveTarget, S.attackTarget, S.path, S.attackMove, S.hold, S.travel = nil, nil, nil, nil, true, nil
     end
     if S.moveTarget == nil then S.attackMove = nil end
+    S.trackBody(player)
     if S.hold and validTarget(S.attackTarget) and player.Position:Distance(S.attackTarget.Position) > autoReach(player, S.attackTarget) then
         S.attackTarget = nil   -- holding: no chasing
     end
