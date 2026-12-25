@@ -386,6 +386,7 @@ local kit = T.define("sion", {
         end,
         ignoreHit = function(T) local z = T.state().p.z; return z ~= nil and z.stasis > 0 end,
         freeCast = function(T) return T.state().p.z ~= nil end,
+        noCast = function(T, key) return T.state().p.q ~= nil and key ~= "W" end,
         noAttack = function(T) local z = T.state().p.z; return (z ~= nil and z.stasis > 0) or T.state().p.q ~= nil end,
         asBonus = function(T)
             if not T.state().p.z then return 0 end

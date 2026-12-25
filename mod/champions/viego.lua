@@ -126,7 +126,7 @@ function VG.chargeTick(T)
     local w = VG.p(T).maw
     if w then w.t = w.t + 1 end
 end
-function VG.interrupt(T)   -- another cast or a possession cuts the charge short
+function VG.interrupt(T)   -- a possession cuts the charge short
     local s = VG.p(T)
     if not s.maw then return end
     T.vfxStop(s.maw.fx)
@@ -470,7 +470,6 @@ local kit = T.define("viego", {
         onCast = function(T, ctx)
             local s = VG.p(T)
             s.acted = T.frame()
-            if ctx.key ~= "W" then VG.interrupt(T) end
             local f = s.form
             if f and ctx.sp.borrowed then
                 VG.bodyPlay(T, ctx.sp.anim)
@@ -478,6 +477,7 @@ local kit = T.define("viego", {
                 if h.onCast then pcall(h.onCast, T, ctx) end
             end
         end,
+        noCast = function(T, key) return VG.p(T).maw ~= nil and key ~= "W" and key ~= "E" end,
         speedMult = function(T) return VG.p(T).maw and (1 - VG.OWN.W.dv.SelfSlowPercent) or 1 end,
         modelScale = function(T) if VG.possessed(T) then return 0.02 end end,   -- the possessed champion (a pet) is his body
         range = function(T, player, r)

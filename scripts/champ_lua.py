@@ -192,6 +192,8 @@ def spell_block(key, slot_obj, clips, resolver, unknown, champ):
     ct = sp.get("mCastTime", sp.get("spellCastTime"))
     if ct:
         fields.append(f"cast = {num(ct)}")
+        if sp.get("mCanMoveWhileChanneling"):   # League lets them walk through this cast
+            fields.append("castMove = 0")
     anm = clip_anm(clips, sp.get("mAnimationName"))
     if anm and anm not in anim_lengths(champ):   # Blitzcrank's Spell3 clip names an .anm that isn't shipped
         anm = None

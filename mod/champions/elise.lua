@@ -29,7 +29,7 @@ function EL.spider(T) return EL.p(T).spider == true end
 -- the human spells' own settings, kept while she is a spider; the spiders' from EliseSpiderQCast / W / E
 local HUMAN = {}
 local SPIDER = {
-    Q = { name = "Venomous Bite", spell = "EliseSpiderQCast", cast = 0, kind = "target", range = 475, cd = 6,
+    Q = { name = "Venomous Bite", spell = "EliseSpiderQCast", cast = 0.25, kind = "target", range = 475, cd = 6,
           dv = { BaseDamage = { 20, 50, 80, 110, 140, 170, 200 }, MonsterCapDamage = { 45, 65, 85, 105, 125, 145, 165 }, APRatio = 0.03, TargetMissingHPDamage = 8, DashSpeed = 1150 },
           tip = "Spider Form: Elise leaps at an enemy, dealing {BaseDamage} plus {MissingPct} missing Health magic damage." },
     W = { name = "Skittering Frenzy", spell = "EliseSpiderW", cast = 0, kind = "self", cd = 6,

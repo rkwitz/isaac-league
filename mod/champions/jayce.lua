@@ -25,7 +25,7 @@ function JA.cannon(T) return JA.p(T).cannon == true end
 -- JayceAccelerationGate / JayceStanceGtH
 local HAMMER = {}
 local CANNON = {
-    Q = { name = "Shock Blast", spell = "JayceShockBlast", cast = 0.25, kind = "line", anim = "jayce_ranged_spell1",
+    Q = { name = "Shock Blast", spell = "JayceShockBlast", cast = 0.2143, kind = "line", anim = "jayce_ranged_spell1",
           range = JA.QC_RANGE, width = JA.QC_WIDTH, cd = 8, cost = { 55, 60, 65, 70, 75, 80 },
           dv = { BaseDamage = { 39, 80, 121, 162, 203, 244, 285 }, ADRatio = 1.3, EmpowerMultiplier = 1.4 },
           calc = {

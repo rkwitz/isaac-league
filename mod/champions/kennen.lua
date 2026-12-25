@@ -148,7 +148,7 @@ local kit = T.define("kennen", {
     R = {
         name = "Slicing Maelstrom", spell = "KennenShurikenStorm",
         kind = "self",
-        cd = 120, cast = 0.25, anim = "spell4", radius = 550,
+        cd = 120, cast = 0.25, castMove = 0, anim = "spell4", radius = 550,
         dv = { BaseDamage = { 0, 40, 80, 120, 160, 200, 240 }, APRatio = 0.25, DamageAmp = 0.1, KennenRTickRate = 0.5, KennenRDefenses = { 0, 25, 50, 75, 100, 125, 150 }, KennenRDuration = 3, MaxAmp = 0.5, MaxMarks = 3, MarkImmunity = 6 },
         calc = {
             PerTickDamageCalculated = function(T, v, c) return v("BaseDamage") + v("APRatio") * T.ap() end,

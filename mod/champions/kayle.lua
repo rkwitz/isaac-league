@@ -105,7 +105,7 @@ local kit = T.define("kayle", {
     W = {
         name = "Celestial Blessing", spell = "KayleW",
         kind = "self",
-        cd = 15, cost = { 70, 75, 80, 85, 90, 90 }, cast = 0.25, anim = "kayle_spell2",
+        cd = 15, cost = { 70, 75, 80, 85, 90, 90 }, cast = 0.25, castMove = 0, anim = "kayle_spell2",
         dv = { Heal = { 30, 55, 80, 105, 130, 155, 180 }, Haste = { 0.2, 0.24, 0.28, 0.32, 0.36, 0.4, 0.44 }, HasteDuration = 2 },
         calc = {
             TotalHeal = function(T, v, c) return v("Heal") + 0.25 * T.ap() end,
@@ -167,7 +167,7 @@ local kit = T.define("kayle", {
     R = {
         name = "Divine Judgment", spell = "KayleR",
         kind = "self",
-        cd = { 160, 160, 120, 80, 80, 80, 80 }, cost = { 100, 50, 0, 0, 0, 0 }, cast = 0.5, anim = "kayle_spell4",
+        cd = { 160, 160, 120, 80, 80, 80, 80 }, cost = { 100, 50, 0, 0, 0, 0 }, cast = 0.5, castMove = 0, anim = "kayle_spell4",
         vfx = { cast = "Kayle_R_Cas" },
         dv = { Damage = { 100, 200, 300, 400, 500, 600, 700 }, InvulnDuration = 2.5, AoERadius = { 675, 675, 675, 775, 775, 775, 775 } },
         calc = {

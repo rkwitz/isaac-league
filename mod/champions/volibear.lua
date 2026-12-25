@@ -189,7 +189,7 @@ local kit = T.define("volibear", {
     E = {
         name = "Sky Splitter", spell = "VolibearE",
         kind = "circle",
-        cd = 16, cost = 50, cast = 0.25, anim = "volibear_spell3", range = 1200, radius = 325,
+        cd = 16, cost = 50, cast = 0.25, castMove = 0, anim = "volibear_spell3", range = 1200, radius = 325,
         vfx = { cast = "Volibear_E_cas" },
         dv = { SlowAmount = 0.4, BaseDamage = { 50, 80, 110, 140, 170, 200, 230 }, PercentDamage = { 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16 }, ShieldAmount = 0.14, MonsterDamageCapBase = { 35, 150, 265, 380, 495, 610, 725 }, ShieldDuration = 3, APRatio = 0.7, ShieldAPRatio = 0.75, SlowDuration = 2 },
         calc = {

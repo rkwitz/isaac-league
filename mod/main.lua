@@ -4848,6 +4848,22 @@ function T.locked()
     local K_ = A.K
     return K_ ~= nil and (K_.cast ~= nil or K_.dash ~= nil or (K_.channel ~= nil and K_.channel.lock))
 end
+-- Held in place: like T.locked, except in a cast League lets him walk through (the spell's mCanMoveWhileChanneling:
+-- sp.castMove, T.windup's move, a locked channel's move = true). castMove is the seconds he stands still first.
+function T.rooted()
+    local K_ = A.K
+    if not K_ then return false end
+    local c, ch = K_.cast, K_.channel
+    return K_.dash ~= nil or (c ~= nil and (c.move == nil or c.t < c.move)) or (ch ~= nil and ch.lock and not ch.move)
+end
+-- The cast time of a spell that isn't started by T.cast: letting go of a charge, a recast (their own spells in League,
+-- with their own spellCastTime). o: key, seconds, move (as castMove), fn (what it does when the time is up). Cooldowns
+-- and costs belong before it: a room change drops the cast.
+function T.windup(o)
+    A.K.cast = { key = o.key, left = math.max(1, frames(o.seconds)), t = 0, move = o.move and frames(o.move), fn = o.fn }
+    S.swing = nil
+    if not o.move then S.moveTarget, S.path = nil, nil end
+end
 
 -- Casting: rank, cooldown, mana, target; then the cast time (locked in place, the clip playing), then fire
 function T.cast(key, player, aim)
@@ -4858,6 +4874,7 @@ function T.cast(key, player, aim)
     local rank = A.rank[key]
     -- def.ranks.free: keys castable before their first rank (Aphelios ranks stats, not abilities)
     if not sp or (rank == 0 and not (def.ranks and def.ranks.free and def.ranks.free[key])) or T.locked() then return false end
+    if def.hooks and def.hooks.noCast and def.hooks.noCast(T, key) then return false end   -- mid-charge (Comet Spear)
     if sp.recast and st.recast then return sp.recast(T, st.recast, player, aim) end
     if st.cd > 0 then return false end
     if sp.charges and (st.charges or 0) <= 0 then return false end
@@ -4892,8 +4909,8 @@ function T.cast(key, player, aim)
     local hooks = def.hooks or {}
     if hooks.onCast then hooks.onCast(T, ctx) end
     if (sp.cast or 0) > 0 then
-        K_.cast = { ctx = ctx, left = math.max(1, frames(sp.cast)) }
-        S.moveTarget, S.path = nil, nil
+        K_.cast = { key = key, ctx = ctx, left = math.max(1, frames(sp.cast)), t = 0, move = sp.castMove and frames(sp.castMove) }
+        if not sp.castMove then S.moveTarget, S.path = nil, nil end
     else
         fire(ctx)
     end
@@ -4908,6 +4925,8 @@ function T.attackSeconds(player)
     if k.attackInterval then interval = k.attackInterval(interval) end
     return interval / FPS
 end
+-- the wind-up of an attack right now, seconds (spells League times like an attack: Zeri's Burst Fire)
+function T.attackWindup(player) return T.attackSeconds(player) * (kit().windup or 0.3) end
 function T.resetAttack() S.attackCooldown = 0 end   -- League's attack reset from a recast (Riven's Broken Wings)
 function T.startCd(key)
     T.stopKeySounds(key, 3)   -- the charge or toggle is over: so are its sounds (not ones its own end just played)
@@ -4996,8 +5015,13 @@ local function tick(player)
     end
     local c = K_.cast
     if c then
-        c.left = c.left - 1
-        if c.left <= 0 then K_.cast = nil; S.sndKey = c.ctx.key; fire(c.ctx); S.sndKey = nil end
+        c.left, c.t = c.left - 1, c.t + 1
+        if c.left <= 0 then
+            K_.cast = nil
+            S.sndKey = c.key
+            if c.fn then c.fn(T) else fire(c.ctx) end
+            S.sndKey = nil
+        end
     end
     for name, b in pairs(K_.buffs) do
         b.left = b.left - 1
@@ -5189,7 +5213,7 @@ function T.define(key, def)
             if hooks.reset then hooks.reset(T, A.K) end
         end,
         busy = function() return T.locked() end,
-        locked = function() return T.locked() end,
+        locked = function() return T.rooted() end,
         dashing = function() return T.dashing() end,
         tick = tick, keys = keys, slots = slots, tooltips = tooltips, indicators = indicators,
         -- hooks.ranged: a kit whose attacks turn ranged and back (Kayle from level 6); it still gives attack.missile

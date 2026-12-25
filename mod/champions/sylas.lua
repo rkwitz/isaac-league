@@ -163,27 +163,29 @@ function SL.abduct(T, rc, player, aim)
     local ctx = { key = "E", sp = D.E, rank = r, player = player, aim = aim, from = player.Position, dir = dir }
     T.playAction("sylas_spell3_bhit_cast", 1, dir, true)
     T.play("sfx_Sylas_SylasE2_OnCast", 0.8)
-    T.play("sfx_Sylas_SylasE2_OnMissileCast", 0.7)
     T.vo("vo_Sylas_SylasE_cast3D", 0.4)
-    T.launch(ctx, { dir = dir, range = SL.E2_RANGE, speed = SL.E2_SPEED, width = 60, vfx = "Sylas_E_chain", height = 50,
-        onArrive = function(T, c, e)
-            if e.isGrid or not T.validTarget(e) then return end
-            T.stun(e, 0.5)
-            T.vfx("Sylas_E_Root", { follow = e, height = T.midHeight(e), track = 0.5 })
-            T.play("sfx_Sylas_SylasE2_hittarget", 0.8)
-            T.play("sfx_Sylas_SylasE3_cast", 0.7)
-            T.playAction("sylas_spell3_bdash", 1, T.dirTo(player.Position, e.Position), true)
-            local fx = T.vfx("Sylas_E_chain_move", { model = true, target = e, track = 2 })
-            T.dash(c, e.Position, SL.E2_PULL, { target = e, onEnd = function(T)
-                T.vfxStop(fx)
-                if not T.validTarget(e) then return end
-                T.playAction("sylas_spell3_bhit", 1, T.dirTo(player.Position, e.Position), true)
-                T.damage(player, e, T.calc(D.E, "Damage", r), "magic", true)
-                T.knockUp(e, D.E.dv.KnockUpDuration)
-                T.play("sfx_Sylas_SylasE3_hit", 0.9)
-                T.play("sfx_Sylas_SylasE2_hit", 0.7)
+    T.windup({ key = "E", seconds = 0.25, fn = function(T)   -- SylasE2's spellCastTime
+        T.play("sfx_Sylas_SylasE2_OnMissileCast", 0.7)
+        T.launch(ctx, { dir = dir, range = SL.E2_RANGE, speed = SL.E2_SPEED, width = 60, vfx = "Sylas_E_chain", height = 50,
+            onArrive = function(T, c, e)
+                if e.isGrid or not T.validTarget(e) then return end
+                T.stun(e, 0.5)
+                T.vfx("Sylas_E_Root", { follow = e, height = T.midHeight(e), track = 0.5 })
+                T.play("sfx_Sylas_SylasE2_hittarget", 0.8)
+                T.play("sfx_Sylas_SylasE3_cast", 0.7)
+                T.playAction("sylas_spell3_bdash", 1, T.dirTo(player.Position, e.Position), true)
+                local fx = T.vfx("Sylas_E_chain_move", { model = true, target = e, track = 2 })
+                T.dash(c, e.Position, SL.E2_PULL, { target = e, onEnd = function(T)
+                    T.vfxStop(fx)
+                    if not T.validTarget(e) then return end
+                    T.playAction("sylas_spell3_bhit", 1, T.dirTo(player.Position, e.Position), true)
+                    T.damage(player, e, T.calc(D.E, "Damage", r), "magic", true)
+                    T.knockUp(e, D.E.dv.KnockUpDuration)
+                    T.play("sfx_Sylas_SylasE3_hit", 0.9)
+                    T.play("sfx_Sylas_SylasE2_hit", 0.7)
+                end })
             end })
-        end })
+    end })
     return true
 end
 

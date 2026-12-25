@@ -43,57 +43,71 @@ function PT.qRelease(player)
     if not q then return end
     p.qHold = nil
     T.vfxStop(q.fx)
+    q.emp = p.mw >= 5   -- Mortal Will is taken (or gains its stack) on the release, not on the press
+    if q.emp then PT.consume() else PT.add(1) end
     local sp = D.Q
     local dir = (T.mouse() - player.Position):Normalized()
     if dir:Length() < 0.5 then dir = Vector(0, 1) end
     if q.f < T.frames(sp.dv.MinTimeHoldCast) then   -- tap: a thrust through everything in front
         T.playAction("pantheon_spell1_hit", 1, dir, true)
-        T.vfx(q.emp and "Pantheon_Q_Melee_Strike_Empowered" or "Pantheon_Q_Melee_Strike", { model = true, dir = dir })
         T.play(q.emp and "sfx_Pantheon_PantheonQTap_cast_empowered_lua" or "sfx_Pantheon_PantheonQTap_cast_lua", 0.9)
         T.vo("vo_Pantheon_PantheonQTap_cast3D", 0.4)
-        local any
-        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.TapRange), T.lu(sp.dv.TapWidth) / 2)) do
-            if not e.isGrid then
-                any = true
-                PT.qDamage(player, e, false, q.emp)
-                T.vfx(q.emp and "Pantheon_Q_Tap_Hit_Empowered" or "Pantheon_Q_Tap_Hit", { follow = e, height = T.midHeight(e), dir = dir })
-            end
-        end
-        if any then T.play(q.emp and "sfx_Pantheon_PantheonQTap_hit_empowered_vfx" or "sfx_Pantheon_PantheonQTap_hit_vfx", 0.9) end
         T.startCd("Q")
         local st = T.state().s.Q
         st.cd = math.floor(st.cd * (1 - sp.dv.TapCooldownRefund))
+        T.windup({ key = "Q", seconds = sp.dv.TapCastTime, fn = function(T)
+            T.vfx(q.emp and "Pantheon_Q_Melee_Strike_Empowered" or "Pantheon_Q_Melee_Strike", { model = true, dir = dir })
+            local any
+            local back = T.lu(sp.dv.TapBehind)
+            for _, e in ipairs(T.inLine(player.Position - dir * back, dir, T.lu(sp.dv.TapRange) + back, T.lu(sp.dv.TapWidth) / 2)) do
+                if not e.isGrid then
+                    any = true
+                    PT.qDamage(player, e, false, q.emp)
+                    T.vfx(q.emp and "Pantheon_Q_Tap_Hit_Empowered" or "Pantheon_Q_Tap_Hit", { follow = e, height = T.midHeight(e), dir = dir })
+                end
+            end
+            if any then T.play(q.emp and "sfx_Pantheon_PantheonQTap_hit_empowered_vfx" or "sfx_Pantheon_PantheonQTap_hit_vfx", 0.9) end
+        end })
     else                                             -- hold: hurl it, full damage to the first, DamageFalloff less after
         T.playAction("pantheon_spell1_longhit", 1, dir, true)
         T.play("sfx_Pantheon_PantheonQMissile_OnCast", 0.9)
-        T.play(q.emp and "sfx_Pantheon_PantheonQ_missilecast_empowered_lua" or "sfx_Pantheon_PantheonQMissile_missilecast_lua", 0.9)
         T.vo("vo_Pantheon_PantheonQMissile_cast3D", 0.4)
-        local ctx = { key = "Q", sp = sp, rank = math.max(1, T.rank("Q")), player = player, from = player.Position, dir = dir, hits = {} }
-        local n = 0
-        T.launch(ctx, { range = sp.dv.HoldRange, speed = sp.dv.HurlSpeed, width = sp.dv.HurlWidth, pierce = true, height = 80,
-            vfx = q.emp and "Pantheon_Q_update_missile_empowered" or "Pantheon_Q_update_missile",
-            spec = { onHit = function(T, c, e)
-                n = n + 1
-                PT.qDamage(player, e, true, q.emp, n == 1 and 1 or (1 - sp.dv.DamageFalloff))
-                local key = q.emp and (n == 1 and "Pantheon_Q_Throw_Empowered_First_tar" or "Pantheon_Q_Throw_Empowered_tar")
-                    or (n == 1 and "Pantheon_Q_Throw_Unempowered_First_tar" or "Pantheon_Q_tar")
-                T.vfx(key, { follow = e, height = T.midHeight(e), dir = dir })
-                T.play(q.emp and "sfx_Pantheon_PantheonQMissile_hit_empowered_vfx" or "sfx_Pantheon_PantheonQMissile_hit_vfx", 0.9)
-            end } })
         T.startCd("Q")
+        T.windup({ key = "Q", seconds = sp.dv.HurlCastTime, fn = function(T)
+            T.play(q.emp and "sfx_Pantheon_PantheonQ_missilecast_empowered_lua" or "sfx_Pantheon_PantheonQMissile_missilecast_lua", 0.9)
+            local ctx = { key = "Q", sp = sp, rank = math.max(1, T.rank("Q")), player = player, from = player.Position, dir = dir, hits = {} }
+            local n = 0
+            T.launch(ctx, { range = sp.dv.HoldRange, speed = sp.dv.HurlSpeed, width = sp.dv.HurlWidth, pierce = true, height = 80,
+                vfx = q.emp and "Pantheon_Q_update_missile_empowered" or "Pantheon_Q_update_missile",
+                spec = { onHit = function(T, c, e)
+                    n = n + 1
+                    PT.qDamage(player, e, true, q.emp, n == 1 and 1 or (1 - sp.dv.DamageFalloff))
+                    local key = q.emp and (n == 1 and "Pantheon_Q_Throw_Empowered_First_tar" or "Pantheon_Q_Throw_Empowered_tar")
+                        or (n == 1 and "Pantheon_Q_Throw_Unempowered_First_tar" or "Pantheon_Q_tar")
+                    T.vfx(key, { follow = e, height = T.midHeight(e), dir = dir })
+                    T.play(q.emp and "sfx_Pantheon_PantheonQMissile_hit_empowered_vfx" or "sfx_Pantheon_PantheonQMissile_hit_vfx", 0.9)
+                end } })
+            T.windup({ key = "Q", seconds = sp.dv.HurlLockout, fn = function() end })   -- mPostCastLockoutDeltaTime
+        end })
     end
 end
 -- Aegis Assault's slam: ShieldDamageCalc to the front; Mortal Will adds ResistsCalc armor/MR and SpeedAmount speed
 function PT.slam(player)
     local p = T.state().p
     local e_ = p.eCh
-    if not e_ then return end
-    p.eCh = nil
+    if not e_ or e_.slam then return end
+    e_.slam = true   -- he walks and still blocks through the slam's cast time
+    T.state().s.E.recast = nil
+    T.startCd("E")
+    T.playAction("pantheon_spell3_hit", 1, e_.dir, true)
+    T.play("sfx_Pantheon_PantheonEShieldSlam_OnCast", 0.9)
+    T.windup({ key = "E", seconds = D.E.dv.SlamCastTime, move = 0, fn = function() PT.slamHit(player, e_) end })
+end
+function PT.slamHit(player, e_)
+    T.state().p.eCh = nil
     local sp = D.E
     T.vfxStop(e_.fx)
-    T.playAction("pantheon_spell3_hit", 1, e_.dir, true)
     T.vfx("Pantheon_E_Shield_Bash_High_Light", { model = true, dir = e_.dir })
-    T.play("sfx_Pantheon_PantheonEShieldSlam_OnCast", 0.9)
     local any
     for _, e in ipairs(T.inCone(player.Position, e_.dir, sp.dv.ShieldSwipeRadius, sp.dv.SlamAngle)) do
         if not e.isGrid then
@@ -109,8 +123,6 @@ function PT.slam(player)
         T.buff("ESpeed", { ms = sp.dv.SpeedAmount, seconds = sp.dv.SpeedDuration })
         T.vfx("Pantheon_E_Resists", { model = true, track = sp.dv.ResistsDuration })
     end
-    T.state().s.E.recast = nil
-    T.startCd("E")
     T.recache()
 end
 
@@ -160,16 +172,17 @@ local kit = T.define("pantheon", {
         text = function(T) local n = T.state().p.mw; return n < 5 and tostring(n) or nil end,
         tip = "League's tooltip text (taken out of the history)",
     },
-    -- Comet Spear: press to start; let go within MinTimeHoldCast for a thrust (TapRange x TapWidth, every enemy,
-    -- TapCooldownRefund of the cooldown back), or hold and let go to hurl it (HoldRange, the first enemy full, the rest
+    -- Comet Spear: press to start; let go within MinTimeHoldCast for a thrust (from TapBehind behind him to TapRange,
+    -- every enemy, TapCooldownRefund of the cooldown back), or hold and let go to hurl it (HoldRange, the first enemy full, the rest
     -- DamageFalloff less). Below CritHealthThreshold it deals ExecuteDamageCalcModified. SelfSlow while held; held
-    -- MaxHold s it goes on cooldown with half the mana back. MonsterDamageMod off champions. Mortal Will: +EmpoweredDamageCalc.
+    -- MaxHold s it goes on cooldown with half the mana back. Both releases are spells of their own (PantheonQTap,
+    -- PantheonQMissile): he stands still for their 0.25 s spellCastTime, then they strike. MonsterDamageMod off champions. Mortal Will: +EmpoweredDamageCalc.
     Q = {
         name = "Comet Spear", spell = "PantheonQ",
         kind = "self", cdAfter = true,
         cd = { 11, 11, 10.25, 9.5, 8.75, 8, 8 }, cost = 25, cast = 0,
         dv = { HoldDamage = { 40, 70, 100, 130, 160, 190, 220 }, TapDamage = { 40, 70, 100, 130, 160, 190, 220 }, CritHealthThreshold = 0.2, HoldRange = 1200, DamageFalloff = 0.5, TapCooldownRefund = 0.6, HoldExecuteDamage = { 40, 85, 130, 175, 220, 265, 310 }, SelfSlow = 0.1, MinTimeHoldCast = 0.35, MonsterDamageMod = 0.8,
-               TapRange = 600, TapWidth = 110, HurlSpeed = 2700, HurlWidth = 55, MaxHold = 4 },
+               TapRange = 560, TapBehind = 40, TapWidth = 120, TapCastTime = 0.25, HurlCastTime = 0.25, HurlLockout = 0.1, HurlSpeed = 2700, HurlWidth = 55, MaxHold = 4 },
         calc = {
             HoldDamageCalc = function(T, v, c) return v("HoldDamage") + 1.15 * T.bonusAd() + 0.5 * T.ap() end,
             TapDamageCalc = function(T, v, c) return v("TapDamage") + 1.15 * T.bonusAd() end,
@@ -179,9 +192,10 @@ local kit = T.define("pantheon", {
         snd = { cast = false, mis = false, hit = false },
         fire = function(T, ctx)
             local p = T.state().p
-            p.qHold = { f = 0, emp = ctx.mw, cost = T.costOf(ctx.sp, ctx.rank) }
-            p.qHold.fx = T.vfx(ctx.mw and "Pantheon_Q_empowered_charging" or "Pantheon_Q_charging", { model = true, track = ctx.sp.dv.MaxHold })
-            T.play(ctx.mw and "sfx_Pantheon_PantheonQ_buffactivate_empowered_vfx" or "sfx_Pantheon_PantheonQ_buffactivate_vfx", 0.7)
+            p.qHold = { f = 0, cost = T.costOf(ctx.sp, ctx.rank) }
+            local mw = p.mw >= 5
+            p.qHold.fx = T.vfx(mw and "Pantheon_Q_empowered_charging" or "Pantheon_Q_charging", { model = true, track = ctx.sp.dv.MaxHold })
+            T.play(mw and "sfx_Pantheon_PantheonQ_buffactivate_empowered_vfx" or "sfx_Pantheon_PantheonQ_buffactivate_vfx", 0.7)
             T.recache()
         end,
         tip = "League's tooltip text (taken out of the history)",
@@ -227,7 +241,7 @@ local kit = T.define("pantheon", {
         name = "Aegis Assault", spell = "PantheonE",
         kind = "self", cdAfter = true,
         cd = { 22, 22, 21, 20, 19, 18, 18 }, cost = 80, cast = 0,
-        dv = { ShieldDuration = 1.5, AttacksPerSecond = 8, ShieldBaseDamage = { 5, 55, 105, 155, 205, 255, 305 }, SpearStrikesRadius = 525, ShieldSwipeRadius = 375, MinionDamageReduction = 0.5, RecastLockout = 0.3, SpeedDuration = 1.5, SpeedAmount = 0.6, ResistsDuration = 4, StrikeAngle = 60, SlamAngle = 120, BlockAngle = 180, SelfSlow = 0.5 },
+        dv = { ShieldDuration = 1.5, AttacksPerSecond = 8, ShieldBaseDamage = { 5, 55, 105, 155, 205, 255, 305 }, SpearStrikesRadius = 525, ShieldSwipeRadius = 375, MinionDamageReduction = 0.5, RecastLockout = 0.3, SlamCastTime = 0.25, SpeedDuration = 1.5, SpeedAmount = 0.6, ResistsDuration = 4, StrikeAngle = 60, SlamAngle = 120, BlockAngle = 180, SelfSlow = 0.5 },
         calc = {
             DamageCalc = function(T, v, c) return 1 * T.totalAd() end,
             ShieldDamageCalc = function(T, v, c) return v("ShieldBaseDamage") + 1.5 * T.bonusAd() end,
@@ -316,6 +330,7 @@ local kit = T.define("pantheon", {
         reset = function(T, K) K.p = { mw = 5 } end,
         onCast = function(T, ctx)
             local p = T.state().p
+            if ctx.key == "Q" then return end   -- PT.qRelease
             if ctx.key ~= "R" and p.mw >= 5 then ctx.mw = true; PT.consume()
             else PT.add(1) end
         end,
@@ -326,6 +341,7 @@ local kit = T.define("pantheon", {
             if p.qHold then return 1 - D.Q.dv.SelfSlow end
             return 1
         end,
+        noCast = function(T, key) local p = T.state().p; return p.qHold ~= nil or (p.eCh ~= nil and key ~= "E") end,
         noAttack = function(T) local p = T.state().p; return p.qHold ~= nil or p.eCh ~= nil end,
         modelScale = function(T) if T.state().p.rAir then return 0.02 end end,
         locomotion = function(T, moving)
@@ -385,7 +401,7 @@ local kit = T.define("pantheon", {
                 if not p.qHold then T.recache() end
             end
             local e_ = p.eCh
-            if e_ then
+            if e_ and not e_.slam then
                 e_.age, e_.tick, e_.left = e_.age + 1, e_.tick + 1, e_.left - 1
                 local st = T.state().s.E
                 st.recast = e_.age >= T.frames(D.E.dv.RecastLockout) and { left = e_.left + 1, text = "!" } or nil
@@ -408,6 +424,6 @@ local kit = T.define("pantheon", {
             end
             if p.wEmp then p.wEmp.left = p.wEmp.left - 1; if p.wEmp.left <= 0 then p.wEmp = nil end end
         end,
-        newRoom = function(T) local p = T.state().p; p.qHold = nil end,
+        newRoom = function(T) local p = T.state().p; p.qHold = nil; if p.eCh and p.eCh.slam then T.vfxStop(p.eCh.fx); p.eCh = nil end; T.recache() end,
     },
 }) D = kit.def

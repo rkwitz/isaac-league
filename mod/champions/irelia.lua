@@ -58,23 +58,25 @@ function IR.wRelease(player)
     local dmg = T.calc(sp, "MinDamageCalc", r) + (T.calc(sp, "MaxDamageCalc", r) - T.calc(sp, "MinDamageCalc", r)) * f
     p.wKeep = T.frames(0.5)   -- the reduction lingers half a second
     T.playAction(f >= 1 and "irelia_spell2_3" or "irelia_spell2_2", 1, dir, true)
-    T.vfx(f >= 1 and "Irelia_W_Swipe_Empowered" or "Irelia_W_Swipe", { model = true, dir = dir })
     T.play("sfx_Irelia_IreliaW2_OnCast", 1)
     T.vo("vo_Irelia_IreliaW2_cast3D", 0.4)
-    local ctx = { key = "W", sp = sp, rank = r, player = player }
-    local any
-    for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.Length), T.lu(sp.dv.Width) / 2)) do
-        if not e.isGrid then
-            any = true
-            T.damage(player, e, dmg, "physical")
-            T.vfx("Irelia_W_Hit", { follow = e, height = T.midHeight(e) })
-            IR.spellHits(ctx, e)
-        end
-    end
-    if any then T.play("sfx_Irelia_IreliaW2_hit", 0.9) end
     if p.pPaused then p.pLeft = math.max(p.pLeft, T.frames(1)); p.pPaused = nil end
     T.startCd("W")
     T.recache()
+    T.windup({ key = "W", seconds = 0.25, fn = function(T)   -- IreliaW2's spellCastTime
+        T.vfx(f >= 1 and "Irelia_W_Swipe_Empowered" or "Irelia_W_Swipe", { model = true, dir = dir })
+        local ctx = { key = "W", sp = sp, rank = r, player = player }
+        local any
+        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(sp.dv.Length), T.lu(sp.dv.Width) / 2)) do
+            if not e.isGrid then
+                any = true
+                T.damage(player, e, dmg, "physical")
+                T.vfx("Irelia_W_Hit", { follow = e, height = T.midHeight(e) })
+                IR.spellHits(ctx, e)
+            end
+        end
+        if any then T.play("sfx_Irelia_IreliaW2_hit", 0.9) end
+    end })
 end
 -- Flawless Duet's second blade lands: the two fly together over CONVERGE s; everyone on the line between them
 -- (140 wide) is Stunned, takes TotalDamage magic and (champions) turns Unsteady
@@ -279,6 +281,7 @@ local kit = T.define("irelia", {
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, pLeft = 0, unsteady = {} } end,
         asBonus = function(T) local p = T.state().p; return p.stacks * T.calc(D.passive, "SingleStackAS", 1) / 100 end,
+        noCast = function(T) return T.state().p.wHold ~= nil end,
         noAttack = function(T) return T.state().p.wHold ~= nil end,
         speedMult = function(T) if T.state().p.wHold then return 0 end return 1 end,
         locomotion = function(T, moving) if T.state().p.wHold then return "irelia_spell2", 324.7 end end,

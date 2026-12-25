@@ -205,7 +205,7 @@ local kit = T.define("seraphine", {
     W = {
         name = "Surround Sound", spell = "SeraphineW",
         kind = "self",
-        cd = 22, cost = { 70, 75, 80, 85, 90, 90 }, cast = 0.25, anim = "seraphin_spell2",
+        cd = 22, cost = { 70, 75, 80, 85, 90, 90 }, cast = 0.25, castMove = 0, anim = "seraphin_spell2",
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Seraphine_SeraphineWCast_cast3D",
         dv = { ShieldDuration = 2.5, ShieldStrength = { 40, 60, 80, 100, 120, 140, 160 }, ShieldAPRatio = 0.2, WMSBonus = 0.2, WMSBonusAPRatio = 0.0002, HasteValueForAllies = 0.4, WMissingHPBase = { 6, 8, 10, 12, 14, 16, 18 }, WHealSplitDelay = 2.5, ShieldAmpForSeraphine = 1 },
@@ -226,7 +226,7 @@ local kit = T.define("seraphine", {
     E = {
         name = "Beat Drop", spell = "SeraphineE",
         kind = "custom",
-        cd = { 11, 11, 10.5, 10, 9.5, 9, 9 }, cost = 60, cast = 0.25, anim = "seraphin_spell3", range = SE.E_RANGE, width = SE.E_W,
+        cd = { 11, 11, 10.5, 10, 9.5, 9, 9 }, cost = 60, cast = 0.25, castMove = 0, anim = "seraphin_spell3", range = SE.E_RANGE, width = SE.E_W,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Seraphine_SeraphineECast_cast3D",
         dv = { BaseDamage = { 40, 70, 100, 130, 160, 190, 220 }, APRatio = 0.5, SlowValue = 99, SlowDuration = { 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6 }, MinionDamageMod = 0.7 },

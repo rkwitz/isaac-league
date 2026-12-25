@@ -97,8 +97,9 @@ function SW.endR(T, player)
     T.startCd("R")
 end
 
-function SW.flare(T, player)
-    local r, sp = T.state().p.r, D.R
+function SW.flare(T, player, r)
+    local sp = D.R
+    r = r or T.state().p.r
     r.flareCd = T.frames(sp.dv.DemonflareCooldownTooltip)
     T.vfx("Swain_R_Nova_Explode", { model = true })
     T.play("sfx_Swain_SwainRSoulBurn_buffcast", 0.9)
@@ -342,7 +343,9 @@ local kit = T.define("swain", {
             local r = T.state().p.r
             if not r or r.flareWait > 0 or r.flareCd > 0 or T.locked() then return false end
             T.playAction("swain_demonland", 1, nil, true)
-            SW.flare(T, player)
+            r.flareCd = T.frames(D.R.dv.DemonflareCooldownTooltip)
+            -- SwainRSoulFlare's spellCastTime; he walks through it
+            T.windup({ key = "R", seconds = 0.25, move = 0, fn = function(T) SW.flare(T, player, r) end })
             return true
         end,
         tip = "League's tooltip text (taken out of the history)",

@@ -294,7 +294,7 @@ HW.SUB = {
     -- Fleeting Current: a current 1200 long and 300 wide for AreaDuration; inside it he's MoveSpeed faster
     WQ = {
         name = "Fleeting Current", spell = "HweiWQ", subject = "W", painting = true,
-        kind = "custom", cdT = WCD, costT = WCOST, cast = 0.25, anim = "spell2q_torunfast", range = 1200,
+        kind = "custom", cdT = WCD, costT = WCOST, cast = 0.25, castMove = 0, anim = "spell2q_torunfast", range = 1200,
         snd = { cast = "sfx_Hwei_HweiWQ_OnCast", mis = false, hit = false },
         vo = "vo_Hwei_HweiWQ_cast3D", voChance = 0.3,
         dv = { BaseMoveSpeed = { 27.5, 30, 32.5, 35, 37.5, 40, 42.5 }, AreaWidth = 300, AreaDuration = { 3.5, 4, 4.5, 5, 5.5, 6, 6.5 } },

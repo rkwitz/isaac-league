@@ -240,7 +240,7 @@ local kit = T.define("milio", {
     R = {
         name = "Breath of Life", spell = "MilioR",
         kind = "self",
-        cd = { 160, 160, 145, 130, 70, 40, 10 }, cost = { 100, 100, 100, 0, 0, 0 }, cast = 0.713, anim = "spell4",
+        cd = { 160, 160, 145, 130, 70, 40, 10 }, cost = { 100, 100, 100, 0, 0, 0 }, cast = 0.713, castMove = 0, anim = "spell4",
         snd = { cast = "sfx_Milio_MilioR_OnCast", mis = false, hit = false },
         vfx = { cast = "Milio_R_Cast" },
         vo = "vo_Milio_MilioR_cast3D", voChance = 0.6,

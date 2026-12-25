@@ -162,7 +162,7 @@ local kit = T.define("lillia", {
     Q = {
         name = "Blooming Blows", spell = "LilliaQ",
         kind = "self",
-        cd = { 4, 6, 5.5, 5, 4.5, 4, 4 }, cost = 65, cast = 0, anim = "lillia_spell1", radius = 485,
+        cd = { 4, 6, 5.5, 5, 4.5, 4, 4 }, cost = 65, cast = 0.25, castMove = 0, anim = "lillia_spell1", radius = 485,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Lillia_LilliaQ_cast3D",
         dv = { MinimumRadius = 225, MaximumRadius = 485, FlatDamageBase = { 25, 35, 45, 55, 65, 75, 85 }, FlatDamageTrue = { 25, 35, 45, 55, 65, 75, 85 }, MinionDamageMod = 1, PranceDuration = 6.5, PranceMaxStacks = 4, PranceFalloffTime = 1, PranceBonusPerStack = { 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08 }, APRatio = 0.35 },
@@ -274,7 +274,7 @@ local kit = T.define("lillia", {
     R = {
         name = "Lilting Lullaby", spell = "LilliaR",
         kind = "self",
-        cd = { 150, 150, 130, 110, 110, 110, 110 }, cost = 50, cast = 0.4, anim = "lillia_spell4",
+        cd = { 150, 150, 130, 110, 110, 110, 110 }, cost = 50, cast = 0.4, castMove = 0, anim = "lillia_spell4",
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Lillia_LilliaR_cast3D", voChance = 1,
         canCast = function(T) for _ in pairs(T.state().p.dust) do return true end return false end,

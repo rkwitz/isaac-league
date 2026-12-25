@@ -142,7 +142,7 @@ function TK.target(T, player, aim)
     end
     return best
 end
-function TK.devour(T, player, e, rank)
+function TK.devour(T, player, e, rank, shown)   -- shown: the cast already plays the clip
     local p, sp = TK.p(T), D.R
     TK.consume(T, e)
     p.r = { e = e, rank = rank, t = 0, coll = e.EntityCollisionClass,
@@ -154,7 +154,7 @@ function TK.devour(T, player, e, rank)
     T.state().s.R.recast = { left = T.frames(sp.dv.EnemyDuration), text = "R", rank = rank,
         onExpire = function(T, rc) TK.spit(T, T.player(), nil) end }
     T.startCd("R")
-    T.playAction("tahmkench_spell4_short", 1, nil, false)
+    if not shown then T.playAction("tahmkench_spell4_short", 1, nil, false) end
     T.play("sfx_TahmKench_TahmKenchRTargetEnemy_buffactivate", 1)
 end
 function TK.spit(T, player, aim)
@@ -308,7 +308,7 @@ local kit = T.define("tahmkench", {
     R = {
         name = "Devour", spell = "TahmKenchRWrapper",
         kind = "custom", cdAfter = true,
-        cd = { 140, 120, 100, 80, 60, 40, 20 }, cost = 100, cast = 0, range = TK.R_RANGE,
+        cd = { 140, 120, 100, 80, 60, 40, 20 }, cost = 100, cast = 0.25, anim = "tahmkench_spell4_short", range = TK.R_RANGE,
         snd = { cast = "sfx_TahmKench_TahmKenchR_OnCast", mis = false, hit = false },
         vfx = { cast = "TahmKench_R_Cas" },
         dv = { EnemyDuration = 3, BaseDamage = { -50, 100, 250, 400, 550, 700, 850 }, AllyDuration = 3, BaseShield = { 500, 650, 800, 950, 1100, 1250, 1400 }, SlowAmount = 0.4, BasePercentHPDamage = 0.15, DataCooldown = { 140, 120, 100, 80, 60, 40, 20 }, DataManaCost = 100, SpitOutRangeAlly = 300, SpitOutRangeEnemy = 300, CastTime = 0.25, MinimumAllyDuration = 1, AllySpeedAmount = 0.6, ShieldDecayPerSecond = 200 },
@@ -327,7 +327,7 @@ local kit = T.define("tahmkench", {
         fire = function(T, ctx)
             local t = ctx.target
             if not TK.canDevour(T, t) then T.startCd("R"); return end
-            TK.devour(T, ctx.player, t, ctx.rank)
+            TK.devour(T, ctx.player, t, ctx.rank, true)
         end,
         recast = function(T, rc, player, aim)
             local r = TK.p(T).r

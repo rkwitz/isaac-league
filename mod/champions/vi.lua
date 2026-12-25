@@ -266,6 +266,7 @@ local kit = T.define("vi", {
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, dents = {} } end,
         speedMult = function(T) return T.state().p.q and (1 - D.Q.dv.SelfSlow / 100) or 1 end,
+        noCast = function(T) return T.state().p.q ~= nil end,
         noAttack = function(T) return T.state().p.q ~= nil end,
         onAutoHit = function(T, player, t) VI.dent(T, player, t) end,
         onSpellHit = function(T, ctx, e)

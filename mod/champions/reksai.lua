@@ -347,8 +347,11 @@ local kit = T.define("reksai", {
             DashSpeed = function(T, v, c) return v("DashSpeedBase") + v("DashSpeedMod") * T.ms() end,
         },
         canCast = function(T, ctx)
+            local sp = ctx.sp
+            sp.cast, sp.anim = 0, nil   -- Tunnel; Furious Bite has RekSaiE's 0.25 s
             if RK.p(T).burrowed then return true end
-            ctx.target = T.targetAt(ctx.player, ctx.aim, ctx.sp.range)
+            sp.cast, sp.anim = 0.25, "reksai_spell3"
+            ctx.target = T.targetAt(ctx.player, ctx.aim, sp.range)
             if not ctx.target then return false end
             ctx.dir = T.dirTo(ctx.player.Position, ctx.target.Position)
             return true
@@ -367,8 +370,8 @@ local kit = T.define("reksai", {
             end
             RK.setCd(T, "E", "u", T.val(sp.cd, ctx.rank))
             local t = ctx.target
+            if not T.validTarget(t) then return end
             local full = p.fury >= RK.MAX
-            T.playAction("reksai_spell3", 1, ctx.dir, false)
             T.vfx("Reksai_E_bite_cas", { model = true, dir = ctx.dir })
             T.play("sfx_Reksai_ReksaiE_OnCast", 0.8)
             T.vo("vo_Reksai_RekSaiE_cast3D", 0.4)

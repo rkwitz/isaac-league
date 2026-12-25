@@ -129,7 +129,7 @@ local kit = T.define("riven", {
     W = {
         name = "Ki Burst", spell = "RivenMartyr",
         kind = "self",
-        cd = { 12, 11, 10, 9, 8, 7, 7 }, cast = 0, anim = "riven_spell2",
+        cd = { 12, 11, 10, 9, 8, 7, 7 }, cast = 0.267, anim = "riven_spell2",
         dv = { StunDuration = 0.75, BaseDamage = { 30, 65, 95, 125, 155, 185, 215 } },
         calc = {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 1 * T.bonusAd() end,
@@ -213,7 +213,6 @@ local kit = T.define("riven", {
             RV.charge(T)
             T.playAction("riven_spell4b", 1, dir, false)
             T.play("sfx_Riven_RivenIzunaBlade_OnCast", 0.9)
-            T.play("sfx_Riven_RivenLightsaberMissile_missilelaunch", 0.8)
             T.vo("vo_Riven_RivenIzunaBlade_cast3D", 0.6)
             local spec = {
                 dmg = function(T, rank, c, e)
@@ -230,11 +229,14 @@ local kit = T.define("riven", {
                     T.play(champ and "sfx_Riven_RivenLightsaberMissile_hit_champ" or "sfx_Riven_RivenLightsaberMissile_hit_reg", 0.8)
                 end,
             }
-            for i, a in ipairs({ -RV.R_SPREAD, 0, RV.R_SPREAD }) do
-                T.launch(ctx, { dir = dir:Rotated(a), range = RV.R_SLASH_RANGE, speed = RV.R_SLASH_SPEED, width = RV.R_SLASH_WIDTH,
-                    pierce = true, vfx = ({ "Riven_R_Mis_Left", "Riven_R_Mis_Middle", "Riven_R_Mis_Right" })[i], height = 60, spec = spec })
-            end
             T.endBuff("R")
+            T.windup({ key = "R", seconds = 0.25, fn = function(T)   -- RivenIzunaBlade's mCastTime
+                T.play("sfx_Riven_RivenLightsaberMissile_missilelaunch", 0.8)
+                for i, a in ipairs({ -RV.R_SPREAD, 0, RV.R_SPREAD }) do
+                    T.launch(ctx, { dir = dir:Rotated(a), range = RV.R_SLASH_RANGE, speed = RV.R_SLASH_SPEED, width = RV.R_SLASH_WIDTH,
+                        pierce = true, vfx = ({ "Riven_R_Mis_Left", "Riven_R_Mis_Middle", "Riven_R_Mis_Right" })[i], height = 60, spec = spec })
+                end
+            end })
             return true
         end,
         tip = "League's tooltip text (taken out of the history)",

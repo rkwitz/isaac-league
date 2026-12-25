@@ -96,32 +96,35 @@ function SK.qEnd(T, quiet)
         T.play("sfx_Skarner_SkarnerQ_buffdeactivate", 0.6)
     end
 end
-function SK.throw(T, player, dir)
+function SK.throw(T, player, dir, now)   -- now: no cast time of its own (Impale's lets it go)
     local p, sp = SK.p(T), D.Q
     local q = p.q
     if not q then return end
     SK.qEnd(T, true)
     T.playAction("spell1_toss_to_idle", 1, dir, true)
     T.play("sfx_SkarnerQRockThrow_OnCast", 0.9)
-    T.play("sfx_Skarner_SkarnerQThrow_missilelaunch", 0.8)
-    local ctx = { player = player, rank = q.rank, sp = sp, key = "Q", hits = {}, dir = dir }
-    local cap = SK.Q_THROW_CAP[math.max(1, math.min(5, q.rank))] + 0.9 * T.bonusAd() + sp.dv.BonusHealthRatio * T.bonusHp()
-    local m = T.launch(ctx, { dir = dir, range = SK.Q_THROW_RANGE, speed = SK.Q_THROW_SPEED, width = SK.Q_THROW_W, height = 60,
-        vfx = "Skarner_P_Rock_2",
-        onArrive = function(T, c, t)
-            T.vfx("Skarner_Q_Mis_AOE", { pos = t.Position })
-            T.play("sfx_Skarner_SkarnerQThrow_hit", 0.9)
-            for _, e in ipairs(T.enemiesNear(t.Position, T.lu(sp.dv.AttackRadius))) do
-                if not e.isGrid and T.validTarget(e) then
-                    T.damage(player, e, T.calc(sp, "AbilityDamage", c.rank), "physical", true)
-                    T.maxHpDamage(player, e, sp.dv.MaxHPPercent, "physical", cap)
-                    T.slow(e, sp.dv.SlowPercent, sp.dv.SlowDuration)
-                    SK.quake(T, player, e)
-                    T.vfx("Skarner_Q_Mis_AOE_tar_01", { follow = e, height = T.midHeight(e) })
+    local function go(T)
+        T.play("sfx_Skarner_SkarnerQThrow_missilelaunch", 0.8)
+        local ctx = { player = player, rank = q.rank, sp = sp, key = "Q", hits = {}, dir = dir }
+        local cap = SK.Q_THROW_CAP[math.max(1, math.min(5, q.rank))] + 0.9 * T.bonusAd() + sp.dv.BonusHealthRatio * T.bonusHp()
+        local m = T.launch(ctx, { dir = dir, range = SK.Q_THROW_RANGE, speed = SK.Q_THROW_SPEED, width = SK.Q_THROW_W, height = 60,
+            vfx = "Skarner_P_Rock_2",
+            onArrive = function(T, c, t)
+                T.vfx("Skarner_Q_Mis_AOE", { pos = t.Position })
+                T.play("sfx_Skarner_SkarnerQThrow_hit", 0.9)
+                for _, e in ipairs(T.enemiesNear(t.Position, T.lu(sp.dv.AttackRadius))) do
+                    if not e.isGrid and T.validTarget(e) then
+                        T.damage(player, e, T.calc(sp, "AbilityDamage", c.rank), "physical", true)
+                        T.maxHpDamage(player, e, sp.dv.MaxHPPercent, "physical", cap)
+                        T.slow(e, sp.dv.SlowPercent, sp.dv.SlowDuration)
+                        SK.quake(T, player, e)
+                        T.vfx("Skarner_Q_Mis_AOE_tar_01", { follow = e, height = T.midHeight(e) })
+                    end
                 end
-            end
-        end })
-    m.onEnd = function(T, c, pos) T.vfx("Skarner_Q_Rock_Fizzle", { pos = pos }) end
+            end })
+        m.onEnd = function(T, c, pos) T.vfx("Skarner_Q_Rock_Fizzle", { pos = pos }) end
+    end
+    if now then go(T) else T.windup({ key = "Q", seconds = 0.25, fn = go }) end   -- SkarnerQRockThrow's mCastTime
 end
 
 -- Ixtal's Impact: a charge over terrain, speeding up from InitialSpeed by Acceleration every 0.25 s, turning toward
@@ -219,7 +222,7 @@ end
 -- (champions first) are suppressed and carried HoldDistance ahead for 1.5 s, then dropped DropDistance on
 function SK.impale(T, ctx)
     local p, sp, player = SK.p(T), D.R, ctx.player
-    if p.q then SK.throw(T, player, ctx.dir) end   -- Upheaval first
+    if p.q then SK.throw(T, player, ctx.dir, true) end   -- Upheaval first
     local hit = {}
     local from = player.Position + ctx.dir * T.lu(SK.R_FROM)
     local len = T.lu(sp.range - SK.R_FROM)
@@ -369,7 +372,7 @@ local kit = T.define("skarner", {
     W = {
         name = "Seismic Bastion", spell = "SkarnerW",
         kind = "custom",
-        cd = { 10, 10, 9, 8, 7, 6, 6 }, cost = { 60, 65, 70, 75, 80, 80 }, cast = 0.3, anim = "spell2", range = SK.W_RADIUS,
+        cd = { 10, 10, 9, 8, 7, 6, 6 }, cost = { 60, 65, 70, 75, 80, 80 }, cast = 0.3, castMove = 0, anim = "spell2", range = SK.W_RADIUS,
         snd = { cast = "sfx_Skarner_SkarnerW_OnCast", mis = false, hit = false },
         dv = { BaseDamage = { 30, 50, 70, 90, 110, 130, 150 }, DamageAPRatio = 0.8, InitialShieldRatio = 0.08, ShieldDuration = 2.5, SlowEffect = -0.2, SlowDuration = 1 },
         calc = {

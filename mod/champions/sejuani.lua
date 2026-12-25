@@ -164,7 +164,7 @@ local kit = T.define("sejuani", {
     W = {
         name = "Winter's Wrath", spell = "SejuaniW",
         kind = "cone",
-        cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = 60, cast = 0.25, anim = "sejuani_spell2_a_0", range = SE.W_RANGE, width = 130, angle = SE.W_ANGLE,
+        cd = { 10, 9, 8, 7, 6, 5, 5 }, cost = 60, cast = 0.25, castMove = 0, anim = "sejuani_spell2_a_0", range = SE.W_RANGE, width = 130, angle = SE.W_ANGLE,
         vfx = { hit = "Sejuani_Temp_W_tar" },
         dv = { SlowAmount = 0.75, SlowDuration = 0.25, BaseDamageOne = { -5, 5, 15, 25, 35, 45, 55 }, BaseDamageTwo = { -15, 5, 25, 45, 65, 85, 105 }, APRatioOne = 0.3, APRatioTwo = 0.6, HPRatioOne = 0.04, HPRatioTwo = 0.08, Effect2Amount = 0.75 },
         calc = {
@@ -187,7 +187,7 @@ local kit = T.define("sejuani", {
             end
             local lash = { ctx = { key = "W", sp = sp, rank = ctx.rank, player = player, aim = ctx.aim, dir = ctx.dir, hits = {} } }
             local trail = T.vfx("Sejuani_W_trail", { model = true, track = SE.W_LASH + 0.3 })
-            T.channel({ key = "W", seconds = SE.W_LASH, anim = "sejuani_spell2_b_0", once = true, lock = true, onEnd = function(T, ch, reason)
+            T.channel({ key = "W", seconds = SE.W_LASH, anim = "sejuani_spell2_b_0", once = true, lock = true, move = true, onEnd = function(T, ch, reason)
                 T.vfxStop(trail)
                 if reason then return end
                 local c = lash.ctx

@@ -175,7 +175,7 @@ local kit = T.define("jax", {
     R = {
         name = "Grandmaster-at-Arms", spell = "JaxR",
         kind = "self",
-        cd = { 110, 110, 100, 90, 8, 7, 7 }, cost = 100, cast = 0.25, anim = "spell4_test", radius = 375,
+        cd = { 110, 110, 100, 90, 8, 7, 7 }, cost = 100, cast = 0.25, castMove = 0, anim = "spell4_test", radius = 375,
         vfx = { cast = "Jax_R_cas" },
         dv = { Duration = 8, PassiveBaseDamage = { 20, 75, 130, 185, 240, 295, 350 }, PassiveFallOffTime = 2.5, BaseResists = { 30, 45, 60, 75, 90, 105, 120 }, ResistsPerExtraTarget = { 15, 20, 25, 30, 35, 40, 45 }, MRMult = 0.6, SwingDamageBase = { 25, 100, 175, 250, 325, 400, 475 }, AoESize = 375, StructureMod = 0.5 },
         calc = {

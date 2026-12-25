@@ -14,6 +14,7 @@ AP.ASSEMBLE, AP.ASSEMBLE_QCD = 1, 1.5   -- wiki: Alune takes 1 s; the new weapon
 AP.QCD = { calibrum = { 10, 8 }, severum = { 10, 8 }, gravitum = { 12, 10 }, infernum = { 8, 5 }, crescendum = { 9, 6 } }   -- wiki, by level
 AP.Q_LEVEL = 2                       -- the tooltip: the weapon's ability unlocks at level 2
 AP.RUN = 345.3                       -- the run clips are the same length; one speed for all five
+AP.Q_CAST = { calibrum = 0.35, severum = 0, infernum = 0.4, gravitum = 0.25, crescendum = 0.25 }   -- each weapon's spellCastTime
 AP.MOONSHOT = { range = 1450, speed = 1850, width = 60 }
 AP.ONSLAUGHT_R = 550                 -- wiki
 AP.DUSKWAVE = { range = 650, angle = 40, delay = 0.25 }   -- wiki
@@ -470,6 +471,7 @@ local kit = T.define("aphelios", {
             local w = p.main
             ctx.weapon = w
             local q = AP.p(T).qcd[w] or 0
+            ctx.sp.cast = AP.Q_CAST[w] or 0.25
             return q <= 0
         end,
         fire = function(T, ctx)

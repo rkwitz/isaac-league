@@ -314,7 +314,7 @@ local kit = T.define("gwen", {
     R = {
         name = "Needlework", spell = "GwenR",
         kind = "custom", cdAfter = true,
-        cd = { 10, 120, 100, 80, 80, 80, 80 }, cost = 100, cast = 0.25, anim = "spell4", range = GW.R_RANGE,
+        cd = { 10, 120, 100, 80, 80, 80, 80 }, cost = 100, cast = 0.25, castMove = 0, anim = "spell4", range = GW.R_RANGE,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Gwen_GwenR_cast3D", voChance = 1,
         dv = { DebuffDuration = 1.5, SlowAmount = 0.15, BaseDamage = { 10, 30, 50, 70, 90, 110, 130 }, InitialSlow = { -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9 }, SubsequentSlow = { -0.1, -0.15, -0.2, -0.25, -0.3, -0.35, -0.4 }, LockoutTime = 1 },

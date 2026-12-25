@@ -221,7 +221,7 @@ local kit = T.define("akali", {
     W = {
         name = "Twilight Shroud", spell = "AkaliW",
         kind = "self",
-        cd = { 20, 20, 19, 18, 17, 16, 16 }, cast = 0.25, anim = "akali_base_spell2", range = 250,
+        cd = { 20, 20, 19, 18, 17, 16, 16 }, cast = 0.25, castMove = 0, anim = "akali_base_spell2", range = 250,
         vfx = { cast = "Akali_W_Cas" },
         dv = { MovementSpeed = { 25, 30, 35, 40, 45, 50, 55 }, EnergyRestore = 100, BaseDuration = { 4.5, 5, 5.5, 6, 6.5, 7, 7.5 }, MaxDuration = { 6.5, 7, 7.5, 8, 8.5, 9, 9.5 }, CloudRadius = 140, MovementSpeedDuration = 2, CherryBonusHaste = 30, Effect1Amount = 140, Effect2Amount = 4, Effect4Amount = 250, Effect5Amount = { 60, 60, 65, 70, 75, 80, 80 }, Effect6Amount = { 0.2, 0.3, 0.35, 0.4, 0.45, 0.5, 0.45 }, Effect7Amount = 1, Effect9Amount = { 5, 5, 5.5, 6, 6.5, 7, 7.5 } },
         snd = { cast = "sfx_Akali_AkaliW_OnCastSelf", mis = false, hit = false },

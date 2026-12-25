@@ -160,8 +160,10 @@ function NF.recastQ(T, rc, player, aim)
     local ctx = { key = "Q", sp = D.Q, rank = T.rank("Q"), player = player, aim = aim, dir = d:Length() > 1 and d:Normalized() or Vector(1, 0) }
     T.playAction("spell1_idle", 1, ctx.dir, true)
     T.play("sfx_Naafiri_NaafiriQRecast_OnCast", 0.6)
-    NF.daggers(T, ctx, true)
-    NF.afterAbility(T)
+    T.windup({ key = "Q", seconds = 0.25, fn = function(T)   -- NaafiriQRecast's mCastTime
+        NF.daggers(T, ctx, true)
+        NF.afterAbility(T)
+    end })
     return true
 end
 -- the pack leaps at the dagger's first enemy (LeapSpeed)
@@ -201,16 +203,18 @@ function NF.call(T, ctx)
     local sec = D.W.dv.Duration
     p.untarget = T.frames(D.W.dv.UntargetableDuration)
     NF.recall(T, NF.W_PACK_GONE)
-    T.buff("hunt", { ad = T.calc(D.W, "BonusAD", ctx.rank), ms = T.val(D.W.dv.MoveSpeedAmount, ctx.rank), seconds = sec, onEnd = function()
-        T.play("sfx_Naafiri_NaafiriR_OnBuffDeactivate", 0.5)
-    end })
-    T.vfx("Naafiri_R_Transform", { model = true })
-    T.vfx("Naafiri_R_Buff", { model = true, track = sec })
-    T.vfx("Naafiri_R_Movespeed", { model = true, track = sec })
-    T.play("sfx_Naafiri_NaafiriR_cast", 0.8)
-    T.vo("vo_Naafiri_NaafiriW_cast3D", 0.5)
     p.extraIn = T.frames(NF.W_SPAWN_AT)
     p.extraFor = sec - NF.W_SPAWN_AT
+    T.play("sfx_Naafiri_NaafiriR_cast", 0.8)
+    T.vo("vo_Naafiri_NaafiriW_cast3D", 0.5)
+    T.windup({ key = "W", seconds = 0.75, move = 0, fn = function(T)   -- NaafiriR's mCastTime; she walks through it
+        T.buff("hunt", { ad = T.calc(D.W, "BonusAD", ctx.rank), ms = T.val(D.W.dv.MoveSpeedAmount, ctx.rank), seconds = sec, onEnd = function()
+            T.play("sfx_Naafiri_NaafiriR_OnBuffDeactivate", 0.5)
+        end })
+        T.vfx("Naafiri_R_Transform", { model = true })
+        T.vfx("Naafiri_R_Buff", { model = true, track = sec })
+        T.vfx("Naafiri_R_Movespeed", { model = true, track = sec })
+    end })
 end
 function NF.callTick(T, player)
     local p = NF.p(T)

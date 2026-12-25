@@ -153,7 +153,7 @@ local kit = T.define("vex", {
     W = {
         name = "Personal Space", spell = "VexW",
         kind = "self",
-        cd = { 17, 16, 15, 14, 13, 12, 11 }, cost = 75, cast = 0.25, anim = "spell2", radius = 475,
+        cd = { 17, 16, 15, 14, 13, 12, 11 }, cost = 75, cast = 0.25, castMove = 0, anim = "spell2", radius = 475,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Vex_VexW_cast3D",
         dv = { ShieldAmount = { 25, 50, 75, 100, 125, 150, 175 }, BaseDamage = { 40, 80, 120, 160, 200, 240, 280 }, ShieldDuration = 2.5, AOERadius = 475, BonusAOERadiusVsDashes = 75, DamageAPRatio = 0.3 },

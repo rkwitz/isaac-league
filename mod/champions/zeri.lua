@@ -220,20 +220,23 @@ local kit = T.define("zeri", {
             ctx.ult, ctx.special = p.r > 0, p.e > 0
             if ctx.ult then T.playAction("spell1_ult", 1, ctx.dir, true) end
             T.play("sfx_Zeri_ZeriQ_OnCast", 0.7)
-            T.play(ctx.special and (ctx.ult and "sfx_Zeri_ZeriQMisEmpoweredPierce_OnMissileLaunch" or "sfx_Zeri_ZeriQMisPierce_OnMissileLaunch")
-                or (ctx.ult and "sfx_Zeri_ZeriQMisEmpowered_OnMissileLaunch" or "sfx_Zeri_ZeriQMis_OnMissileLaunch"), 0.7)
-            T.vfx(ctx.special and "Zeri_Q_E_Mis_Cas" or "Zeri_Q_Mis_Cas", { model = true })
-            ZE.charge(T, ctx.sp.dv.ChargePerAttack)
-            local key = ctx.special and (ctx.ult and "Zeri_E_R_Mis_Bullets" or "Zeri_Q_E_Mis") or (ctx.ult and "Zeri_Q_R_Mis_Bullets" or "Zeri_Q_Mis")
-            local speed = ctx.ult and ZE.QR_SPEED or ZE.Q_SPEED
-            if ctx.special then
-                local first = true
-                T.launch(ctx, { dir = ctx.dir, range = ZE.Q_RANGE, speed = speed, width = ZE.Q_W, pierce = true, height = 60, vfx = key,
-                    spec = { onHit = function(T, c, e) ZE.qHit(T, player, c, e, first); first = false end } })
-            else
-                T.launch(ctx, { dir = ctx.dir, range = ZE.Q_RANGE, speed = speed, width = ZE.Q_W, height = 60, vfx = key,
-                    onArrive = function(T, c, e) ZE.qHit(T, player, c, e, true) end })
-            end
+            -- ZeriQ is timed like an attack (mUseAutoattackCastTimeData): she stands still for the wind-up, then fires
+            T.windup({ key = "Q", seconds = math.min(T.attackWindup(player), T.state().s.Q.cd / T.FPS), fn = function(T)
+                T.play(ctx.special and (ctx.ult and "sfx_Zeri_ZeriQMisEmpoweredPierce_OnMissileLaunch" or "sfx_Zeri_ZeriQMisPierce_OnMissileLaunch")
+                    or (ctx.ult and "sfx_Zeri_ZeriQMisEmpowered_OnMissileLaunch" or "sfx_Zeri_ZeriQMis_OnMissileLaunch"), 0.7)
+                T.vfx(ctx.special and "Zeri_Q_E_Mis_Cas" or "Zeri_Q_Mis_Cas", { model = true })
+                ZE.charge(T, ctx.sp.dv.ChargePerAttack)
+                local key = ctx.special and (ctx.ult and "Zeri_E_R_Mis_Bullets" or "Zeri_Q_E_Mis") or (ctx.ult and "Zeri_Q_R_Mis_Bullets" or "Zeri_Q_Mis")
+                local speed = ctx.ult and ZE.QR_SPEED or ZE.Q_SPEED
+                if ctx.special then
+                    local first = true
+                    T.launch(ctx, { dir = ctx.dir, range = ZE.Q_RANGE, speed = speed, width = ZE.Q_W, pierce = true, height = 60, vfx = key,
+                        spec = { onHit = function(T, c, e) ZE.qHit(T, player, c, e, first); first = false end } })
+                else
+                    T.launch(ctx, { dir = ctx.dir, range = ZE.Q_RANGE, speed = speed, width = ZE.Q_W, height = 60, vfx = key,
+                        onArrive = function(T, c, e) ZE.qHit(T, player, c, e, true) end })
+                end
+            end })
         end,
         tip = "League's tooltip text (taken out of the history)",
     },
@@ -295,7 +298,7 @@ local kit = T.define("zeri", {
     R = {
         name = "Lightning Crash", spell = "ZeriR",
         kind = "custom",
-        cd = { 80, 80, 75, 70, 70, 70, 70 }, cost = 100, cast = 0, anim = "spell4_activate",
+        cd = { 80, 80, 75, 70, 70, 70, 70 }, cost = 100, cast = 0.25, castMove = 0, anim = "spell4_activate",
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Zeri_ZeriR_cast3D", voChance = 1,
         dv = { StackDuration = 5, MaxStacks = 100000, DurationIncreasePerHit = 2.5, MaxHyperchargeDuration = 2.5, BaseASPercent = 0.3, MSPercent = 0.015, RDuration = 5, BonusMagicDamage = { 0, 5, 10, 15, 20, 25, 30 }, ActiveDamage = { 50, 150, 250, 350, 450, 550, 650 }, NovaRange = 825, MaxChainTargets = 5, BaseBonusMS = 0.15, ChainADRatio = 0.4 },

@@ -33,61 +33,68 @@ function PP.rRelease(player)
     local dir = (T.mouse() - player.Position):Normalized()
     if dir:Length() < 0.5 then dir = Vector(0, 1) end
     local charge = h.f / T.frames(dv.ChargeMin)
-    if charge < 1 then
-        T.playAction("poppy_spell4_instant", 1, dir, true)
-        T.vfx("Poppy_R_swipe_instant", { model = true, dir = dir })
-        T.vfx("Poppy_R_cas_Instant_weaponPivot", { model = true, dir = dir })
-        T.play("sfx_Poppy_PoppyRSpellInstant_cast", 1)
-        T.vo("vo_Poppy_PoppyRSpellInstant_cast3D", 0.5)
-        local any
-        for _, e in ipairs(T.inLine(player.Position, dir, T.lu(dv.SnapRange), T.lu(dv.Width) / 2)) do
-            if not e.isGrid then
-                any = true
-                T.damage(player, e, T.calc(sp, "HalfDamage", r), "physical")
-                T.knockUp(e, dv.KnockupDurationSnap)
-                T.vfx("Poppy_R_hit_instant", { follow = e, height = T.midHeight(e) })
-            end
-        end
-        if any then T.play("sfx_Poppy_PoppyRSpell_closehit", 0.9) end
-    else
-        local f = math.min(1, (h.f - T.frames(dv.ChargeMin)) / T.frames(dv.GrowTime))
-        local range = dv.MinRange + (dv.MaxRange - dv.MinRange) * f
-        local push = dv.MinKnockback + (dv.MaxKnockback - dv.MinKnockback) * f
-        T.playAction("poppy_spell4_charged", 1, dir, true)
-        T.vfx("Poppy_R_swipe", { model = true, dir = dir })
-        T.vfx("Poppy_R_swipe_glow", { model = true, dir = dir })
-        T.play("sfx_Poppy_PoppyRSpell_OnCast", 1)
-        T.play("sfx_Poppy_PoppyRMissile_OnMissileLaunch", 0.9)
-        T.vo("vo_Poppy_PoppyRSpell_cast3D", 0.5)
-        local ctx = { key = "R", sp = sp, rank = r, player = player, from = player.Position, dir = dir, hits = {} }
-        local m
-        local function fling(e)
-            if T.isChampion(e) then T.knockUp(e, dv.KnockupDurationCharged)
-            else T.knockback(e, player.Position, push) end
-            T.play("sfx_Poppy_PoppyRKnockUp_OnBuffActivate", 0.7)
-        end
-        local function erupt(pos)
-            if m.done then return end
-            m.done, m.left = true, 0
-            T.vfx("Poppy_R_Impact", { pos = pos, dir = dir })
-            T.play("sfx_Poppy_PoppyRMissile_hit", 1)
-            T.vo("vo_Poppy_PoppyRMissile_hit3D", 0.4)
-            for _, e in ipairs(T.enemiesNear(pos, T.lu(dv.EruptRadius))) do
-                if not ctx.hits[GetPtrHash(e)] then
-                    ctx.hits[GetPtrHash(e)] = true
-                    T.damage(player, e, T.calc(sp, "Damage", r), "physical")
-                    T.vfx("Poppy_R_tar", { follow = e, height = T.midHeight(e) })
-                    fling(e)
-                end
-            end
-        end
-        m = T.launch(ctx, { range = range, speed = dv.MissileSpeed, width = dv.Width / 2, pierce = true, vfx = "Poppy_R_mis", height = 20,
-            spec = { dmg = { calc = "Damage", type = "physical" }, vfx = { hit = "Poppy_R_hit" },
-                onHit = function(T, c, e) if T.isChampion(e) then erupt(e.Position) else fling(e) end end } })
-        m.onEnd = function(T, c, pos) erupt(pos) end
-    end
     T.startCd("R")
     T.recache()
+    -- the swing is a spell of its own (PoppyRSpellInstant / PoppyRSpell): she stands still for its spellCastTime first
+    local function swing()
+        if charge < 1 then
+            T.vfx("Poppy_R_swipe_instant", { model = true, dir = dir })
+            T.vfx("Poppy_R_cas_Instant_weaponPivot", { model = true, dir = dir })
+            local any
+            for _, e in ipairs(T.inLine(player.Position, dir, T.lu(dv.SnapRange), T.lu(dv.Width) / 2)) do
+                if not e.isGrid then
+                    any = true
+                    T.damage(player, e, T.calc(sp, "HalfDamage", r), "physical")
+                    T.knockUp(e, dv.KnockupDurationSnap)
+                    T.vfx("Poppy_R_hit_instant", { follow = e, height = T.midHeight(e) })
+                end
+            end
+            if any then T.play("sfx_Poppy_PoppyRSpell_closehit", 0.9) end
+        else
+            local f = math.min(1, (h.f - T.frames(dv.ChargeMin)) / T.frames(dv.GrowTime))
+            local range = dv.MinRange + (dv.MaxRange - dv.MinRange) * f
+            local push = dv.MinKnockback + (dv.MaxKnockback - dv.MinKnockback) * f
+            T.vfx("Poppy_R_swipe", { model = true, dir = dir })
+            T.vfx("Poppy_R_swipe_glow", { model = true, dir = dir })
+            T.play("sfx_Poppy_PoppyRMissile_OnMissileLaunch", 0.9)
+            local ctx = { key = "R", sp = sp, rank = r, player = player, from = player.Position, dir = dir, hits = {} }
+            local m
+            local function fling(e)
+                if T.isChampion(e) then T.knockUp(e, dv.KnockupDurationCharged)
+                else T.knockback(e, player.Position, push) end
+                T.play("sfx_Poppy_PoppyRKnockUp_OnBuffActivate", 0.7)
+            end
+            local function erupt(pos)
+                if m.done then return end
+                m.done, m.left = true, 0
+                T.vfx("Poppy_R_Impact", { pos = pos, dir = dir })
+                T.play("sfx_Poppy_PoppyRMissile_hit", 1)
+                T.vo("vo_Poppy_PoppyRMissile_hit3D", 0.4)
+                for _, e in ipairs(T.enemiesNear(pos, T.lu(dv.EruptRadius))) do
+                    if not ctx.hits[GetPtrHash(e)] then
+                        ctx.hits[GetPtrHash(e)] = true
+                        T.damage(player, e, T.calc(sp, "Damage", r), "physical")
+                        T.vfx("Poppy_R_tar", { follow = e, height = T.midHeight(e) })
+                        fling(e)
+                    end
+                end
+            end
+            m = T.launch(ctx, { range = range, speed = dv.MissileSpeed, width = dv.Width / 2, pierce = true, vfx = "Poppy_R_mis", height = 20,
+                spec = { dmg = { calc = "Damage", type = "physical" }, vfx = { hit = "Poppy_R_hit" },
+                    onHit = function(T, c, e) if T.isChampion(e) then erupt(e.Position) else fling(e) end end } })
+            m.onEnd = function(T, c, pos) erupt(pos) end
+        end
+    end
+    if charge < 1 then
+        T.playAction("poppy_spell4_instant", 1, dir, true)
+        T.play("sfx_Poppy_PoppyRSpellInstant_cast", 1)
+        T.vo("vo_Poppy_PoppyRSpellInstant_cast3D", 0.5)
+    else
+        T.playAction("poppy_spell4_charged", 1, dir, true)
+        T.play("sfx_Poppy_PoppyRSpell_OnCast", 1)
+        T.vo("vo_Poppy_PoppyRSpell_cast3D", 0.5)
+    end
+    T.windup({ key = "R", seconds = dv.SwingCastTime, fn = swing })
 end
 
 local kit = T.define("poppy", {
@@ -231,7 +238,7 @@ local kit = T.define("poppy", {
         kind = "self", cdAfter = true,
         cd = { 10, 140, 120, 100, 10, 10, 10 }, cost = { 100, 100, 100, 0, 0, 0 }, cast = 0,
         dv = { BaseDamage = { 200, 200, 300, 400, 500, 600, 700 }, ChannelMaxDuration = 4, MaxKnockbackDistance = 3400, KnockupDurationCharged = 2, KnockupDurationSnap = 1, DurationUntilFullyCharged = 1, SelfSlow = 15, CancelCDRefund = 30, SnapCastDamageRatio = 0.5,
-               ChargeMin = 0.5, GrowTime = 0.5, MinRange = 850, MaxRange = 1200, SnapRange = 500, Width = 180, EruptRadius = 225, MissileSpeed = 2500, MinKnockback = 1700, MaxKnockback = 3400 },
+               ChargeMin = 0.5, SwingCastTime = 0.33, GrowTime = 0.5, MinRange = 850, MaxRange = 1200, SnapRange = 500, Width = 180, EruptRadius = 225, MissileSpeed = 2500, MinKnockback = 1700, MaxKnockback = 3400 },
         calc = {
             Damage = function(T, v, c) return v("BaseDamage") + 0.9 * T.bonusAd() end,
             HalfDamage = function(T, v, c) return c("Damage") * v("SnapCastDamageRatio") end,
@@ -259,6 +266,7 @@ local kit = T.define("poppy", {
             end
         end,
         autoHitVfx = function(T, crit) local p = T.state().p; if p.throwHit then p.throwHit = nil; return "Poppy_P_mis_tar" end end,
+        noCast = function(T) return T.state().p.rHold ~= nil end,
         noAttack = function(T) local p = T.state().p; return p.rHold ~= nil end,
         speedMult = function(T) if T.state().p.rHold then return 1 - D.R.dv.SelfSlow / 100 end return 1 end,
         locomotion = function(T, moving)

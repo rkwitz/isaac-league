@@ -339,7 +339,7 @@ local kit = T.define("smolder", {
     R = {
         name = "MMOOOMMMM!", spell = "SmolderR",
         kind = "custom",
-        cd = { 120, 120, 110, 100, 100, 100, 100 }, cost = 100, cast = 0.75, anim = "spell4_a", range = SM.R_LEN, width = SM.R_W,
+        cd = { 120, 120, 110, 100, 100, 100, 100 }, cost = 100, cast = 0.75, castMove = 0.4, anim = "spell4_a", range = SM.R_LEN, width = SM.R_W,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Smolder_SmolderR_cast3D", voChance = 1,
         dv = { BaseDamage = { 50, 150, 250, 350, 450, 550, 650 }, ADRatio = 1, MomDistBehindOffset = 600, SlowDuration = 2, SlowAmount = 0.4, MomSpawnDelay = 1, SweetspotPercentageIncrease = 1.5, MomHeal = { 25, 100, 175, 250, 325, 400, 475 }, SoundDistanceBehindSmolder = 100, SoundDistanceBehindSmolderSelfOnly = 1000, LingeringSimmerSoundAmount = 3, LingeringSimmerSoundOffset = 1500, MissileLandingSound = 500, VFXNorthAngleReplacement = 90, LingeringSimmerSoundDelay = 1, MinionMod = 0.5 },

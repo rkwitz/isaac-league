@@ -281,7 +281,7 @@ local kit = T.define("locke", {
     Q = {
         name = "Ritual Nails", spell = "LockeQ",
         kind = "custom", cdAfter = true,
-        cd = { 10, 10, 9, 8, 7, 6, 6 }, cost = 70, cast = 0.25, range = 950,
+        cd = { 10, 10, 9, 8, 7, 6, 6 }, cost = 70, cast = 0.25, castMove = 0, range = 950,
         snd = { cast = "sfx_Locke_LockeQMissile_OnCast", mis = false, hit = false },
         vo = "vo_Locke_LockeQ_cast3D", voChance = 0.3,
         dv = { BaseMissileDamage = { 32, 40, 48, 56, 64, 72, 80 }, Duration = 4, Ammo = 3, MaxStacks = 3, NailDuration = 4, SlowAmount1 = 0.25, SlowAmount2 = 0.25, SlowAmount3 = 0.6, SlowDuration1 = 1, SlowDuration2 = 1, SlowDuration3 = 2, MarkDamage = { 8, 15, 22, 29, 36, 43, 50 }, MarkRatio = { 0.225, 0.25, 0.275, 0.3, 0.325, 0.35, 0.375 }, TwoMarkBonusPercent = 20, ThreeMarkBonusPercent = 40, QMissileMinionMod = 1, QMarkMinionMod = 1 },

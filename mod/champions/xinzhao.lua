@@ -125,7 +125,7 @@ local kit = T.define("xinzhao", {
                 end
             end
             if any then XZ.stack(player, any) end
-            p.later[#p.later + 1] = { f = T.frame() + T.frames(sp.dv.ThrustDelay), fn = function()
+            T.windup({ key = "W", seconds = sp.dv.ThrustDelay, fn = function()   -- he stands still up to the thrust
                 local tctx = { key = "W", sp = sp, rank = r, player = player, from = player.Position, dir = ctx.dir, hits = {} }
                 local hit = {}
                 T.play("sfx_XinZhao_XinZhaoW_missilelaunch", 0.9)
@@ -146,7 +146,7 @@ local kit = T.define("xinzhao", {
                     end
                     if far then XZ.challenge(far) end
                 end
-            end }
+            end })
         end,
         tip = "League's tooltip text (taken out of the history)",
     },

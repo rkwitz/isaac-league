@@ -295,6 +295,7 @@ local kit = T.define("galio", {
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, mshield = 0, ooc = 0, taunt = {}, tornados = {}, wLinger = 0, rShieldLeft = 0 } end,
         asBonus = function(T) return (T.state().p.pCd or 0) <= 0 and GA.P_AS or 0 end,
+        noCast = function(T, key) return T.state().p.w ~= nil and key ~= "W" end,
         speedMult = function(T) return T.state().p.w and (1 - D.W.dv.SelfSlowPercent / 100) or 1 end,
         attackAnim = function(T, n, player, t)
             if (T.state().p.pCd or 0) <= 0 and not t.isGrid then return "galio_passive_attack", "sfx_Galio_GalioPassiveAttack" end

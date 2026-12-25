@@ -171,7 +171,7 @@ local kit = T.define("nilah", {
     Q = {
         name = "Formless Blade", spell = "NilahQ",
         kind = "custom",
-        cd = 4, cost = 30, cast = 0.25, anim = "spell1a", range = NI.Q_RANGE, width = NI.Q_W,
+        cd = 4, cost = 30, cast = 0.25, castMove = 0, anim = "spell1a", range = NI.Q_RANGE, width = NI.Q_W,
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Nilah_NilahQ_cast3D",
         dv = { BaseDamage = { -10, 0, 10, 20, 30, 40, 50 }, CheatingThreshold = 20, QADRatio = 1, CastRange = 600, CritHealScalar = 0.2, CritArmorPenScalar = 0.3, MinionMod = 0.33, BuffDuration = 4, RangeIncrease = 125, MonsterMod = 1, ShieldDuration = 4, ActiveCritScaling = 0.7 },
@@ -214,7 +214,7 @@ local kit = T.define("nilah", {
     E = {
         name = "Slipstream", spell = "NilahE",
         kind = "target",
-        cd = 0.5, cost = 40, cast = 0.15, anim = "spell3a", range = 550, width = 50,   -- NilahE mLineWidth (centre to edge)
+        cd = 0.5, cost = 40, cast = 0.15, castMove = 0, anim = "spell3a", range = 550, width = 50,   -- NilahE mLineWidth (centre to edge)
         charges = 2, chargeCd = "AmmoRechargeTime",
         snd = { cast = false, mis = false, hit = false },
         vo = "vo_Nilah_NilahE_cast3D",

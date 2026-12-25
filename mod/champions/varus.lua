@@ -262,6 +262,10 @@ local kit = T.define("varus", {
             return (pv.champ and D.passive.dv.AStoAPChampion or D.passive.dv.AStoAPMinion) * T.bonusAs()
         end,
         speedMult = function(T) return T.state().p.q and (1 + D.Q.dv.MoveSpeedMod) or 1 end,
+        noCast = function(T, key)   -- mid-draw only Blighted Quiver, in the first 0.85 s (the wiki)
+            local q = T.state().p.q
+            return q ~= nil and not (key == "W" and q.f < T.frames(0.85))
+        end,
         noAttack = function(T) return T.state().p.q ~= nil end,
         onKill = function(T, player, npc)
             local p = T.state().p
