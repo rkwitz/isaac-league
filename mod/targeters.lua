@@ -5,7 +5,7 @@
 -- { right, forward }; multi: n circles side by side round the caster, step radians apart, left / tex / right.
 -- line: w (League lineWidth, a half width), range, base/tip textures (+ baseMax/tipMax: the dim max-charge
 -- ghost), stops (ends at the cursor); range: tex, texMax, growMax/growTime (charged spells), hideWithLine;
--- aoe: r, tex, maxRange; cone: angle, range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 1).
+-- aoe: r, tex, maxRange; cone: angle (middle to edge), range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 1).
 -- center / start / endAt: what it hangs on, League's locator base position: 0 caster, 1 the caster's ball,
 -- shadow or soldier, 2 the targeted unit, 3 cursor, 4 the far side of a wall, 5 where a drag starts, 7 where a
 -- trap lands (start is the caster, endAt and a wall's center the cursor when left out). <x>Off / <x>Ang: moved

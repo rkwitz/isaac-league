@@ -6408,10 +6408,12 @@ do
                 end
             elseif t.t == "cone" then
                 local range = rk(t.range, rank) or o.range
-                local ang = rk(t.angle, rank) or o.angle or 50
+                -- League's coneAngleDegrees is from the middle to an edge (Cassiopeia R: 40 for an 80 degree cone); the
+                -- kits' sp.angle is the whole cone
+                local half = rk(t.angle, rank) or (o.angle or 50) / 2
                 if range then
                     local L = lu(range) * k
-                    local W = 2 * L * math.sin(math.rad(math.min(ang, 179) / 2))
+                    local W = 2 * L * math.sin(math.rad(math.min(half, 89.5)))
                     local from, dir = ends(t, src)
                     local s = Isaac.WorldToScreen(from)
                     quad(t.tex or "conicrangeindicator", s.X + dir.X * L / 2, s.Y + dir.Y * L / 2, dir.X, dir.Y, math.max(W, L * 0.2), L, a)

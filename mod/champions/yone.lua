@@ -9,7 +9,7 @@ local YO = {}
 YO.Q_W = 40                                -- Width 80, centre to edge
 YO.Q_STACKS = 2
 YO.Q3_W = 80                               -- YoneQ3Missile width
-YO.W_RANGE, YO.W_ANGLE = 600, 55           -- wiki: the cleave reaches 600 (castRange 700 is where it can be aimed)
+YO.W_RANGE, YO.W_ANGLE = 600, 80           -- wiki: the cleave reaches 600 (castRange 700 is where it can be aimed)
 YO.R_HALF = 112                            -- Width 225, centre to edge
 YO.R_SPEED = 3000                          -- how fast he crosses the path (RKnockTowardsSpeed)
 

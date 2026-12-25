@@ -41,8 +41,8 @@ function MF.setTier(n)
     local was = p.tier
     p.tier = n
     T.vfxStop(p.wFx); p.wFx = nil
-    if n == 1 then p.wFx = T.vfx("MissFortune_W_Buf", { model = true, track = 9999 })
-    elseif n == 2 then
+    -- tier 1 shows nothing: MissFortune_W_Buf is empty in League's data, and its stand-ins are the cast's gun glows
+    if n == 2 then
         if was ~= 2 then T.vfx("MissFortune_W_MaxStart", { model = true }); T.play("sfx_MissFortune_MissFortuneStrutStacks_OnBuffCast", 0.7) end
         p.wFx = T.vfx("MissFortune_W_Max", { model = true, track = 9999 })
     end
@@ -234,7 +234,7 @@ local kit = T.define("missfortune", {
         name = "Bullet Time", spell = "MissFortuneBulletTime",
         kind = "cone",
         cd = { 130, 120, 110, 100, 90, 80, 70 }, cost = 100, cast = 0.001, anim = "missfortune_spell4_windup", range = 1450, radius = 210, width = 20, angle = 30, speed = 2000,
-        vfx = { mis = "MissFortune_R_mis", cast = "MissFortune_R_cas" },
+        vfx = { mis = "MissFortune_R_mis", tell = "MissFortune_R_Indicator" },   -- R_cas is empty in League's data: its stand-in was the closing smoke
         dv = { BaseWaves = { 12, 14, 16, 18, 20, 22, 24 }, BaseDamage = { 10, 20, 30, 40, 50, 60, 70 }, tADRatio = 0.6, APRatio = 0.25, CritDamageMultiplier = 0.45, BaseChannelDuration = 3, FirstWave = 0.066, LastWave = 2.904, Streams = { -15, -9, -3, 3, 9, 15 } },
         calc = {
             PhysicalDamagePerWave = function(T, v, c) return v("BaseDamage") + v("tADRatio") * T.totalAd() + v("APRatio") * T.ap() end,
@@ -249,7 +249,6 @@ local kit = T.define("missfortune", {
             local gap = (sp.dv.LastWave - sp.dv.FirstWave) / math.max(1, waves - 1)
             local start, dir = player.Position, ctx.dir
             T.vo("vo_MissFortune_MissFortuneBulletTime_cast3D")
-            local fx = T.vfx("MissFortune_R_cas", { model = true, dir = dir, track = sp.dv.BaseChannelDuration })
             local shot = 0
             T.channel({ seconds = sp.dv.BaseChannelDuration, anim = "missfortune_spell4_loop", key = "BulletTime", face = dir,
                 onTick = function(T, ch)
@@ -270,7 +269,6 @@ local kit = T.define("missfortune", {
                     end
                 end,
                 onEnd = function(T, ch, reason)
-                    T.vfxStop(fx)
                     T.vfx("MissFortune_R_cas_smoke", { model = true })
                     if not reason then T.playAction("missfortune_spell4_to_idle", 1, dir, true) end
                 end })

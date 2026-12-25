@@ -1,6 +1,6 @@
 """Export the effect keys League plays as missiles to mod/missile_fx.lua.
 
-League turns a missile's particle system so its local +Y points along the flight (and +Z down), where every other
+League turns a missile's particle system so its local +Y points along the flight (and +Z up), where every other
 effect keeps +Y up and +Z forward. Missile effects are authored for that frame: Xerath's auto-attack bolt is a flat
 quad stretched along Y, so drawn in the ordinary frame it stood upright and vanished edge-on when fired sideways.
 The bins confirm it: arbitrary quads in missile systems are mostly unrotated or turned about Z, while everywhere

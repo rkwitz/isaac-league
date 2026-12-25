@@ -380,6 +380,8 @@ struct EmDef {
     // bullets raining down), so without it those effects drew nothing.
     std::vector<std::string> children;
     bool childOnDeath = false;
+    bool childOnBone = false;    // boneToSpawnAt: on a joint of the particle's own mesh, whose pose isn't known here
+    bool boundSized = false;     // FlexShapeDefinition: sized by the height of the thing it is bound to, which isn't known here
     // emission end: lifetime, or for a single burst the particle lifetime (League's rewrite)
     float emissionEnd() const {
         if (!single) return hasLifetime ? lifetime : INFINITY;
@@ -490,8 +492,10 @@ static void read_emitter(const J* e, EmDef& d) {
         if (const J* ids = c->get("childrenIdentifiers"))
             for (auto& id : ids->a)
                 if (const J* k = id.get("effectKey")) { if (k->t == J::STR && !k->s.empty()) d.children.push_back(k->s); }
+        d.childOnDeath = jb(c, "childEmitOnDeath");
+        d.childOnBone = c->get("boneToSpawnAt") != nullptr;
     }
-    d.childOnDeath = jb(e, "childEmitOnDeath");
+    if (const J* fx = e->get("FlexShapeDefinition")) d.boundSized = fx->get("scaleBirthScaleByBoundObjectHeight") != nullptr;
     if (!d.single && d.rate.maximum() == 0) d.disabled = true;   // can never emit
     d.bVel = curve(e->get("birthVelocity"), 3, {0, 0, 0});
     d.bAcc = curve(e->get("birthAcceleration"), 3, {0, 0, 0});
@@ -882,12 +886,14 @@ struct System {
     std::vector<EmState> es;
     std::vector<Particle> parts;
     int group = 0;                 // a stand-in for an empty system (stand_ins): the first one's id, which Lua holds
+    bool turned = false;           // a missile's child: `turn` (its parent particle's own turn) is its frame, not the yaw
+    float turn[9];
     int parentId = 0;              // a child system: the system and particle it rides (0: none)
     uint32_t parentSerial = 0;
     int childCount = 0;            // children this system has started (capped)
 };
 // child systems waiting to start: they're started after the frame's simulation loop, which they'd disturb
-struct ChildSpawn { std::string key; float x_pt, y_pt, height, yaw, scale; int parentId; uint32_t serial; bool ride; };
+struct ChildSpawn { std::string key; float x_pt, y_pt, height, yaw, scale; int parentId; uint32_t serial; bool ride, turned; float turn[9]; };
 static std::vector<ChildSpawn> g_child_queue;
 static std::vector<std::unique_ptr<System>> g_live;
 static int g_next_id = 1;
@@ -926,12 +932,14 @@ static void place_system(System& s) {
         s.origin[1] = s.height;
         s.origin[2] = s.y_pt / (g_sp * s.kpt);
         yaw3(-s.yaw, s.yawm);
-        if (s.missile) {   // a missile's frame: +Y along the flight, +Z down (VFX_MISSILE). Xerath's auto-attack bolt
-            // stood upright and vanished edge-on when fired sideways (Ryan, 2026-12-24)
-            static const float PITCH[9] = {1, 0, 0, 0, 0, -1, 0, 1, 0};
+        if (s.missile) {   // a missile's frame: +Y along the flight, +Z up (VFX_MISSILE). Xerath's auto-attack bolt
+            // stood upright and vanished edge-on when fired sideways (Ryan, 2026-12-24). Up, not down: League puts the
+            // missiles' ground glows and shadows at -Z (Ahri, Lux, Varus, Jinx W...), and they floated above them
+            static const float PITCH[9] = {-1, 0, 0, 0, 0, 1, 0, 1, 0};
             mul3(s.yawm, PITCH, s.yawm);
         }
     }
+    if (s.turned) memcpy(s.yawm, s.turn, sizeof s.yawm);
     if (s.hasTarget && !(s.follow && s.targetBone >= 0)) {
         s.target[0] = -s.tx_pt / s.kpt; s.target[1] = s.theight; s.target[2] = s.ty_pt / (g_sp * s.kpt);
     }
@@ -1223,12 +1231,31 @@ static void particle_world(const System& s, const EmDef& e, const Particle& p, f
     if (!e.particleLocal) turn3(p.frame, pl);
     for (int a = 0; a < 3; a++) out[a] = pl[a] + p.anchor[a] + p.bound[a];
 }
+// a particle's own turn in the engine world (its basis in look_of)
+static void particle_basis(const System& s, const EmDef& e, const Particle& p, float* out) {
+    float own[9]; standing(p.rot, own);
+    if (e.particleLocal) mul3(s.yawm, own, own);
+    float om[9];
+    if (orbit_of(p, s.age - p.birth, om)) mul3(om, own, own);
+    if (s.def->hasTransform) mul3(s.def->tb, own, own);
+    if (e.directionOriented && (e.prim == P_ARB || e.prim == P_MESH || e.prim == P_ATTACHED) &&
+        (p.drift[0] != 0 || p.drift[1] != 0 || p.drift[2] != 0)) { float al[9]; along(p.drift, al); mul3(al, own, own); }
+    if (!e.particleLocal) mul3(p.frame, own, out); else memcpy(out, own, sizeof own);
+}
+// Irelia R's blades each carry a 1000 long glow League shrinks to the blade: turned flat at full size it is a white wall
+static bool bound_sized(const SysDef* d) { if (d) for (auto& e : d->ems) if (e.boundSized) return true; return false; }
+// A missile's children take the particle's own turn: Miss Fortune R's bullets lay their flames along the flight with
+// it, and Nami R's unseen carriers stand their splashes upright. With the yaw alone the flames lay across the flight.
 static void queue_children(System& s, const EmDef& e, const Particle& p, bool ride) {
     if (e.children.empty() || s.childCount >= 96) return;
     float w[3]; particle_world(s, e, p, w);
+    bool turned = (s.missile || s.turned) && !e.childOnBone;
+    float turn[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    if (turned) particle_basis(s, e, p, turn);
     for (auto& k : e.children) {
         if (s.childCount++ >= 96) break;
-        g_child_queue.push_back({k, -w[0] * s.kpt, w[2] * g_sp * s.kpt, w[1], s.follow ? g_mf.yaw : s.yaw, s.scale, s.id, p.serial, ride});
+        g_child_queue.push_back({k, -w[0] * s.kpt, w[2] * g_sp * s.kpt, w[1], s.follow ? g_mf.yaw : s.yaw, s.scale, s.id, p.serial, ride, turned && !bound_sized(resolve(k.c_str())), {}});
+        memcpy(g_child_queue.back().turn, turn, sizeof turn);
     }
 }
 
@@ -1460,6 +1487,7 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
             if (pp) {
                 float w[3]; particle_world(*par, par->def->ems[pp->em], *pp, w);
                 s.x_pt = -w[0] * s.kpt; s.y_pt = w[2] * g_sp * s.kpt; s.height = w[1];
+                if (s.turned) particle_basis(*par, par->def->ems[pp->em], *pp, s.turn);
             } else {
                 // the particle is gone: League stops the child where it stood, and its particles last only as long as
                 // their emitters' linger (none written: gone at once). It used to play out its full time, so Miss
@@ -1476,7 +1504,10 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
     q.swap(g_child_queue);
     for (auto& c : q) {
         int id = vfx_spawn(c.key.c_str(), c.x_pt, c.y_pt, c.yaw, c.scale, 0, c.height, "", NAN, 0, 0);
-        if (System* cs = find_sys(id)) if (c.ride) { cs->parentId = c.parentId; cs->parentSerial = c.serial; }
+        if (id > 0) for (auto& cs : g_live) if (cs->id == id || cs->group == id) {   // with its stand-ins
+            if (c.turned) { cs->turned = true; memcpy(cs->turn, c.turn, sizeof cs->turn); place_system(*cs); }
+            if (c.ride && cs->id == id) { cs->parentId = c.parentId; cs->parentSerial = c.serial; }
+        }
     }
 }
 
@@ -1730,14 +1761,7 @@ static void look_of(const System& s, const EmDef& e, const Particle& p, Look& L)
     }
     memcpy(L.place, pl, 12);
     // basis
-    float own[9]; standing(p.rot, own);
-    if (e.particleLocal) mul3(s.yawm, own, own);
-    float om[9];
-    if (orbit_of(p, age, om)) mul3(om, own, own);
-    if (s.def->hasTransform) mul3(s.def->tb, own, own);
-    if (e.directionOriented && (e.prim == P_ARB || e.prim == P_MESH || e.prim == P_ATTACHED) &&
-        (p.drift[0] != 0 || p.drift[1] != 0 || p.drift[2] != 0)) { float al[9]; along(p.drift, al); mul3(al, own, own); }
-    if (!e.particleLocal) mul3(p.frame, own, L.basis); else memcpy(L.basis, own, sizeof own);
+    particle_basis(s, e, p, L.basis);
     // appearance
     float sc[4] = {1, 1, 1, 0}; e.scale0.sample(a01, sc); e.scale0.flicker(g_rng, sc);
     for (int a = 0; a < 3; a++) L.scale[a] = sc[a] * p.bScale[a];

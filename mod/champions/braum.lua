@@ -221,7 +221,6 @@ local kit = T.define("braum", {
         name = "Unbreakable", spell = "BraumE",
         kind = "self",
         cd = { 18, 16, 14, 12, 10, 8, 8 }, cost = { 30, 35, 40, 45, 50, 55 }, cast = 0,
-        vfx = { cast = "Braum_E_Shield_cas" },
         dv = { ShieldHoldDuration = { 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25 }, ShieldFacingDRAmount = { 30, 35, 40, 45, 50, 55, 60 }, MoveSpeedPercent = 10 },
         snd = { cast = "sfx_Braum_BraumE_OnCast", mis = false, hit = false },
         vo = "vo_Braum_BraumE_cast3D",

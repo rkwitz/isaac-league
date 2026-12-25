@@ -166,7 +166,7 @@ local kit = T.define("annie", {
     W = {
         name = "Incinerate", spell = "AnnieW",
         kind = "cone",
-        cd = 7, cost = { 70, 75, 80, 85, 90, 95 }, cast = 0.25, anim = "annie_2012_spell2", range = 600, angle = 24.76,
+        cd = 7, cost = { 70, 75, 80, 85, 90, 95 }, cast = 0.25, anim = "annie_2012_spell2", range = 600, angle = 49.52,   -- castConeAngle 24.76 each side
         vfx = { cast = "Annie_W_cas_Left", hit = "Annie_W_Hit" },
         snd = { hit = "sfx_Annie_AnnieW_hit" },
         vo = "vo_Annie_Spell3DBasic", voChance = 0.2,

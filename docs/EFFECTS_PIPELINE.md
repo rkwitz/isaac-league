@@ -59,6 +59,11 @@ Almost every mismatch so far had one of these causes:
 every effect each ability starts in the native renderer with no model and no GL, and reports `INVISIBLE` abilities
 (nothing they start draws a particle) and `empty` effects. Two renderer rules came out of it (Miss Fortune's E):
 
+- Missile systems fly with +Y along the flight and +Z up. Their children take the parent particle's own turn, except
+  children on a mesh joint (`boneToSpawnAt`) and ones sized by the height of what they are bound to (Irelia R).
+- An effect that is empty in League's data plays its named variants as stand-ins (`stand_ins()` in vfx.cpp). Don't
+  also play the variant yourself: Miss Fortune's R closing smoke puffed at the start too.
+- `coneAngleDegrees` and `castConeAngle` run from the middle to an edge; a kit's `angle` is the whole cone.
 - Child systems (`childParticleSetDefinition`) start where each particle is and ride it. Many emitters have no
   texture and exist only to start children (her E's musket ball and falling bullets).
   When the particle dies its child is stopped where it is: only `particleLinger` lets the child's own particles
