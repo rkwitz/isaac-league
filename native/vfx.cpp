@@ -871,6 +871,7 @@ struct System {
     const SysDef* def;
     float age = 0, timescale = 1;
     bool stopped = false, follow = false, onGround = false, missile = false;
+    bool event = false, claimed = false;   // started by the animation / then handed to Lua (claim_event)
     int bone = -1, targetBone = -1;
     float scale = 1, kpt = POINTS_PER_UNIT;      // Isaac points per League unit
     float x_pt = 0, y_pt = 0, height = 0, yaw = 0;
@@ -1421,6 +1422,27 @@ static bool system_done(const System& s) {
 static std::string g_last_anim;
 static float g_last_anim_t = 0, g_anim_speed = 1;
 
+// League starts many cast effects from the animation, and the kits start the same ones: one copy shows, on the
+// animation's joint and time, under the id the kit holds. Either can come first, a few frames apart.
+static const float SAME_CAST = 0.6f;   // seconds
+static int claim_event(const char* key) {   // the kit asks for an effect the animation has just started
+    const SysDef* d = resolve(key);
+    if (d) for (auto& s : g_live) if (s->event && !s->claimed && !s->stopped && s->def == d && s->age < SAME_CAST) { s->claimed = true; return s->id; }
+    return 0;
+}
+static bool replace_kit_copy(System& ev) {   // the animation starts an effect the kit has just started
+    size_t hit = g_live.size();
+    for (size_t i = 0; i < g_live.size(); i++) {
+        System& s = *g_live[i];
+        if (&s == &ev || s.event || !s.follow || s.stopped || s.def != ev.def || s.age >= SAME_CAST) continue;
+        if (hit == g_live.size() || s.bone == ev.bone) hit = i;
+        if (s.bone == ev.bone) break;
+    }
+    if (hit == g_live.size()) return false;
+    ev.id = g_live[hit]->id; ev.group = g_live[hit]->group; ev.claimed = true;
+    g_live.erase(g_live.begin() + hit);
+    return true;
+}
 static void fire_event(const AnimEvent& ev) {
     if (ev.kill) {
         for (auto& s : g_live) if (s->follow && s->def == resolve(ev.key.c_str())) s->stopped = true;
@@ -1432,6 +1454,8 @@ static void fire_event(const AnimEvent& ev) {
     int id = vfx_spawn(ev.key.c_str(), g_mf.x_pt, g_mf.y_pt, g_mf.yaw, g_mf.scale, VFX_FOLLOW_MODEL, 0, "", NAN, 0, 0);
     if (System* s = find_sys(id)) {
         s->bone = bone;
+        s->event = true;
+        replace_kit_copy(*s);
         s->targetBone = ev.target ? find_joint_hash(ev.target) : -1;
         if (ev.scaleSpeed) s->timescale = g_anim_speed;
         place_system(*s);
@@ -2242,6 +2266,7 @@ static int l_vfx(lua_State* L) {
     const char* bone = luaL_optlstring(L, 8, "", nullptr);
     float tx = NAN, ty = 0, th = 0;
     if (lua_gettop(L) >= 10) { tx = (float)luaL_checknumber(L, 9) - g_cam[0]; ty = (float)luaL_checknumber(L, 10) - g_cam[1]; th = (float)luaL_optnumber(L, 11, 0); }
+    if (flags & VFX_FOLLOW_MODEL) if (int id = claim_event(key)) { lua_pushnumber(L, id); return 1; }
     lua_pushnumber(L, vfx_spawn(key, x - g_cam[0], y - g_cam[1], yaw, scale, flags, height, bone, tx, ty, th));
     return 1;
 }

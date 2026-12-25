@@ -1019,6 +1019,10 @@ local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a ta
 function vfx(key, o)
     if not hasVfx() then return nil end
     o = o or {}
+    if o.model and not o.bone and MISSILEFX and MISSILEFX.joints then   -- where League puts it (mod/vfx_joints.lua)
+        local j = (MISSILEFX.joints[CHAMP] or {})[key:lower()]
+        if j then o = setmetatable({ bone = #j > 1 and j or j[1] }, { __index = o }) end
+    end
     if type(o.bone) == "table" then   -- one on each joint; the first one's id stops them all
         local first
         for _, b in ipairs(o.bone) do
@@ -6245,6 +6249,8 @@ do
     if N and N.include then
         local ok, t = pcall(N.include("missile_fx.lua") or error)
         if ok and type(t) == "table" then MISSILEFX = t else log("missile_fx.lua not loaded:", t) end
+        ok, t = pcall(N.include("vfx_joints.lua") or error)   -- scripts/export_joints.py: { champion = { key = joints } }
+        if ok and type(t) == "table" then MISSILEFX.joints = t else log("vfx_joints.lua not loaded:", t) end
     end
 end
 
