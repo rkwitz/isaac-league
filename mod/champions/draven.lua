@@ -21,19 +21,26 @@ function DR.stack(T, n)
     p.stacks = p.stacks + n
 end
 
+-- League glows the right axe (DravenSpinning), and the left one too with two spinning (DravenSpinningLeft)
+function DR.glow(T)
+    local p = T.state().p
+    if p.qGlow == p.axes and p.qfx then return end
+    T.vfxStop(p.qfx); p.qfx = nil
+    p.qGlow = p.axes
+    if p.axes > 0 then p.qfx = T.vfx("Draven_Q_buf", { model = true, bone = p.axes > 1 and { "r_weapon", "l_weapon" } or "r_weapon" }) end
+end
 -- Spinning Axe in hand: refreshed for AxeDuration on cast and on a catch, at most two
 function DR.addAxe(T)
     local p = T.state().p
     p.axes = math.min(DR.MAX_AXES, p.axes + 1)
     p.qLeft = T.frames(D.Q.dv.AxeDuration)
-    T.vfxStop(p.qfx)
-    p.qfx = T.vfx("Draven_Q_buf", { model = true, track = D.Q.dv.AxeDuration })
+    DR.glow(T)
     T.play("sfx_Draven_DravenSpinning_OnBuffActivate", 0.6)
 end
 function DR.dropAxes(T)
     local p = T.state().p
     p.axes, p.qLeft = 0, 0
-    T.vfxStop(p.qfx); p.qfx = nil
+    DR.glow(T)
     T.play("sfx_Draven_DravenSpinning_buffdeactivate", 0.5)
 end
 
@@ -275,7 +282,7 @@ local kit = T.define("draven", {
             local left = sw.anim == "draven_attack2"
             if q then
                 p.axes = p.axes - 1
-                if p.axes <= 0 then T.vfxStop(p.qfx); p.qfx = nil end
+                DR.glow(T)
             end
             local ev = "sfx_Draven_DravenAttackP_" .. (left and "L" or "R") .. (q and "Q" or "")
             local vfx = q and (left and "Draven_Q_Alt_mis" or "Draven_Q_Mis") or (left and "Draven_BA2_Mis" or "Draven_BA_Mis")

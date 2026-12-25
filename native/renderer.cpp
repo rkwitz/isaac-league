@@ -145,6 +145,10 @@ static bool load_model(Model& M, const std::string& path) {
                  rd(f, s.fx_scroll_tex) && rd(f, s.hidden) && rd(f, s.casts_shadow) && rd(f, s.fx_blend) &&
                  rd(f, s.scroll_u) && rd(f, s.scroll_v) && rd(f, s.pulse_rate) && rd(f, s.pulse_max);
         }
+        // the exporter's reader drops zero-area triangles but keeps League's counts: Kassadin, Aurora, Syndra, Rakan
+        // and Zac end a few indices past the buffer, and drawing those crashed about half the time
+        s.start = std::min(s.start, ni);
+        s.count = std::min(s.count, ni - s.start);
     }
     for (unsigned i = 0; ok && i < nt; i++) {
         unsigned w, h;

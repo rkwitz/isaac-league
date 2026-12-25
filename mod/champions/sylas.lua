@@ -229,7 +229,7 @@ function SL.steal(T, player, e, rank)
     s.locks[GetPtrHash(e)] = T.frame() + T.frames(lock)
     T.vfx("Sylas_R_Hit", { follow = e, height = T.midHeight(e) })
     T.vfx("Sylas_R_Ult_Absorbed_Chest", { model = true })
-    s.handFxR = T.vfx("Sylas_R_Hand_Buff", { model = true, track = SL.HIJACK.dv.UltHoldDuration })
+    s.handFxR = T.vfx("Sylas_R_Hand_Buff", { model = true, bone = { "L_Buffbone_Gauntlet", "R_Buffbone_Gauntlet" }, track = SL.HIJACK.dv.UltHoldDuration })
     T.play("sfx_Sylas_SylasR_hit", 0.9)
     T.vo(SL.VO[src] and ("vo_Sylas_SylasR_hit3D" .. SL.VO[src]) or (T.isChampion(e) and "vo_Sylas_SylasR_hit3D" or "vo_Sylas_SylasR_hit3DMonster"), 1)
 end

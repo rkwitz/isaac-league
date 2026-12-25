@@ -135,7 +135,7 @@ local kit = T.define("jax", {
         fire = function(T, ctx)
             local p = T.state().p
             T.vfxStop(p.wFx)
-            p.wFx = T.vfx("Jax_W_buf", { model = true, track = ctx.sp.dv.Window })
+            p.wFx = T.vfx("Jax_W_buf", { model = true, bone = "Weapon_Head_Stretch2", track = ctx.sp.dv.Window })
             T.play("sfx_Jax_JaxW_OnBuffActivate", 0.8)
         end,
         tip = "League's tooltip text (taken out of the history)",
@@ -254,7 +254,7 @@ local kit = T.define("jax", {
                 else
                     p.rs = p.rs + 1
                     if p.rs >= (T.hasBuff("Ract") and 1 or 2) then
-                        T.vfxStop(p.r3Fx); p.r3Fx = T.vfx("Jax_R_3rd_Hit_Ready", { model = true, track = D.R.dv.PassiveFallOffTime })
+                        T.vfxStop(p.r3Fx); p.r3Fx = T.vfx("Jax_R_3rd_Hit_Ready", { model = true, bone = "Weapon_Head_Stretch2", track = D.R.dv.PassiveFallOffTime })
                         T.play("sfx_Jax_JaxRPassiveAttack_buffactivate", 0.6)
                     end
                 end

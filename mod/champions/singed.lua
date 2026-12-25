@@ -129,7 +129,7 @@ local kit = T.define("singed", {
             local amt = T.calc(sp, "StatAmount", r)
             T.play("sfx_Singed_InsanityPotion_OnBuffActivate", 0.9)
             T.vfxStop(K.p.rFx); T.vfxStop(K.p.rSteam)
-            K.p.rFx = T.vfx("Singed_R_buf", { model = true })
+            K.p.rFx = T.vfx("Singed_R_buf", { model = true, bone = "C_Buffbone_Glb_Head_Loc" })
             K.p.rSteam = T.vfx("Singed_R_steam", { model = true })
             T.buff("R", { ap = amt, armor = amt, mr = amt, ms = amt / T.ms(), regen = amt, seconds = T.calc(sp, "Duration", r),
                 onEnd = function()

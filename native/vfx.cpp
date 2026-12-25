@@ -909,6 +909,7 @@ void vfx_set_mapping(float ax, float bx, float ay, float by) { g_map_ax = ax; g_
 // The model as last seen (bones, mesh), for effects that ride it
 static VfxModelFrame g_mf;
 static std::vector<float> g_bone_pos;   // joints * 3, model space * skin scale
+static std::vector<float> g_bone_rot;   // joints * 9, the joints' turns in model space (columns: their axes)
 
 static void model_point_to_world(const System& s, const float* p_model_scaled, float* out) {
     // model space (League units, skin-scaled) -> this system's engine world
@@ -926,6 +927,9 @@ static void place_system(System& s) {
         else { float z[3] = {0, 0, 0}; model_point_to_world(s, z, s.origin); }
         s.origin[1] += s.height;
         yaw3(-g_mf.yaw, s.yawm);
+        // on a joint, League's effects turn with it: Miss Fortune W's gun glows lie along her guns, Ekko's along his
+        // sword, and attack swipes (on C_Buffbone_Glb_Layout_Loc) land in front instead of behind (Ryan, 2026-12-25)
+        if (s.bone >= 0 && s.bone < (int)g_bone_rot.size() / 9) mul3(s.yawm, &g_bone_rot[s.bone * 9], s.yawm);
         if (s.targetBone >= 0 && s.targetBone < (int)g_bone_pos.size() / 3) { model_point_to_world(s, &g_bone_pos[s.targetBone * 3], s.target); s.hasTarget = true; }
     } else {
         s.origin[0] = -s.x_pt / s.kpt;
@@ -1443,11 +1447,19 @@ void vfx_frame(const VfxModelFrame& mf, double dt_in) {
     if (mf.valid && mf.pose && mf.joints > 0) {
         int n = std::min(mf.joints, (int)g_joints.size());
         g_bone_pos.assign((size_t)n * 3, 0);
+        g_bone_rot.assign((size_t)n * 9, 0);
         for (int j = 0; j < n; j++) {
             const float* M = mf.pose + j * 12;
             const float* B = g_joints[j].bind;
             for (int r = 0; r < 3; r++)
                 g_bone_pos[j * 3 + r] = (M[r * 4] * B[3] + M[r * 4 + 1] * B[7] + M[r * 4 + 2] * B[11] + M[r * 4 + 3]) * mf.skin_scale;
+            float* R = &g_bone_rot[j * 9];
+            for (int c = 0; c < 3; c++) {
+                float l = 0;
+                for (int r = 0; r < 3; r++) { R[r * 3 + c] = M[r * 4] * B[c] + M[r * 4 + 1] * B[4 + c] + M[r * 4 + 2] * B[8 + c]; l += R[r * 3 + c] * R[r * 3 + c]; }
+                l = l > 0 ? 1 / sqrtf(l) : 0;
+                for (int r = 0; r < 3; r++) R[r * 3 + c] *= l;
+            }
         }
         // animation events: an event fires when the drawn time crosses its start
         std::string anim = mf.anim ? mf.anim : "";

@@ -215,7 +215,7 @@ local kit = T.define("ahri", {
         end,
         fire = function(T, ctx)
             local sp, p = ctx.sp, T.state().p
-            p.rFx = T.vfx("Ahri_R_Eyes", { model = true, track = sp.dv.RRecastWindow })
+            p.rFx = T.vfx("Ahri_R_Eyes", { model = true, bone = { "L_Eye", "R_Eye" }, track = sp.dv.RRecastWindow })
             T.play("sfx_Ahri_AhriR_OnBuffActivate", 0.6)
             T.state().s.R.recast = { left = T.frames(sp.dv.RRecastWindow), text = "R", rank = ctx.rank, n = sp.dv.RMaxCasts - 1,
                 onExpire = function(T, rc) AH.endR(T) end }

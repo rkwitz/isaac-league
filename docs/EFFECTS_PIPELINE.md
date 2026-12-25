@@ -63,6 +63,10 @@ every effect each ability starts in the native renderer with no model and no GL,
   children on a mesh joint (`boneToSpawnAt`) and ones sized by the height of what they are bound to (Irelia R).
 - An effect that is empty in League's data plays its named variants as stand-ins (`stand_ins()` in vfx.cpp). Don't
   also play the variant yourself: Miss Fortune's R closing smoke puffed at the start too.
+- An effect on a joint takes the joint's turn as well as its place (Miss Fortune W's gun glows, Ekko's sword glow,
+  attack swipes on `C_Buffbone_Glb_Layout_Loc`). The joint is `boneName` in skin0.bin's `PersistentEffectConditions`
+  (buff effects) and `idleParticlesEffects`; pass it as `T.vfx(key, { model = true, bone = name })`, or a list for one
+  on each. Without it the effect is drawn at the feet. `track` doesn't end a `model = true` effect: stop it yourself.
 - `coneAngleDegrees` and `castConeAngle` run from the middle to an edge; a kit's `angle` is the whole cone.
 - Child systems (`childParticleSetDefinition`) start where each particle is and ride it. Many emitters have no
   texture and exist only to start children (her E's musket ball and falling bullets).

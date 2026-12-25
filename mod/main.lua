@@ -1005,20 +1005,31 @@ end
 -- Aatrox's own League particle systems (native/vfx.cpp simulates and draws them; scripts/export_vfx.py exports
 -- them from your League files). key is the champion's effect name (its ResourceResolver key, or a spell's hashed
 -- hit-effect key). Two placements:
---   model = true: rides the champion model (and o.bone, a joint name) at the model's draw scale, like League's
+--   model = true: rides the champion model (and o.bone, a joint name whose turn it takes, or a list for one on each) at the model's draw scale, like League's
 --                 effects bound to the champion;
 --   otherwise:    stays on o.pos / o.follow (an entity) at gameplay scale, 1 League unit = LU world units, so
 --                 ground areas line up with the hitboxes they show.
 -- o.dir faces the effect; o.target / o.targetPos give a beam its far end; o.height is League units above ground.
 -- Returns an id for vfxStop, or nil when the native layer can't draw them.
 local VFX = {}                -- live world-placed effects Lua keeps in place: id -> { pos, follow, dir, target, left }
-local VFX_MODEL = { scale = C.modelScale }   -- the model's draw scale (set each render)
+local VFX_MODEL = { scale = C.modelScale, more = {} }   -- the model's draw scale (set each render); more: id -> the ids started with it (a list of joints)
 local function hasVfx() return IsaacLeagueNative ~= nil and IsaacLeagueNative.vfx ~= nil and KITS[CHAMP] ~= nil end
 local function vfxYaw(d) return d and math.atan(d.X, d.Y) or 0 end   -- 0 faces the camera, pi/2 faces right
 local function midHeight(e) return (e and e.Size or 10) * 1.3 / LU end   -- a target's middle, in League units
 function vfx(key, o)
     if not hasVfx() then return nil end
     o = o or {}
+    if type(o.bone) == "table" then   -- one on each joint; the first one's id stops them all
+        local first
+        for _, b in ipairs(o.bone) do
+            local id = vfx(key, setmetatable({ bone = b }, { __index = o }))
+            if not first then first = id elseif id then
+                VFX_MODEL.more[first] = VFX_MODEL.more[first] or {}
+                table.insert(VFX_MODEL.more[first], id)
+            end
+        end
+        return first
+    end
     local N = IsaacLeagueNative
     S.vfxCam()
     local pos = (o.follow and o.follow:Exists()) and o.follow.Position or o.pos or Vector(0, 0)
@@ -1042,12 +1053,15 @@ function vfx(key, o)
     return id
 end
 local function vfxStop(id)
+    for _, m in ipairs(id and VFX_MODEL.more[id] or {}) do if hasVfx() then IsaacLeagueNative.vfxstop(m) end end
     if id and hasVfx() then IsaacLeagueNative.vfxstop(id) end
     -- its particles live on after the stop (trails, puddles): keep the system on its spot a while longer, or the
     -- leftovers stay at a fixed screen position and slide with the view when the room scrolls (Kog'Maw's E)
     if id and VFX[id] then VFX[id].left = frames(4) end
 end
 local function vfxKill(id)   -- gone at once, particles and all
+    for _, m in ipairs(id and VFX_MODEL.more[id] or {}) do if hasVfx() then IsaacLeagueNative.vfxkill(m) end end
+    if id then VFX_MODEL.more[id] = nil end
     if id and hasVfx() then IsaacLeagueNative.vfxkill(id) end
     if id then VFX[id] = nil end
 end

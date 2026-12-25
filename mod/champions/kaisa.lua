@@ -267,7 +267,7 @@ local kit = T.define("kaisa", {
             T.dash(ctx, to, KA.R_SPEED, { onEnd = function(T, c, at)
                 T.vfxStop(trail)
                 if sh and sh.amount > 0 then sh.left = T.frames(secs) end   -- the shield's time starts again when she lands
-                T.vfx("Kaisa_R_Shield_Buf", { model = true, track = secs })
+                T.vfx("Kaisa_R_Shield_Buf", { model = true, bone = "C_Buffbone_Glb_Center_Loc", track = secs })
                 T.play("sfx_Kaisa_KaisaRShield_OnBuffActivate", 0.8)
                 T.playAction("kaisa_spell4_out", 1, nil, true)
                 T.resetAttack()
@@ -341,7 +341,7 @@ local kit = T.define("kaisa", {
                     local dv = D.E.dv
                     T.buff("SuperchargeAs", { as = T.val(dv.Effect5Amount, p.eRank), seconds = dv.Effect2Amount })
                     p.eAs = T.frames(dv.Effect2Amount)
-                    T.vfx("Kaisa_E_HandBuff", { model = true, track = dv.Effect2Amount })
+                    T.vfx("Kaisa_E_HandBuff", { model = true, bone = { "L_Hand", "R_Hand" }, track = dv.Effect2Amount })
                     T.vfx("Kaisa_E_End_weapon", { model = true })
                     T.recache()
                 end

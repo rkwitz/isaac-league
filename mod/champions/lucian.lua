@@ -33,8 +33,8 @@ end
 function LU.lslFx(T, on)
     local p = T.state().p
     if on and not p.pFx then
-        p.pFx = T.vfx("Lucian_P_buf", { model = true, track = D.passive.dv.PassiveDuration })
-        p.pFx2 = T.vfx("Lucian_P_buf_Right", { model = true, track = D.passive.dv.PassiveDuration })
+        p.pFx = T.vfx("Lucian_P_buf", { model = true, bone = "Buffbone_Cstm_Lightgun", track = D.passive.dv.PassiveDuration })
+        p.pFx2 = T.vfx("Lucian_P_buf_Right", { model = true, bone = "Buffbone_Cstm_Darkgun", track = D.passive.dv.PassiveDuration })
     elseif not on and p.pFx then
         T.vfxStop(p.pFx); T.vfxStop(p.pFx2)
         p.pFx, p.pFx2 = nil, nil

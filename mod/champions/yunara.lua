@@ -41,10 +41,11 @@ function YU.qOn(T, sec)
     local r = math.max(1, T.rank("Q"))
     p.q = T.frames(sec)
     T.buff("yunaraq", { as = T.calc(sp, "Calc_Attack_Speed", r), seconds = sec,
-        onEnd = function() T.play("sfx_Yunara_YunaraQ_buffdeactivate", 0.5); YU.p(T).q = 0 end })
-    T.vfxStop(p.qFx)
+        onEnd = function() T.play("sfx_Yunara_YunaraQ_buffdeactivate", 0.5); YU.p(T).q = 0
+            T.vfxStop(YU.p(T).qBeads); YU.p(T).qBeads = nil end })
+    T.vfxStop(p.qFx); T.vfxStop(p.qBeads)
     p.qFx = T.vfx("Yunara_Q_Buff_OnHands", { model = true, track = sec })
-    T.vfx("Yunara_Q_Buff_OnBeads", { model = true, track = sec })
+    p.qBeads = T.vfx("Yunara_Q_Buff_OnBeads", { model = true, bone = { "Bead1_SKN", "Bead2_SKN", "Bead3_SKN", "Bead4", "Bead5", "Bead6", "Bead7", "Bead8" } })
     T.play("sfx_Yunara_YunaraQ_buffactivate", 0.7)
     T.resetAttack()
 end
@@ -292,9 +293,11 @@ local kit = T.define("yunara", {
             end
             local sec = sp.dv.Buff_Duration
             T.play("sfx_Yunara_YunaraE_cast", 0.8)
-            T.vfx("Yunara_E_SpeedBuff", { model = true, track = sec })
-            T.vfx("Yunara_E_SpeedBuff_OnFeet", { model = true, track = sec })
-            T.buff("yunarae", { ms = T.calc(sp, "Calc_Move_Speed", ctx.rank), seconds = sec })
+            T.endBuff("yunarae")
+            local fx = { T.vfx("Yunara_E_SpeedBuff", { model = true }),
+                         T.vfx("Yunara_E_SpeedBuff_OnFeet", { model = true, bone = { "L_Buffbone_Glb_Foot_Loc", "R_Buffbone_Glb_Foot_Loc" } }) }
+            T.buff("yunarae", { ms = T.calc(sp, "Calc_Move_Speed", ctx.rank), seconds = sec,
+                onEnd = function() for _, f in pairs(fx) do T.vfxStop(f) end end })
             p.e = { left = T.frames(sec), rank = ctx.rank }
         end,
         tip = "League's tooltip text (taken out of the history)",

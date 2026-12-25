@@ -66,8 +66,8 @@ local kit = T.define("kassadin", {
             local p = T.state().p
             T.vfxStop(p.wFx)
             p.w = { left = T.frames(ctx.sp.dv.Window), rank = ctx.rank }
-            p.wFx = T.vfx("Kassadin_W_buf_Sword", { model = true, track = ctx.sp.dv.Window })
-            T.vfx("Kassadin_W_buf_Face", { model = true, track = ctx.sp.dv.Window })
+            -- the blade on his arm; W_buf_Sword and W_buf_Face are empty in League's data
+            p.wFx = T.vfx("Kassadin_W_buf", { model = true, bone = "Buffbone_Glb_Weapon_1" })
             T.play("sfx_Kassadin_NetherBlade_OnBuffActivate", 0.7)
             T.S.attackCooldown = 0
         end,

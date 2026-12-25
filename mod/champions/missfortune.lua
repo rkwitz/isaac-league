@@ -162,12 +162,12 @@ local kit = T.define("missfortune", {
             MF.setTier(2)
             T.play("sfx_MissFortune_MissFortuneViciousStrikes_OnBuffActivate", 0.8)
             T.endBuff("Strut")
-            local fx = { T.vfx("MissFortune_W_Buf_LWeapon", { model = true, track = sp.dv.ActiveDuration }),
-                         T.vfx("MissFortune_W_Buf_RWeapon", { model = true, track = sp.dv.ActiveDuration }) }
+            local fx = { T.vfx("MissFortune_W_Buf_LWeapon", { model = true, bone = "Buffbone_Cstm_Weapon_2", track = sp.dv.ActiveDuration }),
+                         T.vfx("MissFortune_W_Buf_RWeapon", { model = true, bone = "Buffbone_Glb_Weapon_1", track = sp.dv.ActiveDuration }) }
             T.buff("Strut", { as = T.calc(sp, "ActiveAS", r), seconds = sp.dv.ActiveDuration, onEnd = function()
                 for _, f in ipairs(fx) do T.vfxStop(f) end
-                T.vfx("MissFortune_W_Buf_End_LWeapon", { model = true })
-                T.vfx("MissFortune_W_Buf_End_RWeapon", { model = true })
+                T.vfx("MissFortune_W_Buf_End_LWeapon", { model = true, bone = "Buffbone_Cstm_Weapon_2" })
+                T.vfx("MissFortune_W_Buf_End_RWeapon", { model = true, bone = "Buffbone_Glb_Weapon_1" })
                 T.play("sfx_MissFortune_MissFortuneViciousStrikes_OnBuffDeactivate", 0.7)
             end })
         end,

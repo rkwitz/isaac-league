@@ -142,9 +142,9 @@ function KS.allOut(T, player, r)
     local K = T.state()
     T.H.hp = math.min(T.H.hp, T.maxHp() * KS.HP_LEFT)
     p.ao = { left = T.frames(sp.dv.AllOutDuration),
-             fx = { T.vfx("KSante_R_Buf_Body", { model = true, track = sp.dv.AllOutDuration }),
-                    T.vfx("KSante_R_Buf_L_Weapon", { model = true, track = sp.dv.AllOutDuration }),
-                    T.vfx("KSante_R_Buf_R_Weapon", { model = true, track = sp.dv.AllOutDuration }) } }
+             fx = { T.vfx("KSante_R_Buf_Body", { model = true, bone = "C_Buffbone_Glb_Chest_Loc", track = sp.dv.AllOutDuration }),
+                    T.vfx("KSante_R_Buf_L_Weapon", { model = true, bone = "L_Blade_1", track = sp.dv.AllOutDuration }),
+                    T.vfx("KSante_R_Buf_R_Weapon", { model = true, bone = "R_Blade_1", track = sp.dv.AllOutDuration }) } }
     T.vfx("KSante_R_HealthBar_Start", { model = true })
     T.play("sfx_KSante_KSanteRTransform_OnBuffActivate", 0.8)
     T.playAction("normal_toallout", 1, nil, true)

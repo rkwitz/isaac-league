@@ -231,7 +231,7 @@ local kit = T.define("karma", {
             KA.useMantra(T)
             p.mantra = T.frames(KA.MANTRA_SECS)
             p.mFx = T.vfx("Karma_R_activate", { model = true, track = KA.MANTRA_SECS })
-            p.mFx2 = T.vfx("Karma_R_activate_overhead", { model = true, track = KA.MANTRA_SECS })
+            p.mFx2 = T.vfx("Karma_R_activate_overhead", { model = true, bone = "FishTop_Spin", track = KA.MANTRA_SECS })
         end,
         tip = "League's tooltip text (taken out of the history)",
     },

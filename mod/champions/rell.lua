@@ -385,7 +385,7 @@ local kit = T.define("rell", {
             local p, sp = RE.p(T), ctx.sp
             if p.e then T.vfxStop(p.e.fx); T.vfxStop(p.e.lance) end
             p.e = { rank = ctx.rank, left = T.frames(sp.dv.Duration), arm = T.frames(RE.E_EMPOWER), dir = ctx.dir,
-                    fx = T.vfx("Rell_E_buff", { model = true }), lance = T.vfx("Rell_E_Empowered_Lance", { model = true }) }
+                    fx = T.vfx("Rell_E_buff", { model = true, bone = "C_Buffbone_Glb_Chest_Loc" }), lance = T.vfx("Rell_E_Empowered_Lance", { model = true, bone = "Lance_Base" }) }
             T.vfx("Rell_E_Ring_Solo", { model = true, track = sp.dv.Duration })
             T.play("sfx_Rell_RellE_buffactivate", 0.7)
         end,
@@ -431,8 +431,8 @@ local kit = T.define("rell", {
             p.mold, p.moldDirty = {}, true
             if p.r then T.vfxStop(p.r.buf); p.r = nil end
             if p.sh then p.shFx = T.vfx("Rell_W_Shield", { model = true }) end
-            if p.e then p.e.fx = p.e.left > 0 and T.vfx("Rell_E_buff", { model = true }) or nil
-                p.e.lance = p.e.arm > 0 and T.vfx("Rell_E_Empowered_Lance", { model = true }) or nil end
+            if p.e then p.e.fx = p.e.left > 0 and T.vfx("Rell_E_buff", { model = true, bone = "C_Buffbone_Glb_Chest_Loc" }) or nil
+                p.e.lance = p.e.arm > 0 and T.vfx("Rell_E_Empowered_Lance", { model = true, bone = "Lance_Base" }) or nil end
             if p.flip then p.flip.fx = T.vfx("Rell_W_Mount_Buf_Lance", { model = true }) end
         end,
         onCast = function(T, ctx)
