@@ -1326,8 +1326,8 @@ end
 ----------------------------------------------------------------------------------------------------
 -- the grid collision a dash hands back when it ends. A walker found on GRIDCOLL_WALLS was left there by a dash that
 -- never ended (the room changed under it): handing that back kept him walking over rocks, so give him ground instead.
-function S.groundColl(player)
-    local gc = player.GridCollisionClass
+function S.groundColl(player, gc)   -- gc: the collision kept since the dash began (flight may have ended meanwhile)
+    gc = gc or player.GridCollisionClass
     if gc == EntityGridCollisionClass.GRIDCOLL_WALLS and not player.CanFly then return EntityGridCollisionClass.GRIDCOLL_GROUND end
     return gc
 end
@@ -1363,7 +1363,7 @@ local function updateE(player)
         player.Velocity = E.dir * E.speed
         if E.dash == 0 then
             player.Velocity = E.dir * 2
-            player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+            player.GridCollisionClass = S.groundColl(player, E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND)
             player.EntityCollisionClass = E.entColl or EntityCollisionClass.ENTCOLL_ALL
             local room = game:GetRoom()
             local coll = room:GetGridCollisionAtPos(player.Position)
@@ -2404,7 +2404,7 @@ local function updatePykeE(player)
         player.Velocity = E.dir * E.speed
         if E.dash == 0 then
             player.Velocity = Vector(0, 0)
-            player.GridCollisionClass = E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+            player.GridCollisionClass = S.groundColl(player, E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND)
             player.EntityCollisionClass = E.entColl or EntityCollisionClass.ENTCOLL_ALL
             local room = game:GetRoom()
             local coll = room:GetGridCollisionAtPos(player.Position)
@@ -2602,7 +2602,7 @@ end
 function PY.newRoom(player)   -- nothing in flight carries over to the next room
     local P = A.PK
     if P.E.dash > 0 and player then
-        player.GridCollisionClass = P.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+        player.GridCollisionClass = S.groundColl(player, P.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND)
         player.EntityCollisionClass = P.E.entColl or EntityCollisionClass.ENTCOLL_ALL
     end
     P.E.dash, P.E.phantom, P.Q.hook, P.Q.pull, P.Q.stab, P.R.strike = 0, nil, nil, nil, nil, nil
@@ -4762,7 +4762,7 @@ local function endDash(player)
     local ds = A.K.dash
     A.K.dash = nil
     player.Velocity = Vector(0, 0)
-    player.GridCollisionClass = ds.grid or EntityGridCollisionClass.GRIDCOLL_GROUND
+    player.GridCollisionClass = S.groundColl(player, ds.grid or EntityGridCollisionClass.GRIDCOLL_GROUND)
     player.EntityCollisionClass = ds.ent or EntityCollisionClass.ENTCOLL_ALL
     local room = game:GetRoom()
     local coll = room:GetGridCollisionAtPos(player.Position)
@@ -7996,7 +7996,7 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     -- the dash alone left him on GRIDCOLL_WALLS, walking over rocks for the rest of the run (Ryan 2026-12-18)
     local pl = getPlayer()
     if CHAMP == "aatrox" and A.E.dash > 0 and pl then
-        pl.GridCollisionClass = A.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND
+        pl.GridCollisionClass = S.groundColl(pl, A.E.gridColl or EntityGridCollisionClass.GRIDCOLL_GROUND)
         pl.EntityCollisionClass = A.E.entColl or EntityCollisionClass.ENTCOLL_ALL
     end
     A.W.missile, A.W.tethered, A.W.pull, A.hops, A.E.dash, A.Q.windup = nil, nil, nil, {}, 0, 0

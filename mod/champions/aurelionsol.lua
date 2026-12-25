@@ -215,7 +215,7 @@ function AS.land(T, player)
     local f = p.fly
     if not f then return end
     p.fly = nil
-    player.GridCollisionClass = f.grid or EntityGridCollisionClass.GRIDCOLL_GROUND
+    player.GridCollisionClass = T.S.groundColl(player, f.grid or EntityGridCollisionClass.GRIDCOLL_GROUND)
     player.Velocity = Vector(0, 0)
     T.vfxStop(f.fx)
     T.play("sfx_AurelionSol_AurelionSolW_OnBuffDeactivate", 0.7)

@@ -383,7 +383,7 @@ local kit = T.define("smolder", {
                 if T.frame() % 12 == 0 then T.play("sfx_Smolder_SmolderE_wingflap", 0.4) end
                 if f.left <= 0 then
                     p.fly = nil
-                    player.GridCollisionClass = f.grid or EntityGridCollisionClass.GRIDCOLL_GROUND
+                    player.GridCollisionClass = T.S.groundColl(player, f.grid or EntityGridCollisionClass.GRIDCOLL_GROUND)
                     local room = Game():GetRoom()
                     if room:GetGridCollisionAtPos(player.Position) ~= GridCollisionClass.COLLISION_NONE then
                         player.Position = room:FindFreeTilePosition(player.Position, 0)
