@@ -243,6 +243,7 @@ local kit = T.define("orianna", {
     -- Command: Attack: the ball flies to a point and rests there (OR.attack)
     Q = {
         name = "Command: Attack", spell = "OrianaIzunaCommand",
+        indicatorFrom = function(T) return { OR.ballPos(T) } end,
         kind = "circle",
         cd = { 7, 7, 6, 5, 4, 3, 3 }, cost = 35, cast = 0.25, anim = "orianna_spell1_right", range = 825, radius = 175,
         snd = { cast = "sfx_OrianaIzunaCommand_OnCast", hit = false },
@@ -259,6 +260,7 @@ local kit = T.define("orianna", {
     -- Command: Dissonance: a pulse and a 3 s field at the ball (OR.dissonance, OR.fieldTick)
     W = {
         name = "Command: Dissonance", spell = "OrianaDissonanceCommand",
+        indicatorFrom = function(T) return { OR.ballPos(T) } end,
         kind = "custom",
         cd = 7, cost = { 60, 65, 70, 75, 80, 85 }, cast = 0.25, anim = "orianna_spell2",
         snd = { cast = "sfx_OrianaDissonanceCommand_OnCast", hit = false },
@@ -274,6 +276,8 @@ local kit = T.define("orianna", {
     -- Command: Protect: the ball to her, a shield; on her it adds armor and magic resist (OR.protect)
     E = {
         name = "Command: Protect", spell = "OrianaRedactCommand",
+        indicatorFrom = function(T) return OR.attached(T) and {} or { OR.ballPos(T) } end,
+        indicatorAt = function(T, player) return player.Position end,   -- the ball always comes back to her
         kind = "custom",
         cd = 9, cost = 60, cast = 0.25, anim = "orianna_spell3",
         snd = { cast = "sfx_OrianaRedactCommand_OnCast", hit = false },
@@ -290,6 +294,7 @@ local kit = T.define("orianna", {
     -- Command: Shockwave: stun and pull around the ball (OR.shockwave)
     R = {
         name = "Command: Shockwave", spell = "OrianaDetonateCommand",
+        indicatorFrom = function(T) return { OR.ballPos(T) } end,
         kind = "custom",
         cd = { 110, 110, 95, 80, 80, 80, 80 }, cost = 100, cast = 0.5, anim = "orianna_spell4",
         vfx = { cast = "Orianna_R_VacuumIndicatorSelfRing" },

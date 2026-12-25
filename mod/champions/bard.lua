@@ -355,6 +355,10 @@ local kit = T.define("bard", {
     -- Magical Journey: BA.corridor, BA.doorTick
     E = {
         name = "Magical Journey", spell = "BardE",
+        indicatorWall = function(T, player, aim)
+            local door, exit = BA.corridor(T, player.Position, T.dirTo(player.Position, aim))
+            return door and { door, exit }
+        end,
         kind = "custom",
         cd = { 22, 22, 20.5, 19, 17.5, 16, 16 }, cost = 30, cast = 0.25, anim = "bard_spell2", range = 900, radius = 2600,
         snd = { cast = "sfx_Bard_BardE_OnCast", mis = false, hit = false },

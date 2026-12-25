@@ -5122,7 +5122,8 @@ local function indicators(player, pos, aim, dir, p, k, col, castCol)
         on = e and e.Position or false
     end
     if sp and A.K.s[key].cd == 0 and TGT.draw(CHAMP, sp.targeter or sp.spell, pos, aim, { rank = A.rank[key], range = sp.range,
-            radius = sp.radius, width = sp.width, angle = sp.angle, target = on }) then
+            radius = sp.radius, width = sp.width, angle = sp.angle, target = on,
+            from = sp.indicatorFrom and sp.indicatorFrom(T, player, aim), wall = sp.indicatorWall and (sp.indicatorWall(T, player, aim) or false) }) then
         -- League's own indicator for this spell (mod/targeters.lua)
     elseif sp and A.K.s[key].cd == 0 then
         local kind = sp.kind
@@ -6105,15 +6106,16 @@ do
         if ok and type(t) == "table" then TGT.data = t else log("targeters.lua not loaded:", t) end
     end
     local QUARTER = { circularrangeindicatorul = true, quartercircle = true, quartercircle_dark = true }
-    local function rk(v, rank)   -- a per-rank list (index 1 = rank 0) or one number
+    local function rk(v, rank)   -- a per-rank list (index 1 = rank 1; 0: no override at that rank) or one number
         if type(v) ~= "table" then return v end
-        return v[math.min(#v, (rank or 1) + 1)]
+        local x = v[math.max(1, math.min(#v, rank or 1))]
+        return x ~= 0 and x or nil
     end
     local function quad(tex, x, y, dx, dy, w, h, a, u0, v0, u1, v1)
         IsaacLeagueNative.fx("tg_" .. tex, x, y, dx, dy, w, h, a, 1, 1, 1, 1, 0, u0 or 0, v0 or 0, u1 or 1, v1 or 1)
     end
-    -- a ring or disc texture centred on c (screen points), r its radius in points
-    local function ring(tex, c, r, a)
+    -- a ring or disc texture centred on c (screen points), r its radius in points, its top turned to face (or up)
+    local function ring(tex, c, r, a, face)
         if QUARTER[tex] then   -- one quarter of the ring, its centre at the image's top-left corner: mirrored four ways
             local h = r / 2
             quad(tex, c.X + h, c.Y + h, 0, -1, r, r, a, 0, 0, 1, 1)
@@ -6121,7 +6123,7 @@ do
             quad(tex, c.X + h, c.Y - h, 0, -1, r, r, a, 0, 1, 1, 0)
             quad(tex, c.X - h, c.Y - h, 0, -1, r, r, a, 1, 1, 0, 0)
         else
-            quad(tex, c.X, c.Y, 0, -1, 2 * r, 2 * r, a)
+            quad(tex, c.X, c.Y, face and face.X or 0, face and face.Y or -1, 2 * r, 2 * r, a)
         end
     end
     -- the skillshot arrow from s (screen points) along d: base stretched to the arrowhead, arrowhead a square at the end
@@ -6141,7 +6143,10 @@ do
     -- numbers, used where the targeter gives none), charge (0..1 of a charged spell's growth), alpha, center (world,
     -- overrides where a ground circle goes), noRange (skip range rings), target (world: the targeted unit, false when
     -- there is none). Parts League hangs on the target (center / start 2: Miss Fortune Q's bounce cone, Vayne E's push
-    -- line, Brand R's bounce circle) are drawn there, and not at all without one. Returns true when something was drawn.
+    -- line, Brand R's bounce circle) are drawn there, and not at all without one. from: a list of places (world) for the
+    -- parts League starts on the champion's ball, shadows or soldiers or at a drag's start, one copy each (a kit's
+    -- sp.indicatorFrom). wall: { near, far } (world) for the parts on a wall in the way, false when there is none (a
+    -- kit's sp.indicatorWall). Returns true when something was drawn.
     function TGT.draw(champ, spell, pos, aim, o)
         local list = TGT.has(champ, spell) and TGT.data[champ][spell]
         local N = IsaacLeagueNative
@@ -6161,25 +6166,45 @@ do
         local onT = o.target
         local toT = d   -- caster -> target
         if onT and (onT - pos):Length() > 0.01 then toT = (onT - pos):Normalized() end
+        local function clamped(lim) return lim and lim < 5000 and pos + d * math.min(dist, lu(lim)) or aim end
+        -- a League locator as a world position: its base (see mod/targeters.lua), moved off along the aim turned by ang.
+        -- src: the ball, shadow or drag start this copy is for
+        local function spot(bp, off, ang, src, lim)
+            local b = pos
+            if bp == 1 then b = src or pos
+            elseif bp == 2 then b = onT or aim
+            elseif bp == 3 or bp == 7 then b = lim and clamped(lim) or aim
+            elseif bp == 5 then b = src or clamped(o.range)
+            elseif bp == 4 then b = o.wall and o.wall[2] or aim end
+            if off then b = b + (ang and toT:Rotated(math.deg(ang)) or toT) * lu(off) end
+            return b
+        end
         -- a line's or cone's start (world), direction and the distance to its end point
-        local function ends(t)
-            if not onT or (t.start ~= 2 and t.endAt ~= 2) then return pos, d, dist end
-            local from = t.start == 2 and onT + toT * lu(t.startOff or 0) or pos
-            local v = (t.endAt == 2 and onT or pos) + toT * lu(t.endOff or 0) - from
+        local function ends(t, src)
+            local lim = t.start == 3 and o.range or nil   -- starting at the cursor: no further than the spell reaches
+            local from = spot(t.start or 0, t.startOff, t.startAng, src, lim)
+            if t.start == 3 and t.endAt == 4 and o.wall then from = o.wall[1] end
+            local v = spot(t.endAt or 3, t.endOff, t.endAng, src, lim) - from
             local len = v:Length()
             return from, len > 0.01 and v / len or toT, len
         end
         local hasLine, drawn = false, false
         for _, t in ipairs(list) do if t.t == "line" or t.t == "cone" then hasLine = true end end
-        for _, t in ipairs(list) do
+        local function part(t, src)
             if onT == false and (t.center == 2 or t.start == 2) then   -- waits for a target
+            elseif o.wall == false and t.endAt == 4 then   -- waits for a wall
             elseif t.t == "line" then
                 local w = rk(t.w, rank) or o.width or 60
                 local base = rk(t.range, rank) or o.range
-                if base and base < 5000 then
+                local from, dir, far = ends(t, src)
+                local s = Isaac.WorldToScreen(from)
+                if t.base == "blank" and t.arrow and t.start == 3 then
+                    -- only the tip shows (Fiddlesticks E's scythe): on its end point, where the cast lands
+                    local e = Isaac.WorldToScreen(from + dir * far)
+                    quad(t.tip, e.X, e.Y, dir.X, dir.Y, lu(2 * w) * k, lu(t.arrow) * k, a)
+                    drawn = true
+                elseif base and base < 5000 then
                     local len, gm = grown(t, base)
-                    local from, dir, far = ends(t)
-                    local s = Isaac.WorldToScreen(from)
                     if t.stops then len = math.min(len, math.max(rk(t.minRange, rank) or 0, far / LU)) end
                     local W = lu(2 * w) * k
                     if gm and t.baseMax then arrow(t.baseMax, t.tipMax or t.baseMax, s, dir, lu(gm) * k, W, a) end
@@ -6191,19 +6216,28 @@ do
                 if base and base < 5000 then
                     local r, gm = grown(t, base)
                     if gm and t.texMax then ring(t.texMax, p, lu(gm) * k, a) end
-                    local c = t.center == 2 and onT and Isaac.WorldToScreen(onT) or p
-                    ring(t.tex or "circularrangeindicatorul", c, lu(r) * k, a * 0.8)
+                    local c = Isaac.WorldToScreen(spot(t.center, t.centerOff, t.centerAng, src, o.range))
+                    ring(t.tex or "circularrangeindicatorul", c, lu(r) * k, a * 0.8, t.face and sd)
                     drawn = true
                 end
             elseif t.t == "aoe" then
                 local r = rk(t.r, rank) or o.radius
                 if r then
-                    local c = o.center or (t.center == 2 and onT)
+                    local c = o.center
                     if not c then
-                        local lim = rk(t.maxRange, rank) or o.range
-                        c = (t.center == 3 or t.center == nil) and lim and lim < 5000 and pos + d * math.min(dist, lu(lim)) or aim
+                        local lim = rk(t.maxRange, rank)
+                        if t.con and lim then   -- held within lim of another spot (Aurora R: from the landing's middle)
+                            local mid = spot(t.con, t.conOff, t.conAng, src)
+                            local v = spot(t.center, t.centerOff, t.centerAng, src, o.range) - mid
+                            c = v:Length() > lu(lim) and mid + v:Normalized() * lu(lim) or mid + v
+                        elseif t.con == 3 then c = clamped(o.range)   -- held to the cursor (Rammus R's landing)
+                        else
+                            c = spot(t.center or 3, t.centerOff, t.centerAng, src, lim or o.range)
+                            -- pushed past the cursor (Anivia Q's far end): still within the range
+                            if t.centerOff and t.center == 3 and lim and (c - pos):Length() > lu(lim) then c = pos + d * lu(lim) end
+                        end
                     end
-                    ring(t.tex or "aoe", Isaac.WorldToScreen(c), lu(r) * k, a)
+                    ring(t.tex or "aoe", Isaac.WorldToScreen(c), lu(r) * k, a, t.face and sd)
                     drawn = true
                 end
             elseif t.t == "cone" then
@@ -6212,7 +6246,7 @@ do
                 if range then
                     local L = lu(range) * k
                     local W = 2 * L * math.sin(math.rad(math.min(ang, 179) / 2))
-                    local from, dir = ends(t)
+                    local from, dir = ends(t, src)
                     local s = Isaac.WorldToScreen(from)
                     quad(t.tex or "conicrangeindicator", s.X + dir.X * L / 2, s.Y + dir.Y * L / 2, dir.X, dir.Y, math.max(W, L * 0.2), L, a)
                     drawn = true
@@ -6220,12 +6254,17 @@ do
             elseif t.t == "wall" then
                 local len, thick = rk(t.len, rank), rk(t.thick, rank)
                 if len and thick then
-                    local c = o.center or (o.range and pos + d * math.min(dist, lu(o.range)) or aim)
+                    local c = o.center or spot(t.center or 3, t.centerOff, t.centerAng, src, o.range)
                     local s = Isaac.WorldToScreen(c)
                     quad(t.tex or "locallinemissilebase", s.X, s.Y, sd.X, sd.Y, lu(len) * k, lu(thick) * k, a)
                     drawn = true
                 end
             end
+        end
+        for _, t in ipairs(list) do
+            if o.from and (t.start == 1 or t.start == 5 or t.center == 1 or t.center == 5) then
+                for _, src in ipairs(o.from) do part(t, src) end
+            else part(t) end
         end
         return drawn
     end

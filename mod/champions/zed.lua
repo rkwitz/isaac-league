@@ -314,6 +314,11 @@ local kit = T.define("zed", {
     -- Razor Shuriken: he and his shadows throw at the target point (ZD.shuriken)
     Q = {
         name = "Razor Shuriken", spell = "ZedQ",
+        indicatorFrom = function(T)   -- his shadows throw it too
+            local out = {}
+            for _, s in ipairs(ZD.shadows(T)) do out[#out + 1] = s.pos end
+            return out
+        end,
         kind = "line",
         cd = 6, cost = { 75, 70, 65, 60, 55, 50 }, cast = 0.25, anim = "zed_spell1", range = 925, width = 50,
         vfx = { cast = "Zed_Q_Cas" },

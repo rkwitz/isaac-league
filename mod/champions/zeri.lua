@@ -73,6 +73,11 @@ function ZE.qHit(T, player, c, e, first)
 end
 
 -- Ultrashock Laser's pulse: the first enemy, or terrain (a rock, a block, the room's wall) turns it into the laser
+function ZE.isWall(pos)
+    local room = Game():GetRoom()
+    local coll = room:GetGridCollisionAtPos(pos)
+    return not room:IsPositionInRoom(pos, 0) or (coll ~= GridCollisionClass.COLLISION_NONE and coll ~= GridCollisionClass.COLLISION_PIT)
+end
 function ZE.wTick(T, player, w)
     local sp = D.W
     local step = T.perFrame(ZE.W_SPEED)
@@ -88,10 +93,7 @@ function ZE.wTick(T, player, w)
     w.pos = w.pos + w.dir * step
     w.left = w.left - step
     T.moveVfx(w.fx, w.pos, w.dir)
-    local room = Game():GetRoom()
-    local coll = room:GetGridCollisionAtPos(w.pos)
-    local wall = not room:IsPositionInRoom(w.pos, 0) or (coll ~= GridCollisionClass.COLLISION_NONE and coll ~= GridCollisionClass.COLLISION_PIT)
-    if wall then
+    if ZE.isWall(w.pos) then
         T.vfxStop(w.fx)
         ZE.laser(T, player, w)
         return true
@@ -243,6 +245,13 @@ local kit = T.define("zeri", {
     -- Ultrashock Laser: ZE.wTick (the pulse) and ZE.laser
     W = {
         name = "Ultrashock Laser", spell = "ZeriW",
+        indicatorWall = function(T, player, aim)   -- where it meets a wall, and the beam's end behind it
+            local dir, step = T.dirTo(player.Position, aim), T.perFrame(ZE.W_SPEED)
+            for d = step, T.lu(ZE.W_RANGE), step do
+                local at = player.Position + dir * d
+                if ZE.isWall(at) then return { at, at + dir * T.lu(D.W.dv.WallBeamRange) } end
+            end
+        end,
         kind = "custom",
         cd = { 12, 12, 11, 10, 9, 8, 8 }, cost = { 50, 60, 70, 80, 90, 100 }, cast = 0.55, anim = "spell2", range = ZE.W_RANGE, width = ZE.W_W,
         snd = { cast = false, mis = false, hit = false },

@@ -267,6 +267,7 @@ local kit = T.define("viktor", {
     -- LaserDamage magic. Upgraded: 1 s later an aftershock runs the same path for AftershockDamage.
     E = {
         name = "Hextech Ray", spell = "ViktorE",
+        indicatorFrom = function(T, player, aim) return { T.clamp(player.Position, aim, VK.E_START) } end,
         kind = "line",
         cd = { 12, 12, 11, 10, 9, 8, 8 }, cost = { 60, 70, 80, 90, 100, 100 }, cast = 0, anim = "spell3_0", range = VK.E_START + 700, width = VK.E_W, speed = VK.E_SPEED,
         vfx = { mis = "Viktor_DeathRay_Fix_Mis_BV2", hit = "ViktorEntropicBeam_hit_BV2" },

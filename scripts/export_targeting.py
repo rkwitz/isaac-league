@@ -61,7 +61,7 @@ class Textures:
 
 
 def per_level(v):
-    """FloatPerSpellLevel -> list of floats (index rank, entry 1 = rank 1) or a number when every rank is the same"""
+    """FloatPerSpellLevel -> list of floats (entry 1 = rank 1) or a number when every rank is the same"""
     if isinstance(v, dict):
         vals = v.get("mPerLevelValues")
         if vals is None:
@@ -92,18 +92,21 @@ def convert(td, used):
         if x is not None:
             out[key] = x
 
+    def spot(field, key, prefix, default):
+        """one locator: its base position, how far along the aim it is moved and by what angle that is turned"""
+        v = td.get(field) or {}
+        if (locator(v) or 0) != default:
+            out[key] = locator(v) or 0
+        if v.get("distanceOffset"):
+            out[prefix + "Off"] = round(v["distanceOffset"], 3)
+            if v.get("angleOffsetRadian"):
+                out[prefix + "Ang"] = round(v["angleOffsetRadian"], 4)
+
     def ends():
-        """where a line or cone starts and which way it points, when League hangs it on the targeted unit (locator
-        base position 2; 0 is the caster). Offsets run along caster -> target."""
-        st, en = td.get("startLocator") or {}, td.get("endLocator") or {}
-        if locator(st) not in (None, 0):
-            out["start"] = locator(st)
-        if locator(st) == 2 or locator(en) == 2:
-            out["endAt"] = locator(en) or 0
-            if st.get("distanceOffset"):
-                out["startOff"] = round(st["distanceOffset"], 3)
-            if en.get("distanceOffset"):
-                out["endOff"] = round(en["distanceOffset"], 3)
+        """where a line or cone starts and the point it runs towards. Left out: a start on the caster (0), an end at
+        the cursor (3)."""
+        spot("startLocator", "start", "start", 0)
+        spot("endLocator", "endAt", "end", 3)
 
     if ty == "TargeterDefinitionRange":
         out["t"] = "range"
@@ -114,8 +117,9 @@ def convert(td, used):
         num("rangeGrowthDuration", "growTime")
         if td.get("hideWithLineIndicator"):
             out["hideWithLine"] = True
-        if locator(td.get("centerLocator")) not in (None, 0):
-            out["center"] = locator(td.get("centerLocator"))
+        spot("centerLocator", "center", "center", 0)
+        if td.get("textureOrientation") == 3:
+            out["face"] = True
     elif ty == "TargeterDefinitionLine":
         out["t"] = "line"
         num("lineWidth", "w")
@@ -136,8 +140,13 @@ def convert(td, used):
         num("overrideRadius", "r")
         tex("textureRadiusOverrideName", "tex")
         num("constraintRange", "maxRange")
-        if locator(td.get("centerLocator")) is not None:
-            out["center"] = locator(td.get("centerLocator"))
+        out["center"] = 0
+        spot("centerLocator", "center", "center", 0)
+        if td.get("textureOrientation") == 3:   # the picture is turned towards the cursor
+            out["face"] = True
+        if td.get("isConstrainedToRange") and td.get("constraintPosLocator"):   # maxRange is measured from here
+            out["con"] = 0
+            spot("constraintPosLocator", "con", "con", 0)
     elif ty == "TargeterDefinitionCone":
         out["t"] = "cone"
         num("coneAngleDegrees", "angle")
@@ -149,6 +158,7 @@ def convert(td, used):
         num("length", "len")
         num("thickness", "thick")
         tex("textureWallOverrideName", "tex")
+        spot("centerLocator", "center", "center", 3)
     elif ty == "TargeterDefinitionArc":
         out["t"] = "arc"
         num("overrideRadius", "r")
@@ -238,9 +248,12 @@ def main():
              "-- gfx/generated/league_targeting.pak as tg_<name>. Fields: t = range | line | aoe | cone | wall | arc;",
              "-- line: w (League lineWidth, a half width), range, base/tip textures (+ baseMax/tipMax: the dim max-charge",
              "-- ghost), stops (ends at the cursor); range: tex, texMax, growMax/growTime (charged spells), hideWithLine;",
-             "-- aoe: r, tex, maxRange; cone: angle, range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 0).",
-             "-- center / start / endAt: what it hangs on, League's locator base position (0 caster, 2 the targeted unit,",
-             "-- 3 cursor); startOff / endOff: League units further along caster -> target.",
+             "-- aoe: r, tex, maxRange; cone: angle, range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 1).",
+             "-- center / start / endAt: what it hangs on, League's locator base position: 0 caster, 1 the caster's ball,",
+             "-- shadow or soldier, 2 the targeted unit, 3 cursor, 4 the far side of a wall, 5 where a drag starts, 7 where a",
+             "-- trap lands (start is the caster, endAt and a wall's center the cursor when left out). <x>Off / <x>Ang: moved",
+             "-- that many League units along the aim, turned by that angle (radians). con: where maxRange is measured from.",
+             "-- face: the picture is turned towards the cursor (Evelynn R's half circle).",
              "return {"]
     for c in sorted(data):
         lines.append(f"    {c} = {{")

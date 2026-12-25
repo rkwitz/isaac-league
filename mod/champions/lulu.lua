@@ -278,6 +278,7 @@ local kit = T.define("lulu", {
     -- Glitterlance: LU.glitterlance
     Q = {
         name = "Glitterlance", spell = "LuluQ",
+        indicatorFrom = function(T) return { LU.pix(T).pos } end,   -- Pix's bolt
         kind = "line",
         cd = 7, cost = { 50, 55, 60, 65, 70, 75 }, cast = 0.25, anim = "lulu_spell1", range = LU.Q_RANGE, width = LU.Q_WIDTH,
         snd = { hit = false },   -- the cast sounds come from the spell names

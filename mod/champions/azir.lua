@@ -388,6 +388,11 @@ local kit = T.define("azir", {
     -- Conquering Sands: every soldier dashes to the point (AZ.conquer, AZ.dashTick)
     Q = {
         name = "Conquering Sands", spell = "AzirQWrapper",
+        indicatorFrom = function(T)   -- a line from every soldier
+            local out = {}
+            for _, s in ipairs(AZ.soldiers(T)) do out[#out + 1] = s.pos end
+            return out
+        end,
         kind = "circle",
         cd = { 14, 14, 12, 10, 8, 6, 6 }, cost = { 70, 80, 90, 100, 110, 110 }, cast = 0.25, anim = "azir_attack_command", range = 720, radius = 100,
         snd = { cast = "sfx_Azir_AzirQ_OnCast", hit = false },
