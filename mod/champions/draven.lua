@@ -341,6 +341,7 @@ local kit = T.define("draven", {
         newRoom = function(T)
             local p = T.state().p
             if p.r then T.vfxStop(p.r.fx1); T.vfxStop(p.r.fx2); p.r = nil; T.state().s.R.recast = nil end
+            p.qfx = nil; DR.glow(T)   -- a new room clears every effect: the axes in hand glow again
         end,
     },
 }) D = kit.def

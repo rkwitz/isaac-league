@@ -1097,7 +1097,7 @@ end
 function mouseWorld() return Input.GetMousePosition(true) end
 
 local function clearVfx()
-    VFX = {}
+    VFX, VFX_MODEL.more = {}, {}
     if hasVfx() then IsaacLeagueNative.vfxclear() end
     if IDLEFX then IDLEFX.ids = nil end   -- cleared with the rest: drawModel starts them again
 end
