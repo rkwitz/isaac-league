@@ -284,6 +284,7 @@ local kit = T.define("gangplank", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "serpents", "upgrades", "has" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { kegs = {}, later = {}, pCd = 0, serpents = 0, upgrades = {}, has = {} } end,
         clickTarget = function(_, pos)
             local p = T.state() and T.state().p

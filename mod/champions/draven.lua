@@ -266,6 +266,7 @@ local kit = T.define("draven", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks", "gold", "best" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { axes = 0, qLeft = 0, stacks = 0, gold = 0, best = 25 } end,
         attackAnim = function(T, n, player, t)
             local q = T.state().p.axes > 0

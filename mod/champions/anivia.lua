@@ -293,6 +293,7 @@ local kit = T.define("anivia", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "eggCd" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { iced = {}, walls = {}, eggCd = 0 } end,
         onLethal = function(T, player)
             local p = AN.p(T)

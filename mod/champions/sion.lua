@@ -370,6 +370,8 @@ local kit = T.define("sion", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "kills" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p) T.buff("Furnace", { hp = p.kills, seconds = 1e6 }) end,
         reset = function(T, K) K.p = { kills = 0 } end,
         onLethal = function(T, player)
             local p = T.state().p

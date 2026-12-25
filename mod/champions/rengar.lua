@@ -268,6 +268,7 @@ local kit = T.define("rengar", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "trophies", "killed" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { fero = 0, combat = 0, lastGain = 0, hurt = {}, trophies = 0, killed = {}, unseen = true } end,
         resource = function(T) local K = T.state(); return K and K.p.fero or 0, RE.MAX end,
         range = function(T, player, r)

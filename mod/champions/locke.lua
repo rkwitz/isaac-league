@@ -404,6 +404,7 @@ local kit = T.define("locke", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "seals" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { nails = {}, qAmmo = 0, qGap = 0, eReady = 0, seals = 0 } end,
         tick = function(T, player)
             local p = LO.p(T)

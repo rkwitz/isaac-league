@@ -319,6 +319,8 @@ local kit = T.define("thresh", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "soulCount" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p) T.buff("Damnation", { armor = p.soulCount * D.passive.dv.StatValuePerSoul, seconds = 1e6 }) end,
         reset = function(T, K) K.p = { souls = {}, soulCount = 0, sinceAuto = 0 } end,
         ap = function(T) local K = T.state(); return K and K.p.soulCount * D.passive.dv.StatValuePerSoul or 0 end,
         attackAnim = function(T, n, player, t)

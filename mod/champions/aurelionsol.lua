@@ -409,6 +409,7 @@ local kit = T.define("aurelionsol", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "dust", "cal", "skies" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { dust = 0, cal = 0, skies = false, holes = {}, stars = {}, fought = {} } end,
         tick = function(T, player)
             local p = AS.p(T)

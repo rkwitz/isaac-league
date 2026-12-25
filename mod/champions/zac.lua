@@ -392,6 +392,7 @@ local kit = T.define("zac", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "reviveCd" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { chunks = {}, reviveCd = 0 } end,
         newRoom = function(T)
             local p = ZA.p(T)

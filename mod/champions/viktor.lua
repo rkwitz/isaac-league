@@ -335,6 +335,7 @@ local kit = T.define("viktor", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "frags", "banked", "aug" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { frags = 0, banked = 0, aug = {}, fields = {}, shocks = {} } end,
         onCast = function(T, ctx) VK.augment(T, ctx.key) end,
         onKill = function(T, player, npc)

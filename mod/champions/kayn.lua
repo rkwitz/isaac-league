@@ -510,6 +510,17 @@ local kit = T.define("kayn", {
         end,
     },
     hooks = {
+        keep = { "pts", "bucket", "orbs", "full", "form", "readyIn" },   -- saved with the run (main.lua S.packKit)
+        keeping = function(T, p)   -- frames left until each form is free (the frame counter may restart)
+            p.readyIn = {}
+            for f, at in pairs(p.ready) do p.readyIn[f] = math.max(0, at - T.frame()) end
+        end,
+        kept = function(T, p)
+            for f, left in pairs(p.readyIn or {}) do p.ready[f] = left > 0 and T.frame() + left or 0 end
+            local form = p.form
+            p.form = nil
+            if form then KY.setForm(T, form) end
+        end,
         reset = function(T, K)
             K.p = { pts = { slayer = 0, assassin = 0 }, bucket = { slayer = 0, assassin = 0 }, orbs = { slayer = 0, assassin = 0 },
                     ready = {}, flying = {}, sweeps = {}, fades = {}, hitAt = {} }

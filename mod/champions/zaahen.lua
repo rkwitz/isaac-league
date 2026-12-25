@@ -354,6 +354,7 @@ local kit = T.define("zaahen", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "reviveCd" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { stacks = 0, hold = 0, drop = 0, dropN = 0, reviveCd = 0 } end,
         tick = function(T, player)
             local p = ZH.p(T)

@@ -362,6 +362,7 @@ local kit = T.define("smolder", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { stacks = 0, blow = {}, burns = {}, mom = {} } end,
         slotText = function(T, key) if key == "Q" then local K = T.state(); return K and tostring(K.p.stacks) or nil end end,
         tick = function(T, player)

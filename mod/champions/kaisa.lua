@@ -276,6 +276,7 @@ local kit = T.define("kaisa", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "evo" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { plasma = {}, evo = {}, eCharge = 0, eAs = 0, invis = 0 } end,
         attackAnim = function(T, n, player, t)
             local p = T.state().p

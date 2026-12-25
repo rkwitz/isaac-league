@@ -545,6 +545,7 @@ local kit = T.define("aphelios", {
     },
     ranks = { max = 6, free = { Q = true, W = true } },
     hooks = {
+        keep = { "main", "off", "queue", "ammo" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K)
             K.p = { main = "calibrum", off = "severum", queue = { "gravitum", "infernum", "crescendum" },
                     ammo = { calibrum = AP.AMMO, severum = AP.AMMO }, qcd = {}, assemble = 0, marks = {}, grav = {},

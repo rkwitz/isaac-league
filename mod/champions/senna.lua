@@ -279,6 +279,7 @@ local kit = T.define("senna", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { stacks = 0, marks = {}, souls = {}, grab = 0, w = {} } end,
         adBonus = function(T) return SN.stacks(T) * D.passive.dv.ADPerStack end,
         range = function(T, player, r) local n = SN.tiers(T); if n > 0 then return r + n * D.passive.dv.BonusRange end end,

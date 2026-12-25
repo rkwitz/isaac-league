@@ -7916,12 +7916,59 @@ end
 runStarted = false   -- true between MC_POST_GAME_STARTED and leaving the run (global: used above too)
 local function saveSettings() saveRun() end
 
+-- What a kit gathers for the whole run (Nasus's stacks, Kha'Zix's evolutions): hooks.keep names those fields of its
+-- state K.p, hooks.keeping(T, p) runs before a save and hooks.kept(T, p) after a continue put them back (lasting
+-- buffs, spell ranges). Saved as "kit:<champion>:<path>~<type><value>,..." (no "=", so readSave skips it).
+function S.packKit()
+    local hooks = KITS[CHAMP] and KITS[CHAMP].def and KITS[CHAMP].def.hooks
+    if not (hooks and hooks.keep and A.K) then return "kit:" end
+    local out = {}
+    local function put(path, v)
+        local ty = type(v)
+        if ty == "table" then
+            for k, x in pairs(v) do put(path .. "/" .. (type(k) == "number" and "#" or "") .. k, x) end
+        elseif ty == "number" or ty == "boolean" or ty == "string" then
+            out[#out + 1] = path .. "~" .. ty:sub(1, 1) .. tostring(v)
+        end
+    end
+    if hooks.keeping then hooks.keeping(S.T, A.K.p) end
+    for _, f in ipairs(hooks.keep) do put(f, A.K.p[f]) end
+    return "kit:" .. CHAMP .. ":" .. table.concat(out, ",")
+end
+function S.unpackKit()
+    local hooks = KITS[CHAMP] and KITS[CHAMP].def and KITS[CHAMP].def.hooks
+    local champ, body = (Isaac.LoadModData(mod) or ""):match("kit:(%w+):([^;]*)")
+    if not (hooks and hooks.keep and A.K) or champ ~= CHAMP then return end
+    local p, fresh = A.K.p, {}
+    for path, ty, v in body:gmatch("([^,~]+)~(%a)([^,]*)") do
+        if ty == "n" then v = tonumber(v) elseif ty == "b" then v = v == "true" end
+        local at_, key = p, nil
+        for part in path:gmatch("[^/]+") do
+            if key ~= nil then
+                local sub = at_[key]
+                if type(sub) ~= "table" or not fresh[sub] then   -- the saved table replaces the kit's starting one
+                    sub = {}
+                    at_[key], fresh[sub] = sub, true
+                end
+                at_ = at_[key]
+            end
+            key = part:sub(1, 1) == "#" and tonumber(part:sub(2)) or part
+        end
+        at_[key] = v
+    end
+    if hooks.kept then
+        local ok, err = pcall(hooks.kept, S.T, p)
+        if not ok then log("ERROR in hooks.kept", CHAMP, err) end
+    end
+    log("continued kit:", body)
+end
+
 function saveRun()
     local t = { novanilla = autoAatrox and 1 or 0, lvol = math.floor(S.leagueVol * 100 + 0.5), level = A.level, xp = math.floor(A.xp), rq = A.rank.Q,
                 rw = A.rank.W, re = A.rank.E, rr = A.rank.R, hp = math.floor(H.hp), shield = math.floor(H.shield),
                 lostmax = math.floor(H.lostMax or 0) }
     LI.save(t)   -- gold and League items
-    local parts = {}
+    local parts = { S.packKit() }
     for k, v in pairs(t) do parts[#parts + 1] = k .. "=" .. v end
     Isaac.SaveModData(mod, table.concat(parts, ";"))
 end
@@ -7932,6 +7979,7 @@ local function loadRun()
     A.level, A.xp = t.level, t.xp or 0
     A.rank = { Q = t.rq or 0, W = t.rw or 0, E = t.re or 0, R = t.rr or 0 }
     H.lostMax = t.lostmax or 0
+    S.unpackKit()   -- before the health: some stacks raise the maximum
     H.hp, H.shield = t.hp or maxHp(nil), t.shield or 0
     log("continued run: level", A.level, "ranks", A.rank.Q, A.rank.W, A.rank.E, A.rank.R, "hp", H.hp)
 end
@@ -7979,6 +8027,7 @@ addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     if not continued and isAatrox(player) then player.Visible, S.hidIsaac = false, true end
     LI.start(continued, continued and readSave() or nil)
     runStarted = true
+    if not continued and isAatrox(player) then saveRun() end   -- the last run's progress is gone from the save at once
     log("game started: continued =", continued, "| GetPlayerTypeByName('Aatrox') =", raw,
         "| Aatrox id used =", AATROX, "| champions =", #ROSTER, "| champion =", CHAMP, "| player type =", player:GetPlayerType(),
         "| autoaatrox =", autoAatrox)

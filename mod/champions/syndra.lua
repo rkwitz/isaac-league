@@ -413,6 +413,8 @@ local kit = T.define("syndra", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "earned" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p) p.lastSplinters = SY.splinters(T); SY.qCharges(T) end,   -- no upgrade show again
         reset = function(T, K)
             K.p = { earned = 0, marks = {}, cdUntil = {}, spheres = {}, forming = {} }
             D.Q.charges, D.Q.cd = nil, SY.qCd

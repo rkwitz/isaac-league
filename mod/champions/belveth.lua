@@ -390,6 +390,8 @@ local kit = T.define("belveth", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T) BV.lavender(T) end,
         reset = function(T, K) K.p = { stacks = 0, sides = {}, essence = {}, corals = {}, marks = {} } end,
         onCast = function(T, ctx)
             if ctx.key ~= "E" then BV.stormEnd(T) end

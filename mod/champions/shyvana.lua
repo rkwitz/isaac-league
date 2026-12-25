@@ -498,6 +498,8 @@ local kit = T.define("shyvana", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T) SY.scales(T, 0) end,
         reset = function(T, K) K.p = { fury = 0, stacks = 0, trails = {} } end,
         resource = function(T) return SY.p(T).fury or 0, SY.FURY end,
         modelScale = function(T) if SY.dragon(T) then return 0.02 end end,   -- the dragon pet is her body

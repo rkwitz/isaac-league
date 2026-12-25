@@ -392,6 +392,7 @@ local kit = T.define("kindred", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "marks" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { marks = 0, vigor = 100 } end,
         range = function(T, player, r) return r + KD.bonusRange(T) end,
         onAutoHit = function(T, player, t)

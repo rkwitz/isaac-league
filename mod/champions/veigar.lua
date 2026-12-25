@@ -166,6 +166,7 @@ local kit = T.define("veigar", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { stacks = 0, qMark = {}, rMark = {} } end,
         ap = function(T) return (T.state().p.stacks or 0) * T.calc(D.passive, "APPerStack", 1) end,
         onSpellHit = function(T, ctx, e) Stack(T, e, ctx) end,

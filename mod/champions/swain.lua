@@ -351,6 +351,8 @@ local kit = T.define("swain", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "fragments" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p) T.buff("Souls", { hp = p.fragments * D.passive.dv.HealthIncrement, seconds = 1e6 }) end,
         reset = function(T, K) K.p = { souls = {}, ravens = {}, fragments = 0, bolts = {} } end,
         onKill = function(T, player, npc)
             if not T.isChampion(npc) then return end

@@ -236,6 +236,7 @@ local kit = T.define("ahri", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "frags" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { frags = 0, orbs = {}, ess = {}, rWait = 0 } end,
         onKill = function(T, player, npc)
             local p = T.state().p

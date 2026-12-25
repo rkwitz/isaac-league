@@ -86,6 +86,10 @@ in points (from Lua) against the real cursor (GetCursorPos). Nothing is drawn wh
 - **Item test**: `python scripts/item_test.py [champ...]` gives a champion one League item at a time, sets its effect
   off and compares the result with League's numbers (`scripts/smoke/items.lua`). Run it after touching either
   `mod/league_effects.lua` or the damage code. It works on champions from `mod/champions/`, not the four in main.lua.
+- **Run progress**: `saveRun` / `loadRun` in main.lua keep level, XP, ranks, health, gold and items in the mod's save data,
+  which Isaac writes to `save1.dat` in the installed mod folder (play.bat's copy must leave it there). A kit that gathers
+  something for the whole run names those fields in `hooks.keep` (and re-applies their buffs in `hooks.kept`).
+  `python scripts/continue_test.py [champ...]` checks Continue, a fresh new run and play.bat's copy.
 - **Enemies in parts**: Larry Jr., Pin, Mom, Mega Satan and the like are one target for right-clicks and autos: any part
   in reach is attacked, and he walks only when none is (`S.CHAINED` / `S.ROOMWIDE` and `S.trackBody` in main.lua; a
   new multi-part enemy goes in one of those tables). `python scripts/bodies_test.py [champ...]` checks it.

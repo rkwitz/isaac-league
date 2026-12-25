@@ -153,6 +153,7 @@ local kit = T.define("nasus", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { stacks = 0 } end,
         onAutoHit = function(T, player, t, dealt)
             T.heal(player, dealt * T.calc(D.passive, "LifestealTooltip", 1) / 100)

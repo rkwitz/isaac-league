@@ -27,7 +27,9 @@ set "BOSSBAR_SRC=%~dp0..\reference\isaac\resources\gfx\ui\ui_bosshealthbar.png"
 if not exist "%~dp0mod\resources\gfx\generated" mkdir "%~dp0mod\resources\gfx\generated"
 if exist "%BOSSBAR_SRC%" copy /y "%BOSSBAR_SRC%" "%~dp0mod\resources\gfx\generated\isaac_bosshealthbar.png" >nul
 
-robocopy "%~dp0mod" "%ISAAC_MODS_DIR%\isaac-league" /MIR /NFL /NDL /NJH /NJS /NP >nul
+rem /XF: Isaac keeps the run's League progress (level, ranks, gold, items) in save1.dat..save3.dat in that folder. /MIR
+rem alone deletes them on every launch, and Continue then started over at level 1.
+robocopy "%~dp0mod" "%ISAAC_MODS_DIR%\isaac-league" /MIR /XF save*.dat /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo Copying the mod failed.
     pause

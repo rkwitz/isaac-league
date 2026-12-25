@@ -399,6 +399,7 @@ local kit = T.define("bard", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "chimes" },   -- saved with the run (main.lua S.packKit)
         reset = function(T, K) K.p = { chimes = 0, meeps = 0, meepT = 0, bells = {}, bellT = 90, speed = 0, shrines = {}, shrineN = 0, fates = {}, stasis = 0 } end,
         newRoom = function(T)
             local p = BA.p(T)

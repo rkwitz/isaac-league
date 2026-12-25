@@ -270,6 +270,11 @@ local kit = T.define("khazix", {
             "League's tooltip text (taken out of the history)"),
     },
     hooks = {
+        keep = { "evo" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p)
+            if p.evo.Q then D.Q.range = KZ.Q_EVO_RANGE end
+            if p.evo.E then D.E.range = D.E.dv.EvolvedLeapRange end
+        end,
         reset = function(T, K) K.p = { evo = {}, marks = {}, invis = 0 }; D.Q.range, D.E.range = 325, KZ.E_RANGE end,
         rankKey = function(T, k)
             local p = T.state().p

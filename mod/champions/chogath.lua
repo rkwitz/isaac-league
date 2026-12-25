@@ -202,6 +202,8 @@ local kit = T.define("chogath", {
         tip = "League's tooltip text (taken out of the history)",
     },
     hooks = {
+        keep = { "stacks", "small", "feastHp" },   -- saved with the run (main.lua S.packKit)
+        kept = function(T, p) T.buff("Feast", { hp = p.feastHp, seconds = 1e6 }) end,
         reset = function(T, K) K.p = { stacks = 0, small = 0, spikes = 0, spikeLeft = 0, silenced = {}, later = {}, feastHp = 0 } end,
         onKill = function(T, player, npc)
             T.heal(player, T.calc(D.passive, "ChogathCarnivoreHeal", 1))
