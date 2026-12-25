@@ -6024,8 +6024,9 @@ function S.throughDoor(pos)
     return pos
 end
 
--- Minimap travel: click a room on the minimap and he walks there, room by room, through the doors on the way. He
--- only crosses rooms that are clear: walking into one with enemies stops him there (its doors are shut anyway).
+-- Minimap travel: click a room on the minimap and he walks there, room by room, through the doors on the way. In a
+-- room with enemies the trip waits (its doors are shut anyway) and goes on once it's clear. Any move, attack, stop or
+-- hold order of the player's own ends it, during a fight too.
 -- The route is a breadth-first search over the rooms you know about (the ones the minimap shows), neighbours being
 -- rooms whose cells touch; in each room he heads for the door into the next room of the route.
 function S.roomCells()
@@ -6050,8 +6051,9 @@ function S.roomCells()
     end
     return cellOf
 end
--- the room after the current one on the way to goal (a SafeGridIndex), or nil when there's no known way
-function S.nextRoomToward(goal)
+-- the room after the current one on the way to goal (a SafeGridIndex), or nil when there's no known way.
+-- blocked["from>to"]: rooms that touch but turned out to have no open door between them
+function S.nextRoomToward(goal, blocked)
     local cellOf = S.roomCells()
     local start = game:GetLevel():GetCurrentRoomDesc().SafeGridIndex
     local prev, queue, qi = { [start] = start }, { start }, 1
@@ -6064,7 +6066,7 @@ function S.nextRoomToward(goal)
             local col = c % 13
             for _, n in ipairs({ col > 0 and c - 1 or -1, col < 12 and c + 1 or -1, c - 13, c + 13 }) do
                 local nr = n >= 0 and cellOf[n]
-                if nr and prev[nr] == nil then prev[nr] = r; queue[#queue + 1] = nr end
+                if nr and prev[nr] == nil and not blocked[r .. ">" .. nr] then prev[nr] = r; queue[#queue + 1] = nr end
             end
         end
     end
@@ -6078,7 +6080,7 @@ function S.mapGoto(col, row)
     local goal = S.roomCells()[math.floor(row) * 13 + math.floor(col)]
     if not goal then return end
     if goal == game:GetLevel():GetCurrentRoomDesc().SafeGridIndex then S.travel = nil; return end
-    S.travel = { goal = goal }
+    S.travel = { goal = goal, blocked = {} }
     S.attackTarget, S.attackMove, S.hold = nil, nil, nil
     log("map travel to room", goal)
 end
@@ -6087,24 +6089,38 @@ function S.tickTravel(player)
     if not t then return end
     local level, room = game:GetLevel(), game:GetRoom()
     local here = level:GetCurrentRoomDesc().SafeGridIndex
-    if here == t.goal or not room:IsClear() then   -- arrived, or a fight: stand here
+    if here == t.goal then   -- arrived
         S.travel = nil
         if t.room ~= nil then S.moveTarget = nil end
         return
     end
-    if t.room == here and S.moveTarget then return end   -- already heading for this room's door
-    local nextR = S.nextRoomToward(t.goal)
-    local door
-    for slot = 0, DoorSlot.NUM_DOOR_SLOTS - 1 do
-        local d = room:GetDoor(slot)
-        if d and d:IsOpen() and nextR then
-            local td = level:GetRoomByIdx(d.TargetRoomIndex)
-            if d.TargetRoomIndex == nextR or (td and td.SafeGridIndex == nextR) then door = d; break end
-        end
+    if not room:IsClear() then   -- a fight: stand here, and go on when it's won
+        if t.room == here then S.moveTarget = nil end
+        t.room, t.since = nil, nil
+        return
     end
-    if not door then log("map travel: no open door toward", t.goal); S.travel = nil; return end
-    t.room = here
-    S.attackTarget, S.moveTarget, S.doorGoal = nil, door.Position, door.Position
+    if t.room == here and S.moveTarget then return end   -- already heading for this room's door
+    local now = game:GetFrameCount()
+    if t.sinceRoom ~= here or not t.since then t.sinceRoom, t.since = here, now end
+    while true do
+        local nextR = S.nextRoomToward(t.goal, t.blocked)
+        for slot = 0, DoorSlot.NUM_DOOR_SLOTS - 1 do
+            local d = room:GetDoor(slot)
+            if d and d:IsOpen() and nextR then
+                local td = level:GetRoomByIdx(d.TargetRoomIndex)
+                if d.TargetRoomIndex == nextR or (td and td.SafeGridIndex == nextR) then
+                    t.room = here
+                    S.attackTarget, S.moveTarget, S.doorGoal = nil, d.Position, d.Position
+                    return
+                end
+            end
+        end
+        -- doors aren't open yet in a room's first frames, or right after its last enemy dies: giving up there ended
+        -- the trip at every door (Ryan 2026-12-25). Still none after two seconds: locked or no door, so another way round
+        if now - t.since < 60 then return end
+        if not nextR then log("map travel: no way to", t.goal); S.travel = nil; return end
+        t.blocked[here .. ">" .. nextR] = true
+    end
 end
 
 local function onPlayerUpdate(_, player)
@@ -6182,7 +6198,7 @@ local function onPlayerUpdate(_, player)
     local leftHeld = Input.IsMouseBtnPressed(Mouse.MOUSE_BUTTON_LEFT)
     if S.attackMoveArmed and leftDown and not S.leftWasDown then
         S.order()
-        S.attackMoveArmed, S.hold = nil, nil
+        S.attackMoveArmed, S.hold, S.travel = nil, nil, nil
         local pos = mouseWorld()
         local e = nearestEnemy(player, pos, lu(400))
         if e then
@@ -8037,14 +8053,14 @@ addCallback(ModCallbacks.MC_POST_NEW_ROOM, function()
     if k and k.newRoom and k.newRoomLate then k.newRoom(getPlayer()) end   -- after the clear: Pyke remakes camouflage's look
     A.P.readyFx, A.P.activateFx, A.R.speedFx = nil, nil, nil   -- cleared with the room's effects; the kit remakes them
 end, "newRoom")
-addCallback(ModCallbacks.MC_POST_NEW_LEVEL, function() S.levelFade = true end, "newLevel")   -- see onRender
+addCallback(ModCallbacks.MC_POST_NEW_LEVEL, function() S.levelFade, S.travel = true, nil end, "newLevel")   -- see onRender
 addCallback(ModCallbacks.MC_POST_GAME_STARTED, function(_, continued)
     local raw = resolveAatrox()
     local player = getPlayer()
     isAatrox(player)   -- picks CHAMP from the character
     reset()
     resetKit()
-    S.action = nil
+    S.action, S.travel = nil, nil
     H.lostMax, H.lastMaxHearts = 0, nil
     H.hp, H.shield, H.buffer, H.dead = maxHp(nil), 0, 0, false
     loadSettings()
