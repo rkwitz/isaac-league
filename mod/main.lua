@@ -5089,8 +5089,16 @@ local function indicators(player, pos, aim, dir, p, k, col, castCol)
     local def = D()
     local key = S.aiming
     local sp = key and def[key]
+    -- what the cast would go to, for the parts League hangs on the target: the same pick as T.cast. sp.indicatorAt
+    -- gives the spot for kits that pick their own target. false: nothing to target, nil: not a targeted spell
+    local on
+    if sp and sp.indicatorAt then on = sp.indicatorAt(T, player, aim) or false
+    elseif sp and (sp.kind == "target" or (sp.kind == "dash" and sp.toTarget)) then
+        local e = T.targetAt(player, aim, sp.range or 600)
+        on = e and e.Position or false
+    end
     if sp and A.K.s[key].cd == 0 and TGT.draw(CHAMP, sp.targeter or sp.spell, pos, aim, { rank = A.rank[key], range = sp.range,
-            radius = sp.radius, width = sp.width, angle = sp.angle }) then
+            radius = sp.radius, width = sp.width, angle = sp.angle, target = on }) then
         -- League's own indicator for this spell (mod/targeters.lua)
     elseif sp and A.K.s[key].cd == 0 then
         local kind = sp.kind
@@ -6107,7 +6115,9 @@ do
 
     -- Draw spell's targeters for an aim from pos to aim (world). o: rank, range / radius / width (the kit's League
     -- numbers, used where the targeter gives none), charge (0..1 of a charged spell's growth), alpha, center (world,
-    -- overrides where a ground circle goes), noRange (skip range rings). Returns true when something was drawn.
+    -- overrides where a ground circle goes), noRange (skip range rings), target (world: the targeted unit, false when
+    -- there is none). Parts League hangs on the target (center / start 2: Miss Fortune Q's bounce cone, Vayne E's push
+    -- line, Brand R's bounce circle) are drawn there, and not at all without one. Returns true when something was drawn.
     function TGT.draw(champ, spell, pos, aim, o)
         local list = TGT.has(champ, spell) and TGT.data[champ][spell]
         local N = IsaacLeagueNative
@@ -6124,18 +6134,32 @@ do
             if not gm or not o.charge then return base, gm end
             return base + (gm - base) * math.max(0, math.min(1, o.charge)), gm
         end
+        local onT = o.target
+        local toT = d   -- caster -> target
+        if onT and (onT - pos):Length() > 0.01 then toT = (onT - pos):Normalized() end
+        -- a line's or cone's start (world), direction and the distance to its end point
+        local function ends(t)
+            if not onT or (t.start ~= 2 and t.endAt ~= 2) then return pos, d, dist end
+            local from = t.start == 2 and onT + toT * lu(t.startOff or 0) or pos
+            local v = (t.endAt == 2 and onT or pos) + toT * lu(t.endOff or 0) - from
+            local len = v:Length()
+            return from, len > 0.01 and v / len or toT, len
+        end
         local hasLine, drawn = false, false
         for _, t in ipairs(list) do if t.t == "line" or t.t == "cone" then hasLine = true end end
         for _, t in ipairs(list) do
-            if t.t == "line" then
+            if onT == false and (t.center == 2 or t.start == 2) then   -- waits for a target
+            elseif t.t == "line" then
                 local w = rk(t.w, rank) or o.width or 60
                 local base = rk(t.range, rank) or o.range
                 if base and base < 5000 then
                     local len, gm = grown(t, base)
-                    if t.stops then len = math.min(len, math.max(rk(t.minRange, rank) or 0, dist / LU)) end
+                    local from, dir, far = ends(t)
+                    local s = Isaac.WorldToScreen(from)
+                    if t.stops then len = math.min(len, math.max(rk(t.minRange, rank) or 0, far / LU)) end
                     local W = lu(2 * w) * k
-                    if gm and t.baseMax then arrow(t.baseMax, t.tipMax or t.baseMax, p, sd, lu(gm) * k, W, a) end
-                    arrow(t.base or "locallinemissilebase", t.tip or "locallinemissiletarget", p, sd, lu(len) * k, W, a)
+                    if gm and t.baseMax then arrow(t.baseMax, t.tipMax or t.baseMax, s, dir, lu(gm) * k, W, a) end
+                    arrow(t.base or "locallinemissilebase", t.tip or "locallinemissiletarget", s, dir, lu(len) * k, W, a)
                     drawn = true
                 end
             elseif t.t == "range" and not o.noRange and not (t.hideWithLine and hasLine) then
@@ -6143,13 +6167,14 @@ do
                 if base and base < 5000 then
                     local r, gm = grown(t, base)
                     if gm and t.texMax then ring(t.texMax, p, lu(gm) * k, a) end
-                    ring(t.tex or "circularrangeindicatorul", p, lu(r) * k, a * 0.8)
+                    local c = t.center == 2 and onT and Isaac.WorldToScreen(onT) or p
+                    ring(t.tex or "circularrangeindicatorul", c, lu(r) * k, a * 0.8)
                     drawn = true
                 end
             elseif t.t == "aoe" then
                 local r = rk(t.r, rank) or o.radius
                 if r then
-                    local c = o.center
+                    local c = o.center or (t.center == 2 and onT)
                     if not c then
                         local lim = rk(t.maxRange, rank) or o.range
                         c = (t.center == 3 or t.center == nil) and lim and lim < 5000 and pos + d * math.min(dist, lu(lim)) or aim
@@ -6163,7 +6188,9 @@ do
                 if range then
                     local L = lu(range) * k
                     local W = 2 * L * math.sin(math.rad(math.min(ang, 179) / 2))
-                    quad(t.tex or "conicrangeindicator", p.X + sd.X * L / 2, p.Y + sd.Y * L / 2, sd.X, sd.Y, math.max(W, L * 0.2), L, a)
+                    local from, dir = ends(t)
+                    local s = Isaac.WorldToScreen(from)
+                    quad(t.tex or "conicrangeindicator", s.X + dir.X * L / 2, s.Y + dir.Y * L / 2, dir.X, dir.Y, math.max(W, L * 0.2), L, a)
                     drawn = true
                 end
             elseif t.t == "wall" then

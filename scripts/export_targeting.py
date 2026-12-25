@@ -92,6 +92,19 @@ def convert(td, used):
         if x is not None:
             out[key] = x
 
+    def ends():
+        """where a line or cone starts and which way it points, when League hangs it on the targeted unit (locator
+        base position 2; 0 is the caster). Offsets run along caster -> target."""
+        st, en = td.get("startLocator") or {}, td.get("endLocator") or {}
+        if locator(st) not in (None, 0):
+            out["start"] = locator(st)
+        if locator(st) == 2 or locator(en) == 2:
+            out["endAt"] = locator(en) or 0
+            if st.get("distanceOffset"):
+                out["startOff"] = round(st["distanceOffset"], 3)
+            if en.get("distanceOffset"):
+                out["endOff"] = round(en["distanceOffset"], 3)
+
     if ty == "TargeterDefinitionRange":
         out["t"] = "range"
         tex("textureOverrideName", "tex")
@@ -117,8 +130,7 @@ def convert(td, used):
         tex("textureTargetMaxGrowName", "tipMax")
         if td.get("lineStopsAtEndPosition"):
             out["stops"] = True
-        if locator(td.get("startLocator")) not in (None, 0):
-            out["start"] = locator(td.get("startLocator"))
+        ends()
     elif ty == "TargeterDefinitionAoe":
         out["t"] = "aoe"
         num("overrideRadius", "r")
@@ -131,6 +143,7 @@ def convert(td, used):
         num("coneAngleDegrees", "angle")
         num("coneRange", "range")
         tex("textureConeOverrideName", "tex")
+        ends()
     elif ty == "TargeterDefinitionWall":
         out["t"] = "wall"
         num("length", "len")
@@ -226,6 +239,8 @@ def main():
              "-- line: w (League lineWidth, a half width), range, base/tip textures (+ baseMax/tipMax: the dim max-charge",
              "-- ghost), stops (ends at the cursor); range: tex, texMax, growMax/growTime (charged spells), hideWithLine;",
              "-- aoe: r, tex, maxRange; cone: angle, range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 0).",
+             "-- center / start / endAt: what it hangs on, League's locator base position (0 caster, 2 the targeted unit,",
+             "-- 3 cursor); startOff / endOff: League units further along caster -> target.",
              "return {"]
     for c in sorted(data):
         lines.append(f"    {c} = {{")

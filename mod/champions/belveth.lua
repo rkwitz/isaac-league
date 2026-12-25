@@ -379,6 +379,7 @@ local kit = T.define("belveth", {
             MaxHealthOnDevour = function(T, v, c) return v("BaseMaxHealth") + 1.5 * T.bonusAd() + 1.5 * T.ap() end,
             TotalExplosionDamage = function(T, v, c) return v("BaseDamage") + 1.5 * T.ap() end,
         },
+        indicatorAt = function(T, player, aim) local c = BV.coralAt(T, player, aim); return c and c.pos end,
         canCast = function(T, ctx)
             ctx.coral = BV.coralAt(T, ctx.player, ctx.aim)
             if not ctx.coral then return false end

@@ -301,13 +301,21 @@ local kit = T.define("lissandra", {
         dmg = { calc = "CalculatedDamage", type = "magic" },
         snd = { cast = "sfx_Lissandra_LissandraRHandCas_buffactivate", mis = false, hit = false },
         -- the cursor on an enemy (nearer it than her) is an enemy cast; on herself, a self cast; anywhere else, nothing
+        pick = function(T, player, aim)   -- the enemy, or nil; then whether there is a cast at all
+            local e = LI.nearest(T, aim, 150)
+            if e and e.Position:Distance(player.Position) - e.Size > T.lu(D.R.range) + player.Size then e = nil end
+            if e and e.Position:Distance(aim) >= player.Position:Distance(aim) then e = nil end
+            return e, e ~= nil or aim:Distance(player.Position) <= T.lu(100)
+        end,
+        indicatorAt = function(T, player, aim)
+            local e, ok = D.R.pick(T, player, aim)
+            return ok and (e or player).Position
+        end,
         canCast = function(T, ctx)
             local player, aim, sp = ctx.player, ctx.aim, D.R
-            local e = LI.nearest(T, aim, 150)
-            if e and e.Position:Distance(player.Position) - e.Size > T.lu(sp.range) + player.Size then e = nil end
-            if e and e.Position:Distance(aim) >= player.Position:Distance(aim) then e = nil end
+            local e, ok = sp.pick(T, player, aim)
             ctx.target = e
-            if not e and aim:Distance(player.Position) > T.lu(100) then return false end
+            if not ok then return false end
             sp.anim, sp.cast = e and "lissandra_spell4" or "lissandra_spell4_self", e and 0.375 or 0.25
             if e then ctx.dir = T.dirTo(player.Position, e.Position) end
             return true

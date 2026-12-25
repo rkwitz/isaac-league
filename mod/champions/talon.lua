@@ -189,6 +189,11 @@ local kit = T.define("talon", {
         dv = { WallCD = { 185, 160, 135, 110, 85, 60, 35 }, WallJumpDistance = 625, WallLockoutWidth = 1250, DisplayCD = 2 },
         snd = { cast = "sfx_Talon_TalonE_cast", mis = false, hit = false },
         vo = "vo_Talon_Spell3DECast",
+        -- League's arrow starts at the terrain he would vault
+        indicatorAt = function(T, player, aim)
+            local ctx = { player = player, dir = T.dirTo(player.Position, aim) }
+            return D.E.canCast(T, ctx) and ctx.wallAt
+        end,
         canCast = function(T, ctx)
             local room = T.room()
             local player = ctx.player
@@ -209,6 +214,7 @@ local kit = T.define("talon", {
                     end
                 elseif coll == GridCollisionClass.COLLISION_NONE then
                     if pos:Distance(start) > T.lu(TL.E_VAULT) then return false end
+                    ctx.wallAt = start
                     ctx.land, ctx.wall = pos + ctx.dir * (player.Size + 4), wall
                     if room:GetGridCollisionAtPos(ctx.land) ~= GridCollisionClass.COLLISION_NONE then ctx.land = pos end
                     return true

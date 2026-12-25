@@ -4,6 +4,8 @@
 -- line: w (League lineWidth, a half width), range, base/tip textures (+ baseMax/tipMax: the dim max-charge
 -- ghost), stops (ends at the cursor); range: tex, texMax, growMax/growTime (charged spells), hideWithLine;
 -- aoe: r, tex, maxRange; cone: angle, range, tex; wall: len, thick, tex. A number list is per rank (index 1 = rank 0).
+-- center / start / endAt: what it hangs on, League's locator base position (0 caster, 2 the targeted unit,
+-- 3 cursor); startOff / endOff: League units further along caster -> target.
 return {
     aatrox = {
         ["AatroxBasicAttack"] = { { t = "range" } },
@@ -70,7 +72,7 @@ return {
         ["AlistarBasicAttack2"] = { { t = "range" }, { t = "aoe", tex = "aoe", center = 3 } },
         ["AlistarCritAttack"] = { { t = "range" }, { t = "aoe", center = 3 } },
         ["AlistarE"] = { { t = "range" } },
-        ["Headbutt"] = { { t = "range" }, { t = "line", w = 40, range = 700, start = 2 } },
+        ["Headbutt"] = { { t = "range" }, { t = "line", w = 40, range = 700, start = 2, endAt = 2, endOff = 100 } },
         ["Pulverize"] = { { t = "range" } },
     },
     ambessa = {
@@ -500,7 +502,7 @@ return {
         ["FizzE"] = { { t = "range", tex = "circularrangeindicator_dark", range = 375 }, { t = "aoe", r = 225, tex = "aoe_leona_outer", center = 3 } },
         ["FizzEBuffer"] = { { t = "range" } },
         ["FizzETwo"] = { { t = "range", tex = "circularrangeindicator_dark", range = 375 }, { t = "aoe", r = 225, tex = "aoe_leona_outer", center = 3 } },
-        ["FizzQ"] = { { t = "range", range = 550 }, { t = "line", w = 65, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02" } },
+        ["FizzQ"] = { { t = "range", range = 550 }, { t = "line", w = 65, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02", endAt = 2, endOff = 50 } },
         ["FizzR"] = { { t = "range", tex = "circularrangeindicator_dark" }, { t = "line", w = 90, minRange = 100, stops = true }, { t = "aoe", r = 455, tex = "circularrangeindicator_dark" }, { t = "aoe", r = 910, tex = "circularrangeindicator_dark" } },
         ["FizzRHop"] = { { t = "range", hideWithLine = true }, { t = "line", w = 100, stops = true } },
         ["FizzRMissile"] = { { t = "range", hideWithLine = true }, { t = "line", w = 100, stops = true } },
@@ -755,7 +757,7 @@ return {
         ["JayceShockBlastMis"] = { { t = "range", hideWithLine = true }, { t = "line", w = 70, stops = true } },
         ["JayceShockBlastWallMis"] = { { t = "range", hideWithLine = true }, { t = "line", w = 70, stops = true } },
         ["JayceStaticField"] = { { t = "range", tex = "jayce_aoe_gold" } },
-        ["JayceThunderingBlow"] = { { t = "line", w = 15, range = 300, base = "skillshot_hecarim_base", tip = "skillshot_hecarim_tip", start = 1 }, { t = "range", tex = "jayce_aoe_gold" } },
+        ["JayceThunderingBlow"] = { { t = "line", w = 15, range = 300, base = "skillshot_hecarim_base", tip = "skillshot_hecarim_tip", start = 1, endAt = 2 }, { t = "range", tex = "jayce_aoe_gold" } },
         ["JayceToTheSkies"] = { { t = "range", tex = "jayce_aoe_gold" }, { t = "aoe", r = 225, tex = "jayce_aoe_small_gold", center = 2 } },
     },
     jhin = {
@@ -1086,7 +1088,7 @@ return {
         ["KSanteQ3"] = { { t = "line", w = 60, range = 800 } },
         ["KSanteQ3Missile"] = { { t = "line", range = 700, minRange = 700 }, { t = "range" } },
         ["KSanteQSpellPassive"] = { { t = "arc", r = 450, maxRange = 250 } },
-        ["KSanteR"] = { { t = "range", range = 250 }, { t = "line", w = 50, minRange = 200, arrow = 150, start = 2 } },
+        ["KSanteR"] = { { t = "range", range = 250 }, { t = "line", w = 50, minRange = 200, arrow = 150, start = 2, endAt = 2 } },
         ["KSanteRConversionArmor"] = { { t = "arc", r = 450, maxRange = 250 } },
         ["KSanteRConversionHealth"] = { { t = "arc", r = 450, maxRange = 250 } },
         ["KSanteRConversionMagicResist"] = { { t = "arc", r = 450, maxRange = 250 } },
@@ -1126,7 +1128,7 @@ return {
         ["LeeSinQOne"] = { { t = "range", hideWithLine = true }, { t = "line", w = 60 } },
         ["LeeSinQTwo"] = { { t = "range" } },
         ["LeeSinQTwoDash"] = { { t = "range" } },
-        ["LeeSinR"] = { { t = "range" }, { t = "line", w = 40, range = 700, start = 2 } },
+        ["LeeSinR"] = { { t = "range" }, { t = "line", w = 40, range = 700, start = 2, endAt = 2, endOff = 100 } },
         ["LeeSinWOne"] = { { t = "range" } },
     },
     leona = {
@@ -1194,7 +1196,7 @@ return {
         ["LucianPassiveAttack"] = { { t = "range" } },
         ["LucianPassiveShot"] = { { t = "range" } },
         ["LucianPassiveShotDummy"] = { { t = "range", hideWithLine = true }, { t = "line", w = 50, stops = true } },
-        ["LucianQ"] = { { t = "range", range = 500 }, { t = "line", w = 60, range = 1000, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02" } },
+        ["LucianQ"] = { { t = "range", range = 500 }, { t = "line", w = 60, range = 1000, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02", endAt = 2, endOff = 100 } },
         ["LucianQDamage"] = { { t = "range" } },
         ["LucianR"] = { { t = "line", w = 110, range = 1200, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02" }, { t = "range", hideWithLine = true } },
         ["LucianRMissile"] = { { t = "range", hideWithLine = true }, { t = "line", w = 110 } },
@@ -1303,8 +1305,8 @@ return {
         ["MissFortunePassiveAttack2"] = { { t = "range" } },
         ["MissFortunePassiveAttackCrit"] = { { t = "range" } },
         ["MissFortuneRShotExtra"] = { { t = "range" } },
-        ["MissFortuneRicochetShot"] = { { t = "range" }, { t = "cone", angle = 30, range = 435, tex = "conicrangeindicator_2" } },
-        ["MissFortuneRicochetShotDud"] = { { t = "range" }, { t = "cone", angle = 50, range = 550, tex = "conicrangeindicator_2" } },
+        ["MissFortuneRicochetShot"] = { { t = "range" }, { t = "cone", angle = 30, range = 435, tex = "conicrangeindicator_2", start = 2, endAt = 2 } },
+        ["MissFortuneRicochetShotDud"] = { { t = "range" }, { t = "cone", angle = 50, range = 550, tex = "conicrangeindicator_2", start = 2, endAt = 2 } },
         ["MissFortuneScattershot"] = { { t = "range" }, { t = "aoe", maxRange = 1000, center = 3 } },
     },
     monkeyking = {
@@ -1480,7 +1482,7 @@ return {
         ["OrianaIzuna"] = { { t = "range", hideWithLine = true }, { t = "line", w = 80, stops = true } },
         ["OrianaIzunaCommand"] = { { t = "line", w = 50, range = 2000, stops = true, start = 1 }, { t = "range" }, { t = "aoe", tex = "aoe", center = 3 } },
         ["OrianaRedact"] = { { t = "range" } },
-        ["OrianaRedactCommand"] = { { t = "line", w = 50, range = 2200, stops = true, start = 1 }, { t = "range" } },
+        ["OrianaRedactCommand"] = { { t = "line", w = 50, range = 2200, stops = true, start = 1, endAt = 2 }, { t = "range" } },
         ["OrianaReturn"] = { { t = "range" } },
         ["OriannaBasicAttack"] = { { t = "range" } },
         ["OriannaBasicAttack2"] = { { t = "range" } },
@@ -1518,7 +1520,7 @@ return {
         ["PantheonWEmpoweredAttack"] = { { t = "range" } },
     },
     poppy = {
-        ["PoppyE"] = { { t = "range" }, { t = "line", w = 40, range = 450, start = 2 } },
+        ["PoppyE"] = { { t = "range" }, { t = "line", w = 40, range = 450, start = 2, endAt = 2, endOff = 100 } },
         ["PoppyR"] = { { t = "range", texMax = "circularrangeindicator_dark", range = 450, growMax = 1200, growTime = 0.5 }, { t = "line", w = 90, range = 450, growMax = 1200, growTime = 0.5, baseMax = "locallinemissilebase_dark", tipMax = "locallinemissiletarget_dark" } },
         ["PoppyRMissile"] = { { t = "line", w = 100 } },
     },
@@ -1535,7 +1537,7 @@ return {
         ["PykeW"] = { { t = "range", range = 600 } },
     },
     qiyana = {
-        ["QiyanaE"] = { { t = "range" }, { t = "line", w = 45, range = 600, minRange = 500, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02" } },
+        ["QiyanaE"] = { { t = "range" }, { t = "line", w = 45, range = 600, minRange = 500, base = "reticle_gradient_base_q_01", tip = "reticle_gradient_base_q_02", endAt = 2, endOff = 50 } },
         ["QiyanaQ"] = { { t = "line", range = 650, minRange = 600, arrow = 60, base = "lulu_q_skillshot_base" }, { t = "line", w = 60, range = 470, minRange = 450, arrow = 50 }, { t = "range", hideWithLine = true } },
         ["QiyanaQ_Grass"] = { { t = "line", w = 60, range = 440, minRange = 450, arrow = 50 }, { t = "line", w = 80, minRange = 500, arrow = 60, base = "lulu_q_skillshot_base" }, { t = "range", range = 900, hideWithLine = true } },
         ["QiyanaQ_Rock"] = { { t = "line", w = 60, range = 440, minRange = 450, arrow = 50 }, { t = "line", w = 80, minRange = 500, arrow = 60, base = "lulu_q_skillshot_base" }, { t = "range", range = 900, hideWithLine = true } },
@@ -1546,7 +1548,7 @@ return {
     quinn = {
         ["QuinnBasicAttack"] = { { t = "range" } },
         ["QuinnCritAttack"] = { { t = "range" } },
-        ["QuinnE"] = { { t = "line", w = 55, base = "reticle_quinn_base_e", tip = "linetip_blank_2", start = 2 }, { t = "range" } },
+        ["QuinnE"] = { { t = "line", w = 55, base = "reticle_quinn_base_e", tip = "linetip_blank_2", start = 2, endAt = 0 }, { t = "range" } },
         ["QuinnESecond"] = { { t = "range" } },
         ["QuinnQ"] = { { t = "range", hideWithLine = true }, { t = "line", w = 60 } },
         ["QuinnRFinale"] = { { t = "range" } },
@@ -1734,7 +1736,7 @@ return {
     senna = {
         ["SennaE"] = { { t = "range" } },
         ["SennaPassiveStacks"] = { { t = "range" } },
-        ["SennaQ"] = { { t = "range" }, { t = "line", w = 60, range = 1300, arrow = 20 }, { t = "line", w = 150, range = 1300, arrow = 20 } },
+        ["SennaQ"] = { { t = "range" }, { t = "line", w = 60, range = 1300, arrow = 20, endAt = 2, endOff = 100 }, { t = "line", w = 150, range = 1300, arrow = 20, endAt = 2, endOff = 100 } },
         ["SennaR"] = { { t = "line", w = 1200, base = "senna_r_base", tip = "senna_r_arrow" } },
         ["SennaRAlly"] = { { t = "range" }, { t = "line", w = 160 } },
         ["SennaRWarningMis"] = { { t = "range" }, { t = "line", w = 160 } },
@@ -1798,7 +1800,7 @@ return {
         ["ShyvanaWRecast"] = { { t = "range" } },
     },
     singed = {
-        ["Fling"] = { { t = "range" }, { t = "line", w = 30, range = 650, stops = true, start = 2 } },
+        ["Fling"] = { { t = "range" }, { t = "line", w = 30, range = 650, stops = true, start = 2, endAt = 0, endOff = -450 } },
         ["MegaAdhesive"] = { { t = "range" }, { t = "aoe", center = 3 } },
         ["SingedBasicAttack"] = { { t = "range" } },
         ["SingedBasicAttack2"] = { { t = "range" } },
@@ -1979,7 +1981,7 @@ return {
         ["TalonBasicAttack"] = { { t = "range" } },
         ["TalonBasicAttack2"] = { { t = "range" } },
         ["TalonCritAttack"] = { { t = "range" } },
-        ["TalonE"] = { { t = "range" }, { t = "line", w = 40, range = 400, start = 2 } },
+        ["TalonE"] = { { t = "range" }, { t = "line", w = 40, range = 400, start = 2, endAt = 2, endOff = 100 } },
         ["TalonE2"] = { { t = "range", range = 500 }, { t = "line", w = 30, range = 1 } },
         ["TalonEHop"] = { { t = "range" } },
         ["TalonPassiveAttack"] = { { t = "range" } },
@@ -2167,7 +2169,7 @@ return {
         ["VayneBasicAttack2"] = { { t = "range" } },
         ["VayneBasicAttack3"] = { { t = "range" } },
         ["VayneBasicAttack4"] = { { t = "range" } },
-        ["VayneCondemn"] = { { t = "range" }, { t = "line", w = 40, range = 450, start = 2 } },
+        ["VayneCondemn"] = { { t = "range" }, { t = "line", w = 40, range = 450, start = 2, endAt = 2, endOff = 100 } },
         ["VayneCondemnMissile"] = { { t = "range" } },
         ["VayneCritAttack"] = { { t = "range" } },
         ["VayneSilveredDebuff"] = { { t = "range", hideWithLine = true }, { t = "line", w = 50 } },
@@ -2301,8 +2303,8 @@ return {
         ["WarwickBasicAttackPassive4"] = { { t = "range" } },
         ["WarwickCritAttack"] = { { t = "range" } },
         ["WarwickE"] = { { t = "range" }, { t = "aoe", center = 3 } },
-        ["WarwickPSpellInfo"] = { { t = "line", w = 1, minRange = 500, base = "warwickqrectangle_2", tip = "warwickqrectangle_tip_2", start = 2 } },
-        ["WarwickQ"] = { { t = "line", w = 1, minRange = 500, base = "warwickqrectangle_2", tip = "warwickqrectangle_tip_2", start = 2 } },
+        ["WarwickPSpellInfo"] = { { t = "line", w = 1, minRange = 500, base = "warwickqrectangle_2", tip = "warwickqrectangle_tip_2", start = 2, endAt = 2, startOff = -325, endOff = 100 } },
+        ["WarwickQ"] = { { t = "line", w = 1, minRange = 500, base = "warwickqrectangle_2", tip = "warwickqrectangle_tip_2", start = 2, endAt = 2, startOff = -325, endOff = 100 } },
         ["WarwickR"] = { { t = "range" }, { t = "line", w = 125 } },
         ["WarwickW"] = { { t = "range", center = 3 } },
         ["WarwickWActiveHit"] = { { t = "range" } },
@@ -2415,7 +2417,7 @@ return {
         ["YorickBasicAttack"] = { { t = "range" } },
         ["YorickBasicAttack2"] = { { t = "range" } },
         ["YorickCritAttack"] = { { t = "range" } },
-        ["YorickE"] = { { t = "range" }, { t = "cone", angle = 20, range = 550, tex = "yorick_e_cone" } },
+        ["YorickE"] = { { t = "range" }, { t = "cone", angle = 20, range = 550, tex = "yorick_e_cone", start = 3 } },
         ["YorickEMissile"] = { { t = "aoe", r = 225, center = 3 }, { t = "aoe", r = 600, tex = "aoe_leona_outer", center = 3 }, { t = "range" } },
         ["YorickQAttack"] = { { t = "range" } },
         ["YorickR"] = { { t = "aoe", tex = "aoe", center = 3 }, { t = "range" } },
