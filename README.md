@@ -1,3 +1,5 @@
+<img width="2560" height="1440" alt="thumb2" src="https://github.com/user-attachments/assets/ce849ce5-9c13-4fca-af70-c41383ae97c0" />
+
 # Isaac League
 
 Play League of Legends champions in The Binding of Isaac: Afterbirth+. All 173 champions are on Isaac's character
