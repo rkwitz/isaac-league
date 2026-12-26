@@ -29,4 +29,8 @@ void renderer_set_champion(const char* name);   // "aatrox", "pyke": which <cham
 void renderer_set_pitch(float deg);          // camera elevation in degrees for the model (< 0: the model file's)
 // Extra models this frame (pets, clones, props): <model>.l3d posed by req, with its own animation blend per id
 void renderer_add_extra(const char* model, int id, const DrawRequest& req);
+// Isaac's item banner, kept out of Isaac's frame and put on top of the champion (hooked in proxy.cpp)
+bool banner_begin(int win_w, int win_h);     // Isaac's next draws go to the banner's texture; false: nothing changed
+void banner_end();                           // and back to the screen
+void banner_composite();                     // put it on the screen, if one is waiting (once)
 void renderer_end_frame();   // SwapBuffers: the extra-model list empties (Lua asks again every frame)

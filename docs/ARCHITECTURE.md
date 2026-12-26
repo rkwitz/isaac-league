@@ -49,6 +49,10 @@ it over Isaac's finished frame (`native/renderer.cpp`). Without the DLL, the mod
 The proxy also patches the game: the select wheel shows only modded characters, and AB+'s `.anm2` parser gets room
 for 256 animations instead of 64 (it overran a fixed stack table, so the select-screen files with one animation per
 champion crashed the game at startup). Without the DLL the game can't start with all the champions installed.
+Isaac's item banner (item, floor and fortune text) goes over the champion and the health bars: the proxy takes over the
+one call in Isaac's HUD that draws it (`hud_banner` in proxy.cpp) and sends it to a texture (`banner_*` in renderer.cpp),
+which `overlay_screen` puts on top of the unit bars and under the League HUD. When no champion was drawn, Isaac draws it
+itself as usual.
 Pets and other extra models (Annie's Tibbers) come through `IsaacLeagueNative.drawExtra(model, id, x, y, yaw, anim,
 time, scale, flags)`: `<model>.l3d` (`scripts/export_model.py --champ annie_tibbers`, see `PETS` in `champ_info.py`),
 each with its own animation blend, drawn back to front with the champion by screen y. The toolkit's `T.pet` runs them.

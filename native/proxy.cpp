@@ -546,6 +546,87 @@ static int apply_camera_patch() {
     return g_cam_patched = 1;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Isaac's item banner over the champion
+// ------------------------------------------------------------------------------------------------
+// We draw after Isaac's whole frame, so the champion and the health bars covered the banner Isaac shows for a picked-up
+// item (Ryan, 2026-12-26). The game's HUD draws the banner with one call (at rva 0x2abae7, to 0x2ac110: thiscall on the
+// HUD; ui_streak.anm2 at HUD+0xc1d64, the fortune paper at +0xc2238 and their text). That call now comes here: while
+// the champion is on screen the banner goes to a texture (renderer.cpp, banner_*), drawn later over the champion.
+// Isaac queues sprites and draws them in batches (0x2db930 draws all that are queued), so the queue is emptied before
+// and after: the first time to the screen, the second to the texture.
+typedef void (__attribute__((thiscall)) *HudBanner)(unsigned char* hud);
+typedef void (__cdecl *DrawQueued)();
+typedef void (APIENTRY *BlendSep)(GLenum, GLenum, GLenum, GLenum);
+static const unsigned kBannerCall = 0x2abae5, kBannerFn = 0x2ac110, kDrawQueued = 0x2db930;
+static const unsigned kGraphics = 0x53ddb0;    // the graphics manager: +4 blend mode (4 ints), +0x14 shader, +0x18 target
+static const unsigned kBlendSepPtr = 0x533b98;   // the game's pointer to glBlendFuncSeparate
+static BlendSep g_game_blend = nullptr;
+static bool g_drew_last = false;   // the last frame had the champion in it (hooked_swap)
+
+// Isaac blends for an opaque screen. The texture also needs right alpha: colour as the game asks, alpha as coverage.
+static void APIENTRY banner_blend(GLenum src, GLenum dst, GLenum, GLenum) {
+    g_game_blend(src, dst, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+}
+
+static void draw_queued(unsigned char* base) {
+    // as the game does before it changes targets: no current shader (so the first batch sets its own), and the blend
+    // mode and shader that the code around us had chosen are put back afterwards
+    int* state = (int*)(base + kGraphics + 4);
+    int keep[5];
+    memcpy(keep, state, sizeof keep);
+    state[4] = 0;
+    ((DrawQueued)(base + kDrawQueued))();
+    memcpy(state, keep, sizeof keep);
+}
+
+static void __attribute__((thiscall)) hud_banner(unsigned char* hud) {
+    unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
+    HudBanner draw = (HudBanner)(base + kBannerFn);
+    // the game's own test (0x40e0): an .anm2 is playing with an animation (+0x34) and its playing flag (+0x23c) set.
+    // With neither sprite playing the game draws nothing
+    auto playing = [&](unsigned at) { return *(void**)(hud + at + 0x34) && hud[at + 0x23c]; };
+    bool shown = playing(0xc1d64) || playing(0xc2238);
+    if (!shown || !g_drew_last || *(void**)(base + kGraphics + 0x18)) { draw(hud); return; }
+    draw_queued(base);
+    if (!banner_begin(g_win_w, g_win_h)) { draw(hud); return; }
+    static bool said = false;
+    if (!said) { said = true; nlog("item banner: drawn over the champion"); }
+    BlendSep* slot = (BlendSep*)(base + kBlendSepPtr);
+    g_game_blend = *slot;
+    *slot = banner_blend;
+    draw(hud);
+    draw_queued(base);
+    *slot = g_game_blend;
+    banner_end();
+}
+
+static void apply_banner_patch() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    unsigned char* base = (unsigned char*)GetModuleHandleA(nullptr);
+    struct Check { unsigned rva; const char* bytes; unsigned len; };
+    const Check checks[] = {
+        {kBannerCall, "\x8b\xcf\xe8\x24\x06\x00\x00", 7},                        // mov ecx, edi; call 0x2ac110
+        {kBannerFn, "\x55\x8b\xec\x83\xec\x3c\xf3\x0f\x10\x0d", 10},
+        {kDrawQueued, "\x53\x8b\xdc\x83\xec\x08\x83\xe4\xf8\x83\xc4\x04\x55", 13},
+        {0x2d2893, "\xff\x15", 2},                                               // call [glBlendFuncSeparate]
+    };
+    bool ok = true;
+    for (const Check& c : checks) ok = ok && memcmp(base + c.rva, c.bytes, c.len) == 0;
+    ok = ok && *(unsigned*)(base + 0x2d2895) == (unsigned)(uintptr_t)(base + kBlendSepPtr) &&
+         *(unsigned*)(base + 0x2d289d) == (unsigned)(uintptr_t)(base + kGraphics);
+    if (!ok) { nlog("banner patch: this game version does not match; the champion stays over the item banner"); return; }
+    int rel = (int)((unsigned char*)&hud_banner - (base + kBannerCall + 7));
+    DWORD old;
+    VirtualProtect(base + kBannerCall + 3, 4, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(base + kBannerCall + 3, &rel, 4);
+    VirtualProtect(base + kBannerCall + 3, 4, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), base + kBannerCall, 7);
+    nlog("banner patch: Isaac's item banner goes over the champion");
+}
+
 // camlook(x, y): the camera centres world point x, y (kept inside the room); camlook() gives it back to Isaac
 static int l_camlook(lua_State* L) {
     if (apply_camera_patch() != 1) { lua_pushboolean(L, 0); return 1; }
@@ -699,8 +780,12 @@ static BOOL WINAPI hooked_swap(HDC dc) {
             g_req.has_mouse = false;
         }
         renderer_draw(g_req, rc.right - rc.left, rc.bottom - rc.top, g_dir, dc);
+        g_drew_last = true;
         g_has_req = false;   // Lua must ask again every frame; stops drawing when the mod stops (or pauses)
+    } else {
+        g_drew_last = false;
     }
+    banner_composite();   // one the champion's frame didn't take (it stopped being drawn this frame)
     // League cursor replaces the system one only while the overlay draws it (not in menus or while paused)
     static bool cursor_hidden = false;
     bool want_hidden = overlay_wants_cursor();
@@ -869,6 +954,7 @@ extern "C" __declspec(dllexport) lua_State* luaL_newstate(void) {
     nlog("luaL_newstate -> %p", (void*)L);
     dump_game_image();
     apply_anim_table_patch();
+    apply_banner_patch();
     install_hooks();
     // Isaac opens its libs one by one with luaL_requiref (luaL_openlibs only with --luadebug), so register here:
     // the base lib later adds its functions to this same global table without replacing it.

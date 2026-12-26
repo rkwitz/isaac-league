@@ -270,6 +270,118 @@ static bool ensure_targets(int w, int h) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Isaac's item banner (the streak with an item's name, a floor's name, a fortune), drawn over the champion
+// ------------------------------------------------------------------------------------------------
+// Isaac draws it in the middle of its frame, long before we draw. proxy.cpp hooks that one draw and wraps it in
+// banner_begin / banner_end, which send it to a texture of its own instead of the screen. banner_composite puts it on
+// the screen: from overlay_screen, over the champion and the unit bars but under the League HUD.
+static GLuint g_ban_fb = 0, g_ban_tex = 0, g_ban_depth = 0;
+static int g_ban_w = 0, g_ban_h = 0;
+static bool g_ban_ok = false, g_ban_pending = false;
+static GLint g_ban_prev_fb = 0;
+static GLboolean g_ban_scissor = GL_FALSE;
+
+static bool ensure_banner(int w, int h) {
+    if (w == g_ban_w && h == g_ban_h && g_ban_fb) return g_ban_ok;
+    if (g_ban_fb) {
+        glDeleteFramebuffers_(1, &g_ban_fb); glDeleteRenderbuffers_(1, &g_ban_depth);
+        glDeleteTextures(1, &g_ban_tex);
+    }
+    g_ban_w = w; g_ban_h = h;
+    GLint tex = 0, rb = 0, fb = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb);
+    glGenTextures(1, &g_ban_tex);
+    glBindTexture(GL_TEXTURE_2D, g_ban_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenRenderbuffers_(1, &g_ban_depth);   // Isaac depth-tests its sprites
+    glBindRenderbuffer_(GL_RENDERBUFFER, g_ban_depth);
+    glRenderbufferStorageMultisample_(GL_RENDERBUFFER, 0, GL_DEPTH24_STENCIL8, w, h);
+    glGenFramebuffers_(1, &g_ban_fb);
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, g_ban_fb);
+    glFramebufferTexture2D_(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_ban_tex, 0);
+    glFramebufferRenderbuffer_(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, g_ban_depth);
+    g_ban_ok = glCheckFramebufferStatus_(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, fb);
+    glBindRenderbuffer_(GL_RENDERBUFFER, rb);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    nlog("item banner target %dx%d: %s", w, h, g_ban_ok ? "ok" : "INCOMPLETE");
+    return g_ban_ok;
+}
+
+bool banner_begin(int w, int h) {
+    if (!g_gl_ok || w <= 0 || h <= 0) return false;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &g_ban_prev_fb);
+    if (g_ban_prev_fb != 0) {   // Isaac is drawing into a picture of its own, not the screen: leave it alone
+        static bool said = false;
+        if (!said) { said = true; nlog("item banner: Isaac draws it into framebuffer %d; left as it is", g_ban_prev_fb); }
+        return false;
+    }
+    if (!ensure_banner(w, h)) return false;
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, g_ban_fb);
+    g_ban_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    GLfloat cc[4];
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, cc);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);   // depth to Isaac's own clear value
+    glClearColor(cc[0], cc[1], cc[2], cc[3]);
+    return true;
+}
+
+void banner_end() {
+    glBindFramebuffer_(GL_DRAW_FRAMEBUFFER, g_ban_prev_fb);
+    if (g_ban_scissor) glEnable(GL_SCISSOR_TEST);
+    g_ban_pending = true;
+}
+
+void banner_composite() {
+    if (!g_ban_pending) return;
+    g_ban_pending = false;
+    GLint prog = 0, atex = 0, sampler = 0, vp[4];
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &atex);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glActiveTexture_(GL_TEXTURE0);
+    if (glBindSampler_) { glGetIntegerv(GL_SAMPLER_BINDING, &sampler); glBindSampler_(0, 0); }
+    glPushAttrib(GL_ALL_ATTRIB_BITS);
+    // the matrices by hand: renderer_draw has pushed them already, and some drivers' stacks are only two deep
+    GLfloat mt[16], mp[16], mm[16];
+    glGetFloatv(GL_TEXTURE_MATRIX, mt); glGetFloatv(GL_PROJECTION_MATRIX, mp); glGetFloatv(GL_MODELVIEW_MATRIX, mm);
+    glMatrixMode(GL_TEXTURE); glLoadIdentity();
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); glOrtho(0, 1, 0, 1, -1, 1);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glUseProgram_(0);
+    glViewport(0, 0, g_ban_w, g_ban_h);
+    glDisable(GL_DEPTH_TEST); glDisable(GL_ALPHA_TEST); glDisable(GL_SCISSOR_TEST); glDisable(GL_CULL_FACE);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, g_ban_tex);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);   // premultiplied: see banner_blend in proxy.cpp
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glBegin(GL_QUADS);
+    glTexCoord2f(0, 0); glVertex2f(0, 0);
+    glTexCoord2f(1, 0); glVertex2f(1, 0);
+    glTexCoord2f(1, 1); glVertex2f(1, 1);
+    glTexCoord2f(0, 1); glVertex2f(0, 1);
+    glEnd();
+    glMatrixMode(GL_MODELVIEW); glLoadMatrixf(mm);
+    glMatrixMode(GL_PROJECTION); glLoadMatrixf(mp);
+    glMatrixMode(GL_TEXTURE); glLoadMatrixf(mt);
+    glPopAttrib();
+    if (glBindSampler_) glBindSampler_(0, sampler);
+    glActiveTexture_(atex);
+    glUseProgram_(prog);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+}
+
+// ------------------------------------------------------------------------------------------------
 // Isaac screen points -> window pixels, fitted from (mouse in points, mouse in pixels) pairs
 // ------------------------------------------------------------------------------------------------
 struct AxisFit {

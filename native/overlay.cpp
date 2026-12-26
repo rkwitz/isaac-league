@@ -1778,6 +1778,7 @@ void overlay_screen(int w, int h, HDC dc) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     draw_unit_bars(dc);
     draw_float_texts(dc);
+    banner_composite();   // Isaac's item banner: over the champion and the health bars, under the League HUD
     draw_minimap(w, h);
     draw_hud(w, h, dc);
     draw_inventory(w, h, dc);
