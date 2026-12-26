@@ -199,7 +199,7 @@ local kit = T.define("velkoz", {
         calc = {
             TotalDamage = function(T, v, c) return 0.65 * T.ap() + T.byLevel(35, 205) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["velkoz.passive.tip"],
     },
     -- Plasma Fission: a bolt (1100 at 1300) to the first enemy: TotalDamage and a SlowAmount slow fading over
     -- SlowDuration s; on a hit, at its end or on the recast it splits into two bolts at right angles (VK.split)
@@ -237,7 +237,7 @@ local kit = T.define("velkoz", {
             VK.split(T, player, rc.ctx, m.pos, rc.ctx.dir)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["velkoz.Q.tip"],
     },
     -- Void Rift: a 1105 line (VK.wTick), two charges
     W = {
@@ -263,7 +263,7 @@ local kit = T.define("velkoz", {
             p.w[#p.w + 1] = { from = from, dir = ctx.dir, rank = ctx.rank, stage = 1, left = T.frames(VK.W_OPEN),
                 tele = T.vfx("Velkoz_W_Telegraph_Red", { pos = from + ctx.dir * (T.lu(VK.W_RANGE) / 2), dir = ctx.dir, track = VK.W_OPEN + VK.W_ERUPT }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["velkoz.W.tip"],
     },
     -- Tectonic Disruption: the ground at the point (800) bursts after 0.25-0.55 s by distance: TotalDamage, a
     -- StunDuration s knock-up in 225; cast close, it also knocks them away from him
@@ -289,7 +289,7 @@ local kit = T.define("velkoz", {
             p.e[#p.e + 1] = { at = to, from = Vector(player.Position.X, player.Position.Y), near = dist <= VK.E_NEAR, dir = ctx.dir, rank = ctx.rank,
                 left = math.max(1, T.frames(secs)), tele = T.vfx("Velkoz_E_AOE_red", { pos = to, track = secs }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["velkoz.E.tip"],
     },
     -- Life Form Disintegration Ray: a 2.6 s channel (VK.rTick); recast after 1 s to stop it
     R = {
@@ -319,7 +319,7 @@ local kit = T.define("velkoz", {
             p.rRecastAt = T.frame() + T.frames(VK.R_RECAST)
             p.rKey = true   -- the press that cast it
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["velkoz.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { dec = {}, res = {}, slows = {}, qKill = {}, w = {}, e = {} } end,

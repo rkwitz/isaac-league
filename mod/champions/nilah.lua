@@ -165,7 +165,7 @@ local kit = T.define("nilah", {
     passive = {
         name = "Joy Unending",
         dv = { ExperiencePercentage = 0.5, HealDistance = 1000, ShieldIncrease = 0.15, HealingIncrease = 0.075, ShieldMaxDuration = 4 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nilah.passive.tip"],
     },
     -- Formless Blade: a 600 line; a hit empowers her attacks (NI.empower: +125 range, attack speed, cone hits)
     Q = {
@@ -189,7 +189,7 @@ local kit = T.define("nilah", {
             T.vfx("Nilah_Q_Impact_Trail", { pos = player.Position, dir = ctx.dir })
             NI.qLine(T, player, ctx, player.Position, ctx.dir, NI.Q_RANGE, NI.Q_W, "Nilah_Q_Impact")
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nilah.Q.tip"],
     },
     W = {
         name = "Jubilant Veil", spell = "NilahW",
@@ -207,7 +207,7 @@ local kit = T.define("nilah", {
             p.wFx = T.vfx("Nilah_W_Spirit", { model = true, track = sp.dv.BaseDuration })
             T.buff("JubilantVeil", { ms = T.val(sp.dv.MoveSpeedPercent, ctx.rank), seconds = sp.dv.BaseDuration })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nilah.W.tip"],
     },
     -- Slipstream: 600 through the target at 2200, DashDamage to all she passes; resets her attack. A Q pressed
     -- during the dash becomes NI.eq (read in tick: the dash locks casting)
@@ -242,7 +242,7 @@ local kit = T.define("nilah", {
                     if ed and ed.q then NI.eq(T, player, ed.from, pos) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nilah.E.tip"],
     },
     -- Apotheosis: NI.rTick, 4 ticks over 1 s in 450 then a burst that pulls; she can't attack while whirling
     R = {
@@ -267,7 +267,7 @@ local kit = T.define("nilah", {
             p.r = { wait = 1, n = 0, rank = ctx.rank, fx = T.vfx("Nilah_R_buf", { model = true, track = 1.1 }) }
             T.playAction("spell4_idle", 1, ctx.dir, false)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nilah.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { qBuff = 0, wLeft = 0, evade = 0 } end,

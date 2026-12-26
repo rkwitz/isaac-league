@@ -146,7 +146,7 @@ local kit = T.define("varus", {
             ChampionAP = function(T, v, c) return v("AStoAPChampion") * T.bonusAs() end,
         },
         pct = { MinionAS = true, ChampionAS = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["varus.passive.tip"],
     },
     -- Piercing Arrow: hold Q to draw (20% slower, up to 4 s), release to fire toward the cursor: 825 growing to 1525
     -- and TotalDamageMin up to +70% over 1.25 s, 140 wide (1900), 15% less per enemy already hit (to 33%); it bursts
@@ -170,7 +170,7 @@ local kit = T.define("varus", {
             if p.wEmp and p.wEmp > 0 then T.play("sfx_Varus_VarusQEmpoweredWChargeSFX_OnBuffActivate", 0.7) end
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["varus.Q.tip"],
     },
     -- Blighted Quiver: attacks deal OnHitDamage magic and add a Blight stack (6 s, max 3); Q, E and R burst them for
     -- PercentHPPerStack max health each (120 a stack vs non-champions). Active: his next Piercing Arrow within 5.5 s
@@ -195,7 +195,7 @@ local kit = T.define("varus", {
             T.vfxStop(p.wFx)
             p.wFx = T.vfx("Varus_W_Empowerment", { model = true, track = VA.W_WINDOW })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["varus.W.tip"],
     },
     -- Hail of Arrows: arrows land on a point within 925 after 0.5 s: TotalDamage physical within 300, then the ground
     -- slows SlowPercent for 4 s (Grievous Wounds skipped: Isaac's monsters don't heal); it bursts Blight
@@ -217,7 +217,7 @@ local kit = T.define("varus", {
             T.vfx("Varus_E_Circle_Red", { pos = pos, track = VA.E_DELAY })
             table.insert(T.state().p.hail, { ctx = ctx, pos = pos, t = 0, left = T.frames(VA.E_DELAY + ctx.sp.dv.GroundDuration) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["varus.E.tip"],
     },
     -- Chain of Corruption: a tendril (1370, 240 wide, 1500) takes the first enemy hit: TotalDamage magic, rooted 2 s,
     -- 3 Blight stacks over the root; it spreads to uninfected enemies within 650, who get the same. League takes only
@@ -242,7 +242,7 @@ local kit = T.define("varus", {
                 VA.infect(T, c, e)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["varus.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { blight = {}, hail = {}, chains = {}, infected = {}, wEmp = 0 } end,

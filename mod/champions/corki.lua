@@ -48,7 +48,7 @@ local kit = T.define("corki", {
             BasicAttackTOOLTIP = function(T, v, c) return v("AttackConversion") * T.totalAd() end,
             CriticalStrikeTOOLTIP = function(T, v, c) return (c("BasicAttackTOOLTIP")) * (1 * (1 + T.critDamage())) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["corki.passive.tip"],
     },
     -- Phosphorus Bomb: a bomb (1100 speed) to a point within 825 bursting in 250 for TotalDamage magic
     Q = {
@@ -73,7 +73,7 @@ local kit = T.define("corki", {
                 spec = { dmg = sp.dmg, vfx = { hit = "Corki_Q_tar" }, snd = { hit = false } },
                 onLand = function(T, c, z) T.vfx("Corki_Q_tar_child", { pos = pos }); T.play("sfx_Corki_PhosphorusBomb_boom", 0.9) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["corki.Q.tip"],
     },
     -- Valkyrie: he flies 300-600 toward the point at 650 + his move speed, leaving up to 3 blazing patches (200) for
     -- 2.5 s; enemies in them burn (CO.burn) for a fifth of MaximumDamage every 0.5 s
@@ -113,7 +113,7 @@ local kit = T.define("corki", {
                 T.play("sfx_Corki_ValkyrieSound_OnBuffDeactivate", 0.6)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["corki.W.tip"],
     },
     -- Gatling Gun: for 4 s, every 0.25 s a burst into a 35 degree cone (600) toward the cursor for a sixteenth of
     -- TotalDamage physical. (Its armor/MR shred is one of the enemy stat cuts we skip.)
@@ -132,7 +132,7 @@ local kit = T.define("corki", {
             T.vfxStop(p.gun and p.gun.fx)
             p.gun = { ctx = ctx, left = T.frames(sp.dv.SprayDuration), t = 0, fx = T.vfx("Corki_E_cas", { model = true, track = sp.dv.SprayDuration }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["corki.E.tip"],
     },
     -- Missile Barrage (ammo: 4, one back every 20 s; 2 when learned): a missile (1300, 2000 speed, 80 wide) bursting on
     -- the first enemy for RSmallMissileDamage in 200; every third is the Big One: 1500 range, double damage, 300 burst.
@@ -168,7 +168,7 @@ local kit = T.define("corki", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["corki.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { burn = {} } end,

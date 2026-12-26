@@ -471,8 +471,8 @@ local kit = T.define("kayn", {
         fire = function(T, ctx) KY.reach(T, ctx) end,
         tip = function(T, rank, fmtF)
             if KY.slayer(T) then return KY.tip(D.W, "Kayn sweeps upward, dealing {TotalDamage} physical damage, Knocking Up for {KnockupDuration} second and Slowing by 90% (fading over {SlowDuration} seconds).", rank, fmtF) end
-            if KY.assassin(T) then return KY.tip(D.W, "Kayn's living shadow sweeps " .. D.W.dv.AssRange .. "League's tooltip text (taken out of the history)", rank, fmtF) end
-            return KY.tip(D.W, "League's tooltip text (taken out of the history)", rank, fmtF)
+            if KY.assassin(T) then return KY.tip(D.W, "Kayn's living shadow sweeps " .. D.W.dv.AssRange .. LeagueText["kayn.W.tip"], rank, fmtF) end
+            return KY.tip(D.W, LeagueText["kayn.W.tip_2"], rank, fmtF)
         end,
     },
     -- Shadow Step: KY.step, KY.walkTick

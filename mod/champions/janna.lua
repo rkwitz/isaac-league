@@ -68,7 +68,7 @@ local kit = T.define("janna", {
             BonusDamage = function(T, v, c) return JAN.tailwind() end,
         },
         pct = { MSToOnHitConversionRate = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["janna.passive.tip"],
     },
     -- Howling Gale: summons a whirlwind where she stands, aimed now; it charges up to 3 s (recast sends it early) and
     -- blows 1100 (+20% a second charged) over 1.25 s, 240 wide (the wiki's), damaging and knocking up for longer
@@ -93,7 +93,7 @@ local kit = T.define("janna", {
             T.state().s.Q.recast = { left = T.frames(ctx.sp.dv.MaxDuration) + 2 }
         end,
         recast = function(T, rc, player, aim) JAN.release(); return true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["janna.Q.tip"],
     },
     -- Zephyr: passive move speed and ghosting; active sends an elemental (1600) at an enemy within 550 for damage
     -- (plus Tailwind) and a 2 s slow
@@ -123,7 +123,7 @@ local kit = T.define("janna", {
                     JAN.impaired(c, e)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["janna.W.tip"],
     },
     -- Eye of the Storm on herself: a 4 s shield and bonus AD while it holds
     E = {
@@ -144,7 +144,7 @@ local kit = T.define("janna", {
             T.vfxStop(p.eFx)
             p.eFx = T.vfx("Janna_E_Buf", { model = true, track = secs })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["janna.E.tip"],
     },
     -- Monsoon: knocks everything within 700 away (up to 875), then she channels 3 s healing every 0.25 s; moving or
     -- casting ends it
@@ -181,7 +181,7 @@ local kit = T.define("janna", {
                 end,
                 onEnd = function() for _, f in ipairs(fx) do T.vfxStop(f) end end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["janna.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

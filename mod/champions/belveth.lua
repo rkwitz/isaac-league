@@ -320,7 +320,7 @@ local kit = T.define("belveth", {
         },
         pct = { SheenSpeedPerStack = true, AttackSpeedPerStack = true, TotalAttackSpeedFromStacks = true },
         text = function(T) return tostring(BV.p(T).stacks or 0) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["belveth.passive.tip"],
     },
     -- Void Surge: BV.surge (the four sides' cooldowns: BV.sideTick)
     Q = {
@@ -335,7 +335,7 @@ local kit = T.define("belveth", {
         },
         canCast = function(T, ctx) return BV.sideReady(T, BV.side(ctx.dir)) end,
         fire = function(T, ctx) BV.surge(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["belveth.Q.tip"],
     },
     -- Above and Below: BV.tail
     W = {
@@ -349,7 +349,7 @@ local kit = T.define("belveth", {
             Damage = function(T, v, c) return v("BaseDamage") + 1.5 * T.ap() end,
         },
         fire = function(T, ctx) BV.tail(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["belveth.W.tip"],
     },
     -- Royal Maelstrom: BV.maelstrom, BV.stormTick, the recast BV.recastE
     E = {
@@ -365,7 +365,7 @@ local kit = T.define("belveth", {
         },
         fire = function(T, ctx) BV.maelstrom(T, ctx) end,
         recast = function(T, rc, player, aim) return BV.recastE(T) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["belveth.E.tip"],
     },
     -- Endless Banquet: the on-hit BV.banquet, coral BV.coral (hooks.onKill), the devouring BV.devour / BV.trueForm
     R = {
@@ -387,7 +387,7 @@ local kit = T.define("belveth", {
             return true
         end,
         fire = function(T, ctx) BV.devour(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["belveth.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

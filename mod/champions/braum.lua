@@ -158,7 +158,7 @@ local kit = T.define("braum", {
             StunCD = function(T, v, c) return T.breakpoints(8, 0, { { 6, 0, -2 }, { 11, 0, -2 } }) end,
             StunDuration = function(T, v, c) return T.breakpoints(1.25, 0, { { 7, 0, 0.25 }, { 13, 0, 0.25 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["braum.passive.tip"],
     },
     -- Winter's Bite: ice (1700) out to 1050 at the first enemy: TotalDamage magic (2.5% of his max Health on top),
     -- a 70% slow decaying over 2 s, and a Concussive Blows stack
@@ -183,7 +183,7 @@ local kit = T.define("braum", {
             T.state().p.qSlow[GetPtrHash(e)] = { e = e, t = 0, step = 0 }
             BR.stack(T, ctx.player, e)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["braum.Q.tip"],
     },
     -- Stand Behind Me: no allies here, so it is his own leap (1500) to a point within 650 (like Lee Sin's ward hop);
     -- landing gives him his self-cast GrantedBraumArmor / GrantedBraumMR for Duration
@@ -212,7 +212,7 @@ local kit = T.define("braum", {
                     onEnd = function(T) T.play("sfx_Braum_BraumWPassiveStatsDoubler_OnBuffDeactivate", 0.5) end })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["braum.W.tip"],
     },
     -- Unbreakable: for ShieldHoldDuration he raises his shield toward the cursor (then the way he walks): enemy shots
     -- from the front hit the shield instead; the first hit from the front does nothing, later ones ShieldFacingDRAmount%
@@ -234,7 +234,7 @@ local kit = T.define("braum", {
             T.play("sfx_Braum_BraumEShieldBuff_OnBuffActivate", 0.8)
             T.buff("E", { ms = sp.dv.MoveSpeedPercent / 100, seconds = dur, onEnd = function(T) BR.endE(T) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["braum.E.tip"],
     },
     -- Glacial Fissure: after 0.5 s a fissure (1400) runs 1200 through everyone, and everyone within 300 of him is caught
     -- too: TotalDamage magic, MinKnockup up. The first enemy on the line flies longer, up to MaxKnockup at 90% of the
@@ -290,7 +290,7 @@ local kit = T.define("braum", {
             end
             T.knockUp(e, dur)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["braum.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = {}, immune = {}, zones = {}, qSlow = {} } end,

@@ -81,7 +81,7 @@ local kit = T.define("chogath", {
             ChogathCarnivoreHeal = function(T, v, c) return T.breakpoints(18, 2, {  }) end,
             ChogathCarnivoreMana = function(T, v, c) return T.breakpoints(4.72, 0.28, {  }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["chogath.passive.tip"],
     },
     -- Rupture: after 0.625 s (Effect4Amount) the ground at the point erupts in 230: magic damage, a 1 s knock-up,
     -- then a 60% slow for 1.5 s
@@ -113,7 +113,7 @@ local kit = T.define("chogath", {
                     T.play("sfx_Chogath_Rupture_OnHitLocation", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["chogath.Q.tip"],
     },
     -- Feral Scream: a cone (the bin's 28 degree half-angle, 585 long) of magic damage that Silences: a silenced
     -- monster's shots miss
@@ -141,7 +141,7 @@ local kit = T.define("chogath", {
                 end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["chogath.W.tip"],
     },
     -- Vorpal Spikes: his next 3 attacks within 6 s (an attack reset, +50 range) each launch spikes along the attack
     -- (650, 1475 speed, through everything): FlatDamageCalc plus PercentHealthDamage (+0.5% per Feast stack) of max
@@ -165,7 +165,7 @@ local kit = T.define("chogath", {
             p.eFx = T.vfx("Chogath_E_Cas_Spikes", { model = true, track = sp.dv.BuffDuration })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["chogath.E.tip"],
     },
     -- Feast: true damage to an enemy in reach (175, +2.5 a stack up to +25): RDamage to champions, RMonsterDamage to
     -- the rest. A kill is a stack for the run: RHealthPerStack max health, AttackRangePerStack range (max 75) and
@@ -199,7 +199,7 @@ local kit = T.define("chogath", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["chogath.R.tip"],
     },
     hooks = {
         keep = { "stacks", "small", "feastHp" },   -- saved with the run (main.lua S.packKit)

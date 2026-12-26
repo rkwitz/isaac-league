@@ -70,7 +70,7 @@ local kit = T.define("shen", {
         ready = function(T) return (T.state().p.pCd or 0) <= 0 end,
         cd = function(T) return T.state().p.pCd or 0 end,
         cdTotal = function(T) return T.frames(D.passive.dv.ShieldCooldown) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shen.passive.tip"],
     },
     -- Twilight Assault: the blade flies back to him (2000 rising to 5000, 160 wide), slowing what it passes 2 s; then
     -- his next 3 attacks in 8 s get +75 range and BaseFlatDamage + BasePercentHealth of max health magic (capped
@@ -98,7 +98,7 @@ local kit = T.define("shen", {
                 }
             T.vfx("Shen_Q_activate", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shen.Q.tip"],
     },
     -- Spirit's Refuge: primes a 350 zone at the blade; it forms when he walks in (or after 2 s) and lasts 1.75 s,
     -- blocking the hits he'd take inside it
@@ -118,7 +118,7 @@ local kit = T.define("shen", {
             T.vfx("Shen_W_hand_cas", { model = true })
             T.play("sfx_Shen_ShenW_cast_sword", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shen.W.tip"],
     },
     -- Shadow Dash: dashes 300-600 toward the cursor (800 + move speed), TauntDamage and a 1.5 s taunt (they walk at
     -- him and their shots miss; bosses keep moving) on what he passes; damage refunds energy once
@@ -151,7 +151,7 @@ local kit = T.define("shen", {
                     T.play("sfx_Shen_ShenEDash_OnBuffDeactivate", 0.7)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shen.E.tip"],
     },
     -- Stand United: with no allies in Isaac, it lands on himself: a Shield to MaxShield (by missing health, full at
     -- 60% missing) for 5 s, and a 3 s channel (nothing he does ends it) after which the blade blinks to him
@@ -187,7 +187,7 @@ local kit = T.define("shen", {
                     if T.state().p.blade then SH.placeBlade(T, player.Position) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shen.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, taunt = {}, qn = 0 } end,

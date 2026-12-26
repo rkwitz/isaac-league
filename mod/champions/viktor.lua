@@ -196,7 +196,7 @@ local kit = T.define("viktor", {
             if p.aug.Q and p.aug.W and p.aug.E and p.aug.R then return "" end
             return (p.banked > 0 and "+" or "") .. tostring(p.frags)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viktor.passive.tip"],
     },
     -- Siphon Power: a bolt (2000) at an enemy within 600, TotalMissileDamage magic and a ShieldLevelScaling shield for
     -- BuffDuration; his next attack within 4 s adds AttackTotalDMG's bonus as magic damage.
@@ -241,7 +241,7 @@ local kit = T.define("viktor", {
                 T.play("sfx_Viktor_ViktorQBuff_hit", 0.8)
                 T.vo("vo_Viktor_ViktorQBuff_cast3D", 0.5)
             end },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viktor.Q.tip"],
     },
     -- Gravity Field: a device at a point within 800. After 0.75 s, for 4.5 s, enemies within 340 are slowed by
     -- SlowPotency% and gain a stack every 0.25 s; the 5th stuns for StunDuration (once each).
@@ -261,7 +261,7 @@ local kit = T.define("viktor", {
                         fx = T.vfx(p.aug.W and "Viktor_W_Aug" or "Viktor_W_AOE_green_child", { pos = ctx.point, track = VK.W_ARM + VK.W_FIELD }) }
             p.fields[#p.fields + 1] = f
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viktor.W.tip"],
     },
     -- Hextech Ray: aim the start (within 550); the ray (1050) runs 700 on, away from him, through everyone:
     -- LaserDamage magic. Upgraded: 1 s later an aftershock runs the same path for AftershockDamage.
@@ -292,7 +292,7 @@ local kit = T.define("viktor", {
                 p.shocks[#p.shocks + 1] = { ctx = ctx, from = from, dir = ctx.dir, len = len, wait = T.frames(sp.dv.Delay) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viktor.E.tip"],
     },
     -- Arcane Storm: a storm (325) at a point within 700: InitialBurstDamage at once, then SubsequentBurstDamage every
     -- second, 6 strikes over 6.5 s. It drifts (200-275, faster near him) after the enemy it first hit; recast R to
@@ -332,7 +332,7 @@ local kit = T.define("viktor", {
             T.play("sfx_Viktor_ViktorR_OnCast", 0.5)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viktor.R.tip"],
     },
     hooks = {
         keep = { "frags", "banked", "aug" },   -- saved with the run (main.lua S.packKit)

@@ -182,7 +182,7 @@ local kit = T.define("yasuo", {
         },
         pct = { CurrentCritDamage = true },
         ready = function(T) return (T.state().p.flow or 0) >= YA.FLOW_MAX end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yasuo.passive.tip"],
     },
     -- Steel Tempest: a stab (450, YA.stab) that stacks Gathering Storm; at 2 stacks a whirlwind (1100, YA.whirlwind)
     -- that knocks up; during Sweeping Blade a circle (YA.eq). Bonus attack speed shortens its cooldown and cast
@@ -210,7 +210,7 @@ local kit = T.define("yasuo", {
             T.state().s.Q.cd = T.frames(YA.qCd(T))
             if ctx.wind then YA.whirlwind(T, ctx) else YA.stab(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yasuo.Q.tip"],
     },
     -- Wind Wall: a wall Width wide that drifts out for WallLife s deleting enemy shots (YA.tickWall)
     W = {
@@ -230,7 +230,7 @@ local kit = T.define("yasuo", {
             local p = T.state().p
             p.walls[#p.walls + 1] = w
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yasuo.W.tip"],
     },
     -- Sweeping Blade: a fixed 475 dash through the enemy (750 + 60% move speed), TotalDamage plus a quarter more per
     -- stack (4, 5 s); not the same enemy again for PerTargetCooldown s. Steel Tempest during it is YA.eq
@@ -272,7 +272,7 @@ local kit = T.define("yasuo", {
                 if p.eq then p.eq = false; YA.eq(T, c.player) end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yasuo.E.tip"],
     },
     -- Last Breath: to the far side of a knocked-up enemy within 1400 (nearest the cursor); every airborne enemy within
     -- 400 of it stays up 1 s more and takes Damage when he strikes (YA.R_HIT); full Flow, no Gathering Storm, and
@@ -343,7 +343,7 @@ local kit = T.define("yasuo", {
                     T.vfx("Yasuo_R_SwordGlow", { model = true, track = sp.dv.RBuffDuration })
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yasuo.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { flow = 0, qStacks = 0, qLeft = 0, eStacks = 0, eLeft = 0, eImm = {}, walls = {}, rBuff = 0 } end,

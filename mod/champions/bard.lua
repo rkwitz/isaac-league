@@ -301,7 +301,7 @@ local kit = T.define("bard", {
             ChimesForSplashDamageUpgrade = function(T, v, c) return (v("ChimesPerUpgrade")) * (3) end,
             ChimesForSplashAreaUpgrade = function(T, v, c) return (v("ChimesPerUpgrade")) * (7) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["bard.passive.tip"],
     },
     -- Cosmic Binding: BA.qFirst, BA.bind
     Q = {
@@ -319,7 +319,7 @@ local kit = T.define("bard", {
             T.launch(ctx, { dir = ctx.dir, range = BA.Q_RANGE, speed = BA.Q_SPEED, width = BA.Q_W, height = 50, vfx = "Bard_Q_Missile_mis",
                 onArrive = function(T, c, t) if not t.isGrid and T.validTarget(t) then BA.qFirst(T, c, t) end end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["bard.Q.tip"],
     },
     -- Caretaker's Shrine: BA.shrineTick
     W = {
@@ -350,7 +350,7 @@ local kit = T.define("bard", {
             p.shrines[#p.shrines + 1] = { pos = pos, age = 0, rank = ctx.rank, fx = T.vfx("Bard_W_pack_charging", { pos = pos, track = 9999 }) }
             T.play("sfx_Bard_BardWHealthPack_grow", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["bard.W.tip"],
     },
     -- Magical Journey: BA.corridor, BA.doorTick
     E = {
@@ -377,7 +377,7 @@ local kit = T.define("bard", {
             T.play("sfx_Bard_BardECreateDoor_OnBuffActivate", 0.8)
             T.play("sfx_Bard_BardECreateDoor_exitappear", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["bard.E.tip"],
     },
     -- Tempered Fate: BA.rTick
     R = {
@@ -396,7 +396,7 @@ local kit = T.define("bard", {
                 warn = T.vfx("Bard_R_Stasis_tar_warn_red", { pos = ctx.point, track = sec }) }
             T.play("sfx_Bard_BardR_warn_oba", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["bard.R.tip"],
     },
     hooks = {
         keep = { "chimes" },   -- saved with the run (main.lua S.packKit)

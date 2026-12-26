@@ -453,7 +453,7 @@ local kit = T.define("taliyah", {
             TotalMS = function(T, v, c) return T.breakpoints(0.1, 0, { { 9, 0, 0.05 }, { 12, 0, 0.1 }, { 15, 0, 0.15 }, { 27, 0, 0.25 }, { 30, 0, 0.3 } }) end,
         },
         pct = { TotalMS = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taliyah.passive.tip"],
     },
     -- Threaded Volley: 5 shards over 1.5 s that she can walk with (TA.volleyTick); on Worked Ground, one boulder
     Q = {
@@ -482,7 +482,7 @@ local kit = T.define("taliyah", {
             p.volley = { ctx = ctx, dir = ctx.dir, rank = ctx.rank, t = -1, n = 0, hit = {} }
             TA.volleyTick(T, ctx.player)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taliyah.Q.tip"],
     },
     -- Seismic Shove: W marks the area, the cursor on release picks the direction (TA.wTick)
     W = {
@@ -497,7 +497,7 @@ local kit = T.define("taliyah", {
                 ring = T.vfx("Taliyah_W_indicator_ally", { pos = ctx.point or ctx.player.Position, track = TA.W_AIM + TA.W_DELAY + 0.2 }),
                 arrow = T.vfx("Taliyah_W_indicator_arrow", { pos = ctx.point or ctx.player.Position, dir = ctx.dir, track = 1 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taliyah.W.tip"],
     },
     E = {
         name = "Unraveled Earth", spell = "TaliyahE",
@@ -516,7 +516,7 @@ local kit = T.define("taliyah", {
             T.play("sfx_Taliyah_TaliyahE_cast", 0.9)
             TA.eCast(T, ctx)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taliyah.E.tip"],
     },
     -- Weaver's Wall: TA.rCast / TA.wallTick; recast during the 1 s channel to ride it (TA.surf)
     R = {
@@ -535,7 +535,7 @@ local kit = T.define("taliyah", {
             T.play("sfx_Taliyah_TaliyahRSurfing_OnBuffCast", 0.7)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taliyah.R.tip"],
     },
     hooks = {
         reset = function(T, K)

@@ -261,7 +261,7 @@ local kit = T.define("zaahen", {
             PercentBonusADCalc = function(T, v, c) return T.byLevel(v("PBonusADMin"), v("PBonusADMax")) end,
         },
         pct = { RevivePercentCalc = true, PercentBonusADCalc = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zaahen.passive.tip"],
     },
     -- The Darkin Glaive: ZH.qArm / ZH.qHit / ZH.qTick
     Q = {
@@ -284,7 +284,7 @@ local kit = T.define("zaahen", {
             ZH.qArm(T, 2)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zaahen.Q.tip"],
     },
     -- Dreaded Return: ZH.wFire
     W = {
@@ -301,7 +301,7 @@ local kit = T.define("zaahen", {
         dmg = { calc = "InitialDamage", type = "physical" },
         canCast = function(T, ctx) return not ZH.busy(T) end,
         fire = function(T, ctx) ZH.wFire(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zaahen.W.tip"],
     },
     -- Aureate Rush: a dash, then ZH.eSlice
     E = {
@@ -323,7 +323,7 @@ local kit = T.define("zaahen", {
             local to = T.room():GetClampedPosition(player.Position + ctx.dir * T.lu(sp.dv.DashDistance), 10)
             T.dash(ctx, to, sp.dv.DashSpeed, { onEnd = function(T, c, pos) ZH.eSlice(T, c, pos) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zaahen.E.tip"],
     },
     -- Grim Deliverance: the damage reduction (mitigate), the dash, then ZH.rSlam
     R = {
@@ -351,7 +351,7 @@ local kit = T.define("zaahen", {
                 ZH.p(T).rSlam = { ctx = c, left = T.frames(ZH.R_SLAM_DELAY) }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zaahen.R.tip"],
     },
     hooks = {
         keep = { "reviveCd" },   -- saved with the run (main.lua S.packKit)

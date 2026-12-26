@@ -93,7 +93,7 @@ local kit = T.define("talon", {
         calc = {
             BleedDamage = function(T, v, c) return T.byLevel(80, 280) + v("BonusADRatio") * T.bonusAd() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["talon.passive.tip"],
     },
     -- Noxian Diplomacy: on an enemy near the cursor (575). Close by: a stab that crits for CriticalDamage; farther:
     -- a leap (1400) for LeapDamage. Resets the attack. A kill heals TotalHealing and refunds half the cooldown.
@@ -142,7 +142,7 @@ local kit = T.define("talon", {
                 end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["talon.Q.tip"],
     },
     -- Rake: three daggers across a 22-degree cone out to 900 (TotalInitialDamage); they wait 0.7 s and fly back to
     -- him (TotalReturnDamage and the slow). Each pass hits an enemy once.
@@ -178,7 +178,7 @@ local kit = T.define("talon", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["talon.W.tip"],
     },
     -- Assassin's Path: vaults over the first rock, pit or block within 725 toward the cursor, landing up to 800 on
     -- (at his move speed); the same spot can't be vaulted again for WallCD. Nothing to vault: no cast.
@@ -239,7 +239,7 @@ local kit = T.define("talon", {
                 T.play(dist > 450 and "sfx_Talon_TalonE_land_long" or "sfx_Talon_TalonE_land", 0.8)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["talon.E.tip"],
     },
     -- Shadow Assault: 12 blades at 30 degrees (map-aligned) out to 550 (Damage each), Talon invisible and faster
     -- for up to 2.5 s. Recast after 1 s, the end of it, or breaking it: they come back to him; breaking it with an
@@ -288,7 +288,7 @@ local kit = T.define("talon", {
                 onEnd = function(T) TL.converge(T, player, nil) end })
             T.state().s.R.recast = { left = T.frames(sp.dv.Duration), text = "R" }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["talon.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { wounds = {}, bleeds = {}, waiting = {}, back = {}, wallCd = {} } end,

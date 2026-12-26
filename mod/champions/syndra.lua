@@ -335,7 +335,7 @@ local kit = T.define("syndra", {
             StacksPerProc = function(T, v, c) return T.breakpoints(1, 0, { { 11, 0, 1 }, { 18, 0, 1 } }) end,
             ManaPerProc = function(T, v, c) return T.breakpoints(20, 4, { { 7, 6, 0 }, { 11, 15, 0 }, { 16, 20, 0 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["syndra.passive.tip"],
     },
     -- Dark Sphere: a sphere forms at the point after 0.6 s and stays 6 s (SY.darkSphere, SY.formTick)
     Q = {
@@ -353,7 +353,7 @@ local kit = T.define("syndra", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) SY.darkSphere(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["syndra.Q.tip"],
     },
     -- Force of Will: grab a sphere or an enemy, recast to throw it (SY.grab, SY.throw); the cooldown starts on the throw
     W = {
@@ -377,7 +377,7 @@ local kit = T.define("syndra", {
         end,
         fire = function(T, ctx) SY.grab(T, ctx) end,
         recast = function(T, rc, player, aim) return SY.throw(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["syndra.W.tip"],
     },
     -- Scatter the Weak: a cone that knocks enemies back and launches spheres to stun (SY.scatter, SY.sphereTick)
     E = {
@@ -393,7 +393,7 @@ local kit = T.define("syndra", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) SY.scatter(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["syndra.E.tip"],
     },
     -- Unleashed Power: every sphere at one enemy (SY.unleash); each rank also gives Dark Sphere 10 haste (hooks.haste)
     R = {
@@ -410,7 +410,7 @@ local kit = T.define("syndra", {
         },
         dmg = { calc = "DamageCalc", type = "magic" },
         fire = function(T, ctx) SY.unleash(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["syndra.R.tip"],
     },
     hooks = {
         keep = { "earned" },   -- saved with the run (main.lua S.packKit)

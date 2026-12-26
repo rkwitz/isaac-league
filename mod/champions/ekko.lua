@@ -203,7 +203,7 @@ local kit = T.define("ekko", {
             SpeedDuration = function(T, v, c) return T.breakpoints(2, 0, { { 6, 0, 0.5 }, { 11, 0, 0.5 } }) end,
         },
         pct = { BonusMS = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ekko.passive.tip"],
     },
     -- Timewinder: a device through everything (700 at 1650) that opens on a champion or at the end into a slowing
     -- field (EK.qTick), then flies back to him at 2300 hitting everything again
@@ -237,7 +237,7 @@ local kit = T.define("ekko", {
                     field = T.vfx("Ekko_Q_Aoe_Dilation", { pos = m.pos, dir = ctx.dir, track = sp.dv.ExpandDuration + 0.2 }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ekko.Q.tip"],
     },
     -- Parallel Convergence: passive missing-health damage on low targets (onAutoHit); the device lands 3 s later at
     -- the cursor (within 1600) as a 375 sphere for 1.5 s; walking into it detonates it (EK.wTick)
@@ -263,7 +263,7 @@ local kit = T.define("ekko", {
             p.w[#p.w + 1] = { at = to, rank = ctx.rank, wait = T.frames(wait), ind = T.vfx("Ekko_W_Indicator", { pos = to, track = wait }), launched = false,
                 from = player.Position, flight = T.frames(wait - EK.W_FLIGHT) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ekko.W.tip"],
     },
     -- Phase Dive: a 350 dash to the cursor; for BuffDuration s his next attack has +300 range, blinks him beside
     -- the target and deals TotalDamage more (attackAnim / onAutoHit)
@@ -295,7 +295,7 @@ local kit = T.define("ekko", {
                 T.resetAttack()
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ekko.E.tip"],
     },
     -- Chronobreak: stasis for 0.5 s, then he is back where he was 4 s ago (the afterimage), TotalDamage in AoERadius
     -- and TotalBaseHeal, +3% for each 1% of max Health lost in those 4 s
@@ -337,7 +337,7 @@ local kit = T.define("ekko", {
                 p.hist = {}
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ekko.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { res = {}, lock = {}, q = {}, w = {}, hist = {}, eBuff = 0 } end,

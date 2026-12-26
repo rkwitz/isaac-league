@@ -223,7 +223,7 @@ local kit = T.define("aurora", {
         },
         pct = { ProcDamage = true },
         text = function(T) local K = T.state(); return K and #K.p.spirits > 0 and tostring(#K.p.spirits) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurora.passive.tip"],
     },
     -- Twofold Hex: a bolt to 900 at 1600 through everyone: Damage, marked 3.5 s. Recast (0.1 s on, while anyone
     -- is marked), or when the marks run out: bolts come back from each of them (AU.qReturn).
@@ -268,7 +268,7 @@ local kit = T.define("aurora", {
             AU.qReturn(T, T.player())
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurora.Q.tip"],
     },
     -- Across the Veil: a 300 hop the way she aims (450 over a wall) at 350 + her move speed; landing, she's
     -- invisible InvisDuration (monsters lose her) and has Realm Hopper for 4 s: MoveSpeedBonus% move speed. A champion takedown within 3 s of hurting them resets the cooldown.
@@ -301,7 +301,7 @@ local kit = T.define("aurora", {
                 T.buff("hopper", { ms = T.val(sp.dv.MoveSpeedBonus, r) / 100, seconds = AU.HOPPER })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurora.W.tip"],
     },
     -- The Weirding: after 0.35 s a blast 825 long and 175 wide: DamageCalc, slowed 80% decaying over a second;
     -- she hops 250 back at 150 + 200% of her move speed
@@ -334,7 +334,7 @@ local kit = T.define("aurora", {
             local back = T.room():GetClampedPosition(player.Position - ctx.dir * T.lu(sp.dv.SelfKnockBackDistance), 10)
             T.dash(ctx, back, 150 + 2 * T.ms())
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurora.E.tip"],
     },
     -- Between Worlds: a leap the way she aims (25 to 250) in 0.4 s; landing, a pulse of 700: DamageCalc, slowed 30%
     -- for 2 s, and the rift opens there for AreaDuration with Realm Hopper (AU.riftTick). Recast after 1 s closes it.
@@ -365,7 +365,7 @@ local kit = T.define("aurora", {
             AU.riftClose(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurora.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = {}, spirits = {}, fought = {}, invis = 0 } end,

@@ -87,7 +87,7 @@ local kit = T.define("nocturne", {
         cd = function(T) return T.state().p.pCd or 0 end,
         cdTotal = function(T) return T.frames(D.passive.dv.Cooldown) end,
         ready = function(T) return (T.state().p.pCd or 0) <= 0 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nocturne.passive.tip"],
     },
     -- Duskbringer: a blade (1600, 120 wide) through everything for 1200, TotalDamage physical, leaving a dusk trail for
     -- 5 s; champions it hits trail one too. On a trail he is ghosted with MoveSpeed% speed and BonusTrailAD.
@@ -110,7 +110,7 @@ local kit = T.define("nocturne", {
             table.insert(T.state().p.trails, { m = m, from = pos, to = pos, laid = pos, rank = ctx.rank,
                                                left = T.frames(sp.dv.TrailDuration + sp.range / sp.speed) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nocturne.Q.tip"],
     },
     -- Shroud of Darkness: ActiveAS% attack speed always; the active is a 1.5 s barrier that blocks the next hit. If it
     -- blocks one, the attack speed doubles for 5 s.
@@ -129,7 +129,7 @@ local kit = T.define("nocturne", {
             T.vfx("Nocturne_W_Shield_cas_ground_01", { pos = ctx.player.Position })
             T.play("sfx_Nocturne_NocturneShroudofDarkness_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nocturne.W.tip"],
     },
     -- Unspeakable Horror: a tether to an enemy within 425 for 2 s, TotalDamage magic over it (every 0.5 s); if it
     -- isn't broken (465) the enemy is feared for CCDuration. He runs 90% faster toward feared enemies.
@@ -156,7 +156,7 @@ local kit = T.define("nocturne", {
             T.play("sfx_Nocturne_NocturneUnspeakableHorror_OnBuffActivate", 0.7)
             T.play("sfx_Nocturne_NocturneUnspeakableHorror_loop", 0.5)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nocturne.E.tip"],
     },
     -- Paranoia: the room goes dark for 6 s; recast in that time to launch himself (1800) at the enemy nearest the
     -- cursor for Damage physical. League marks only champions; here any enemy in the room.
@@ -214,7 +214,7 @@ local kit = T.define("nocturne", {
             end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nocturne.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, trails = {}, tracks = {}, feared = {}, wShield = 0, wDouble = 0 } end,

@@ -383,7 +383,7 @@ local kit = T.define("azir", {
             TowerDamage = function(T, v, c) return T.breakpoints(230, 0, { { 7, 15, 0 } }) + v("APRatio") * T.ap() end,
             BonusResists = function(T, v, c) return T.breakpoints(30, 0, { { 7, 5, 0 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["azir.passive.tip"],
     },
     -- Conquering Sands: every soldier dashes to the point (AZ.conquer, AZ.dashTick)
     Q = {
@@ -404,7 +404,7 @@ local kit = T.define("azir", {
         dmg = { calc = "TotalDamage", type = "magic" },
         canCast = function(T, ctx) return #AZ.soldiers(T) > 0 end,
         fire = function(T, ctx) AZ.conquer(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["azir.Q.tip"],
     },
     -- Arise!: a Sand Soldier at the point; two charges. His attacks near one become its stabs (hooks.launchAuto)
     W = {
@@ -423,7 +423,7 @@ local kit = T.define("azir", {
         },
         pct = { SecondaryTargetDamageMod = true },
         fire = function(T, ctx) AZ.arise(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["azir.W.tip"],
     },
     -- Shifting Sands: shield and dash to a soldier (AZ.shifting, AZ.eTick)
     E = {
@@ -443,7 +443,7 @@ local kit = T.define("azir", {
             return false
         end,
         fire = function(T, ctx) AZ.shifting(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["azir.E.tip"],
     },
     -- Emperor's Divide: a charging wall of soldiers that stays as terrain (AZ.divide, AZ.wallTick)
     R = {
@@ -458,7 +458,7 @@ local kit = T.define("azir", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) AZ.divide(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["azir.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { sol = {}, discCd = 0, roomCheck = 2 } end,

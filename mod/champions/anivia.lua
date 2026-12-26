@@ -182,10 +182,10 @@ local kit = T.define("anivia", {
             BonusResists = function(T, v, c) return T.breakpoints(-40, 0, { { 5, 0, 15 }, { 8, 0, 15 }, { 12, 0, 15 }, { 15, 0, 15 } }) end,
             BonusResistsTooltip = function(T, v, c) return (c("BonusResists")) * (-1) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["anivia.passive.tip"],
     },
     -- Flash Frost: an ice chunk to 1100 at 950 (110 either side) through everything: TotalPassthroughDamage, slowed
-    -- (Glacial Storm's SlowAmount) and Iced for 3 s. At the end of its range, or on the recast, it explodes (210):
+    -- (Glacial Storm's SlowAmount) and Iced for 3 s. At full range, or on the recast, it explodes (210):
     -- TotalExplosionDamage, stunned StunDuration.
     Q = {
         name = "Flash Frost", spell = "FlashFrost",
@@ -219,7 +219,7 @@ local kit = T.define("anivia", {
             if m then m.left = 0 end   -- it explodes where it is on its next step
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["anivia.Q.tip"],
     },
     -- Crystallize: WallChunks blocks of ice (100 each) spread WallWidth across her aim at a point within 1000, for
     -- WallDuration; enemies where it rises are pushed off (120 champions, 250 the rest). Bosses walk through.
@@ -230,7 +230,7 @@ local kit = T.define("anivia", {
         snd = { cast = "sfx_Anivia_Crystallize_OnCast", mis = false, hit = false },
         dv = { WallDuration = 5, WallWidth = { 300, 400, 500, 600, 700, 800, 900 }, WallChunks = { 3, 4, 5, 6, 7, 8, 9 }, ChampPushDistance = 120, NonChampPushDistance = 250, Effect1Amount = 5, Effect2Amount = { 400, 400, 500, 600, 700, 800, 900 } },
         fire = function(T, ctx) AN.wall(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["anivia.W.tip"],
     },
     -- Frostbite: a homing bolt at an enemy within 600 (1600): TotalDamage, doubled if it's Iced when it lands
     E = {
@@ -257,7 +257,7 @@ local kit = T.define("anivia", {
                     T.play(iced and "sfx_Anivia_Frostbite_hit_emp" or "sfx_Anivia_Frostbite_OnHit", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["anivia.E.tip"],
     },
     -- Glacial Storm: toggle at a point within 750 (AN.stormTick); ManaCostPerSecond while it lasts; it ends 1000
     -- from her, out of mana, or on the recast (not in its first MinCooldown second), with a last tick, and the
@@ -290,7 +290,7 @@ local kit = T.define("anivia", {
             AN.stormOff(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["anivia.R.tip"],
     },
     hooks = {
         keep = { "eggCd" },   -- saved with the run (main.lua S.packKit)

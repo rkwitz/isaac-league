@@ -169,7 +169,7 @@ local kit = T.define("milio", {
             BurnDamage = function(T, v, c) return T.byLevel(v("BaseDamageStart"), v("BaseDamageEnd")) + 0.2 * T.ap() end,
         },
         pct = { ADBurstRatio = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["milio.passive.tip"],
     },
     -- Ultra Mega Fire Kick: MI.kick, MI.fallTick
     Q = {
@@ -186,7 +186,7 @@ local kit = T.define("milio", {
         },
         pct = { SlowAmountPercent = true },
         fire = function(T, ctx) MI.kick(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["milio.Q.tip"],
     },
     -- Cozy Campfire: the fuemigo follows Milio (the only ally champion); heal, range and enchant in MI.tick
     W = {
@@ -212,7 +212,7 @@ local kit = T.define("milio", {
             T.play("sfx_Milio_MilioW_target_buffactivate", 0.6)
             MI.enchant(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["milio.W.tip"],
     },
     -- Warm Hugs: on himself; two charges, the shields and speed stack
     E = {
@@ -234,7 +234,7 @@ local kit = T.define("milio", {
             T.vfx(name == "Warm Hugs" and "Milio_E_ShieldBuf_Self" or "Milio_E_ShieldBuf_Stack", { model = true, track = sp.dv.MoveSpeedDuration })
             MI.enchant(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["milio.E.tip"],
     },
     -- Breath of Life: heals him; Isaac's monsters put no crowd control on him to cleanse, and tenacity has nothing to shorten
     R = {
@@ -257,7 +257,7 @@ local kit = T.define("milio", {
             T.heal(ctx.player, T.calc(sp, "HealCalc", ctx.rank))
             MI.enchant(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["milio.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { burns = {}, falls = {}, fired = 0 } end,

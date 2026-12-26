@@ -70,7 +70,7 @@ local kit = T.define("darius", {
             BleedDamagePerStack = function(T, v, c) return T.byLevel(13, 30) + 0.3 * T.bonusAd() end,
             NoxianMightBonusAD = function(T, v, c) return T.breakpoints(30, 5, { { 11, 10, 0 }, { 14, 25, 0 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["darius.passive.tip"],
         ready = function(T) return T.hasBuff("P") end,
     },
     -- Decimate: hefts the axe for 0.75 s (he can still move), then swings: the blade (205 to 460) deals BladeDamage
@@ -122,7 +122,7 @@ local kit = T.define("darius", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["darius.Q.tip"],
     },
     -- Crippling Strike: the next attack deals EmpoweredAttackDamage and slows 90% for 1 s; a kill refunds its mana and
     -- half its cooldown
@@ -153,7 +153,7 @@ local kit = T.define("darius", {
             T.vfxStop(K.p.wFx)
             K.p.wFx = T.vfx("Darius_W_weapon_01", { model = true, bone = "Buffbone_Glb_Weapon_1" })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["darius.W.tip"],
     },
     -- Apprehend: hooks everything in a 50° cone out to 535 towards him, a short knock-up and 40% slow for 1 s. (Its
     -- passive armor penetration: Isaac's monsters have no armor.) Bosses aren't pulled.
@@ -170,7 +170,7 @@ local kit = T.define("darius", {
             local to = ctx.player.Position + T.dirTo(ctx.player.Position, e.Position) * (ctx.player.Size + e.Size + 8)
             K_pull(T, e, to)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["darius.E.tip"],
     },
     -- Noxian Guillotine: leaps onto an enemy within 475 for Damage true damage, 20% more per Hemorrhage stack (at most
     -- double). A kill lets him cast it again within 20 s; from rank 3 a kill refreshes it completely.
@@ -202,7 +202,7 @@ local kit = T.define("darius", {
                 K.p.rMark = { e = GetPtrHash(e), frame = T.frame() }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["darius.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { bleed = {} } end,

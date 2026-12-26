@@ -58,7 +58,7 @@ local kit = T.define("hecarim", {
         calc = {
             BonusAD = function(T, v, c) return HE.ratio(T) * HE.bonusMs(T) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hecarim.passive.tip"],
     },
     -- Rampage: Damage physical within 375; a hit gives a stack (8 s, up to 3): each takes 0.75 s off the cooldown and
     -- adds RampageBonusDamagePerc% damage (League's 60% to minions skipped: Isaac's enemies count as monsters)
@@ -88,7 +88,7 @@ local kit = T.define("hecarim", {
             p.qLeft = T.frames(sp.dv.BuffDuration)
             if not p.qFx then p.qFx = T.vfx("Hecarim_Q_buf", { model = true, track = 1e6 }) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hecarim.Q.tip"],
     },
     -- Spirit of Dread: 4 s around him (525): TotalDamage magic over the duration (a tick every 0.5 s), ResistAmount
     -- armor and MR, and he heals 25% of all damage he deals to enemies inside (at most MinionHealCap from non-champions)
@@ -117,7 +117,7 @@ local kit = T.define("hecarim", {
             T.buff("W", { armor = res, mr = res, seconds = secs })
             T.play("sfx_Hecarim_HecarimW_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hecarim.W.tip"],
     },
     -- Devastating Charge: 4 s ghosted, 25% move speed rising to 65% over 2.5 s; his next attack (+50 to +250 range)
     -- lunges to the target for MinDamage to MaxDamage more, knocking it back 150-350 and stunning 0.25 s, all scaling
@@ -143,7 +143,7 @@ local kit = T.define("hecarim", {
             T.resetAttack()
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hecarim.E.tip"],
     },
     -- Onslaught of Shadows: he charges (1100) to a point 300-1000 away while 5 spectral riders sweep 1510 forward in an
     -- arrow (DamageDone magic, once per enemy; he deals none himself); landing fears within 300 for 0.75-1.5 s by distance
@@ -182,7 +182,7 @@ local kit = T.define("hecarim", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hecarim.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { qStacks = 0, qLeft = 0, msSeen = 0 } end,

@@ -253,7 +253,7 @@ local kit = T.define("yone", {
             CurrentCritDamage = function(T, v, c) return v("CritDamageMod") * (1 + T.critDamage()) end,
         },
         pct = { CurrentCritDamage = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yone.passive.tip"],
     },
     Q = {
         name = "Mortal Steel", spell = "YoneQ",
@@ -279,7 +279,7 @@ local kit = T.define("yone", {
             T.state().s.Q.cd = T.frames(4 * (1 - YO.asCut(T, dv.QAttackSpeedCDPercent, dv.QAttackSpeedCDMax)))
             if YO.p(T).qStacks >= YO.Q_STACKS then YO.q3(T, ctx) else YO.stab(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yone.Q.tip"],
     },
     W = {
         name = "Spirit Cleave", spell = "YoneW",
@@ -302,7 +302,7 @@ local kit = T.define("yone", {
             T.state().s.W.cd = T.frames(14 * (1 - YO.asCut(T, dv.WAttackSpeedCDPercent, dv.WAttackSpeedCDMax)))
             YO.cleave(T, ctx)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yone.W.tip"],
     },
     E = {
         name = "Soul Unbound", spell = "YoneE",
@@ -318,7 +318,7 @@ local kit = T.define("yone", {
             YO.spiritEnd(T, player)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yone.E.tip"],
     },
     R = {
         name = "Fate Sealed", spell = "YoneR",
@@ -333,7 +333,7 @@ local kit = T.define("yone", {
             TooltipDamage = function(T, v, c) return (c("Damage")) * (0.5) end,
         },
         fire = function(T, ctx) YO.seal(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yone.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { qStacks = 0, qLeft = 0, n = 0 } end,

@@ -330,7 +330,7 @@ local kit = T.define("yorick", {
             BonusAttackSpeed = function(T, v, c) return T.byLevel(0.08, 0.8) end,
         },
         pct = { AOEDamageModifier = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yorick.passive.tip"],
     },
     -- Last Rites: the next attack (5 s, 50 more range) hits harder and heals; a boss hit or a kill leaves a grave.
     -- Recast (Awakening) with 3+ graves within 1000 while it's up or cooling down: a walker from each.
@@ -379,7 +379,7 @@ local kit = T.define("yorick", {
             T.state().s.Q.recast = nil
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yorick.Q.tip"],
     },
     -- Dark Procession: after 0.75 s a ring of 18 spirits for 4 s that enemies can't cross (YK.ring / YK.ringTick)
     W = {
@@ -390,7 +390,7 @@ local kit = T.define("yorick", {
         vo = "vo_Yorick_YorickW_cast3D", voChance = 0.3,
         dv = { CircleDuration = 4, GhoulNumber = 18, Delay = 0.75, HPBonus = { 0, 0, 0, 1, 1, 2, 2 }, WallHealthTooltip = { 2, 2, 2, 3, 3, 4, 4 } },
         fire = function(T, ctx) YK.ring(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yorick.W.tip"],
     },
     -- Mourning Mist: a globule to the point; max-health damage, slow, the mark (YK.mist / YK.markTick)
     E = {
@@ -413,7 +413,7 @@ local kit = T.define("yorick", {
                 pierce = true, height = 80, vfx = "Yorick_E_mis", spec = {} })
             m.onEnd = function(T, c, pos) YK.mist(T, ctx, pos) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yorick.E.tip"],
     },
     -- Eulogy of the Isles: the Maiden of the Mist and RGhoulNumbers Mist Walkers (YK.maiden); after 10 s, recast frees her
     R = {
@@ -439,7 +439,7 @@ local kit = T.define("yorick", {
             T.state().s.R.recast = nil
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yorick.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { graves = {}, walkers = {}, pending = 0, later = {}, rings = {}, marks = {}, deaths = 0, q2cd = 0 } end,

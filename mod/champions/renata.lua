@@ -250,7 +250,7 @@ local kit = T.define("renata", {
             PercentAmpCalcSelf = function(T, v, c) return T.breakpoints(0.01, 0.0012, { { 6, 0.0013, 0 }, { 9, 0, 0.0013 } }) + v("APToPercentRatio") * T.ap() end,
         },
         pct = { PercentAmpCalc = true, PercentAmpCalcSelf = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renata.passive.tip"],
     },
     -- Handshake: roots the first enemy hit; recast throws it PullDistance past her toward the aim, hurting (and, if it
     -- is a champion, stunning) the enemies it hits on the way (RN.handshake / RN.fling)
@@ -266,7 +266,7 @@ local kit = T.define("renata", {
         },
         fire = function(T, ctx) RN.handshake(T, ctx) end,
         recast = function(T, rc, player, aim) return RN.fling(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renata.Q.tip"],
     },
     -- Bailout on herself: attack and move speed growing to double over the duration, takedowns refresh it; a lethal
     -- hit instead fills her health, which decays over 3 s unless a takedown sets it to TriumphPercent (RN.lethal)
@@ -286,7 +286,7 @@ local kit = T.define("renata", {
         },
         pct = { ASCalc = true, MSCalc = true, FinalASCalc = true, FinalMSCalc = true },
         fire = function(T, ctx) RN.bailout(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renata.W.tip"],
     },
     -- Loyalty Program: two canisters to the spot, damaging and slowing what they pass and land near; shields her
     E = {
@@ -301,7 +301,7 @@ local kit = T.define("renata", {
             ShieldCalc = function(T, v, c) return v("ShieldValue") + v("ShieldAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) RN.loyalty(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renata.E.tip"],
     },
     -- Hostile Takeover: a wide wave; enemies it reaches are Berserked (Isaac's charm: they turn on each other)
     R = {
@@ -312,7 +312,7 @@ local kit = T.define("renata", {
         vo = "vo_Renata_RenataR_cast3D", voChance = 0.8,
         dv = { BerserkDuration = { 0.75, 1.25, 1.75, 2.25, 2.75, 3.25, 3.75 }, BonusAttackSpeed = 1 },
         fire = function(T, ctx) RN.takeover(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renata.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

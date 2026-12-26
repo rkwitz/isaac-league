@@ -219,7 +219,7 @@ HW.SUB = {
                 onArrive = function(T, c, e) boom(T, c, e.Position) end })
             m.onEnd = boom
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text"],
     },
     -- Severing Bolt: lightning on a point within 1900 after 1 s, 225 around: Damage; alone or held in place, up to
     -- BonusDamageMult times as much by missing health (the extra capped at 300 on monsters)
@@ -258,7 +258,7 @@ HW.SUB = {
                 return true
             end)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_2"],
     },
     -- Molten Fissure: a path to 1200; 0.6 s on, 7 eruptions 0.2 s apart along it (Damage, each enemy once), each
     -- leaving lava for Duration: DamagePerSecond, slowed SlowPercent
@@ -289,7 +289,7 @@ HW.SUB = {
                 return n >= HW.QE_COUNT
             end)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_3"],
     },
     -- Fleeting Current: a current 1200 long and 300 wide for AreaDuration; inside it he's MoveSpeed faster
     WQ = {
@@ -323,7 +323,7 @@ HW.SUB = {
                 return j.age >= T.frames(sec)
             end)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_4"],
     },
     -- Pool of Reflection: a pool of 350 within 650 for 3 s; inside, a shield of half ShieldAmount that grows to it
     -- over 3 s (held while he stays, then 1 s more)
@@ -361,7 +361,7 @@ HW.SUB = {
                 return j.age >= T.frames(sp.dv.AreaDuration)
             end, { fx = T.vfx("Hwei_W_W_AoE", { pos = pos, track = sp.dv.AreaDuration }) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_5"],
     },
     -- Stirring Lights: his next 3 attacks or ability hits within 9 s deal OnHitDamage more and give back
     -- OnHitManaRestore (HW.light)
@@ -378,7 +378,7 @@ HW.SUB = {
             p.lightsFx = T.vfx("Hwei_W_E_Buff", { model = true, track = sp.dv.Duration })
             T.play("sfx_Hwei_HweiWEBuffCounter_OnBuffActivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_6"],
     },
     -- Grim Visage: a face to 1100 at 1300 into the first enemy: Damage, fleeing FleeDuration and slowed 70% (up to
     -- 99% the farther it flew) as long
@@ -408,7 +408,7 @@ HW.SUB = {
                 end })
             m.onEnd = function(T, c, pos) T.vfx("Hwei_E_Q_Mis_End", { pos = pos }) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_7"],
     },
     -- Gaze of the Abyss: an eye on a point within 900; after 0.65 s it stares (350) for up to 3 s, locks onto the
     -- nearest enemy (champions first) and 0.3 s later fires at them: Damage, rooted RootDuration
@@ -464,7 +464,7 @@ HW.SUB = {
                 return true
             end)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_8"],
     },
     -- Crushing Maw: jaws on a point within 800 that snap 0.6 s later (about 170 around): Damage, dragged to the
     -- middle (bosses hold), slowed SlowAmount% decaying over 1.25 s
@@ -498,7 +498,7 @@ HW.SUB = {
                 return true
             end)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.text_9"],
     },
 }
 -- Wash Brush: out of the mood, nothing spent
@@ -554,7 +554,7 @@ local kit = T.define("hwei", {
         calc = {
             TotalDamage = function(T, v, c) return T.byLevel(40, 285) + 0.35 * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.passive.tip"],
     },
     -- Subject: Disaster / Serenity / Torment: on press, into the mood (nothing spent); Q/W/E then paint its
     -- spells (HW.SUB) with this subject's cost, cooldown and rank, and R washes the brush
@@ -572,7 +572,7 @@ local kit = T.define("hwei", {
             Tooltip_QEDamagePerSecond = function(T, v, c) return v("Tooltip_QEBaseDPS") + 0.24 * T.ap() end,
         },
         fire = function(T, ctx) HW.setMood(T, "Q") end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.Q.tip"],
     },
     W = {
         name = "Subject: Serenity", spell = "HweiW",
@@ -587,7 +587,7 @@ local kit = T.define("hwei", {
         },
         pct = { Tooltip_WQMoveSpeed = true },
         fire = function(T, ctx) HW.setMood(T, "W") end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.W.tip"],
     },
     E = {
         name = "Subject: Torment", spell = "HweiE",
@@ -601,7 +601,7 @@ local kit = T.define("hwei", {
             Tooltip_EEDamage = function(T, v, c) return v("Tooltip_EEBaseDamage") + 0.65 * T.ap() end,
         },
         fire = function(T, ctx) HW.setMood(T, "E") end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.E.tip"],
     },
     -- Spiraling Despair: a globule to 1300 at 1400 into the first enemy: for 3 s an aura on them grows from 150 to
     -- 400, DamageOverTime a second and a Despair stack (10% slow each, up to 12) every 0.25 s; then (or when they
@@ -629,7 +629,7 @@ local kit = T.define("hwei", {
                     HW.despair(T, c.player, c, e)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["hwei.R.tip"],
     },
     hooks = {
         reset = function(T, K)

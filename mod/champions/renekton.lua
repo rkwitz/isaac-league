@@ -87,7 +87,7 @@ local kit = T.define("renekton", {
         name = "Reign of Anger",
         dv = { FuryPerAttack = 5, FuryIncreasePercent = 0.5, LowHealthPercentThreshold = 0.5, InCombatDuration = 12, FuryCost = 50 },
         ready = function(T) return (T.state().p.fury or 0) >= D.passive.dv.FuryCost end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renekton.passive.tip"],
     },
     -- Cull the Meek: a swing around him (400, 480 in Dominus): damage, healing per enemy (capped), Fury per enemy
     Q = {
@@ -131,7 +131,7 @@ local kit = T.define("renekton", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renekton.Q.tip"],
     },
     -- Ruthless Predator: his next attack within 6 s (+50 range, attack reset) strikes twice (empowered: three times)
     -- for HitDamage each with the Spell2 clip, stunning 0.75 s (1.5 s). Normal: Fury per strike, +10 on a champion.
@@ -170,7 +170,7 @@ local kit = T.define("renekton", {
             p.wFx = T.vfx(ctx.emp and "Renekton_W_Weapon_Hot_01" or "Renekton_W_Weapon_White_01", { model = true, track = D.W.empower.seconds })
             T.play("sfx_Renekton_RenektonPreExecute_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renekton.W.tip"],
     },
     -- Slice and Dice: a dash (450) through enemies (BasicDamage, Fury); a hit opens the recast for 4 s: Dice, which
     -- with 50 Fury deals EmpDamage instead (the armor shred has no Isaac stat). The cooldown starts after.
@@ -192,7 +192,7 @@ local kit = T.define("renekton", {
             RK.dash(T, ctx, true)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renekton.E.tip"],
     },
     -- Dominus: 15 s of HealthGain max health (healed too), 20% bigger, +25 range, a 375 aura dealing
     -- TotalDamagePerSecond magic in half-second ticks, 20 Fury at once and 5/s up to 75
@@ -228,7 +228,7 @@ local kit = T.define("renekton", {
             T.zone(ctx, player.Position, { radius = RK.R_RADIUS, seconds = sec, every = sp.dv.TickRate, follow = player,
                 spec = { dmg = function(T, rank) return T.calc(D.R, "TotalDamagePerSecond", rank) * D.R.dv.TickRate end, dmgType = "magic", snd = { hit = false } } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["renekton.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { fury = 0, combat = -9999 } end,

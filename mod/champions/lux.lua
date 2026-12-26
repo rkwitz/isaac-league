@@ -73,7 +73,7 @@ local kit = T.define("lux", {
         calc = {
             TotalDamage = function(T, v, c) return T.levelTable({ 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 }) + v("APRatio") * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lux.passive.tip"],
     },
     -- Light Binding: a ball of light (1300) that roots the first two enemies for 2 s and damages each
     Q = {
@@ -105,7 +105,7 @@ local kit = T.define("lux", {
             ctx.hits = {}
             m = T.launch(ctx, { range = sp.range, speed = sp.speed, width = sp.width, pierce = true, spec = spec })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lux.Q.tip"],
     },
     -- Prismatic Barrier: her wand flies 1175 and back, shielding her TotalShieldTT for 2.5 s on the way out and again
     -- when it returns
@@ -136,7 +136,7 @@ local kit = T.define("lux", {
                 back.done = shield
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lux.W.tip"],
     },
     -- Lucent Singularity: a light zone (radius 310) at a point within 1100 slows by SlowPercent for 5 s; it detonates
     -- then, or when she presses E again, for TotalDamageTT and a 1 s lingering slow
@@ -174,7 +174,7 @@ local kit = T.define("lux", {
             Detonate(T, nil, rc.zone)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lux.E.tip"],
     },
     -- Final Spark: after 1.375 s, a ray of light 3400 long and 190 wide; it detonates and re-applies Illumination.
     -- Kills of champions (Isaac's bosses and champion monsters) refund ResetPercent of its cooldown.
@@ -207,7 +207,7 @@ local kit = T.define("lux", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lux.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { marks = {}, rMark = {} } end,

@@ -261,7 +261,7 @@ local kit = T.define("ksante", {
             MaxHealthDamagePercent = function(T, v, c) return v("MaxHealthDamagePercentBase") + v("MaxHealthDamageResistRatio") * T.bonusArmor() + v("MaxHealthDamageResistRatio") * T.bonusMr() end,
         },
         pct = { PercentHealthDamage = true, MaxHealthDamagePercent = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ksante.passive.tip"],
     },
     -- Ntofo Strikes: cast time 0.45 -> 0.35 and cooldown 3.5 -> 2 with bonus armor + magic resist (to 120); All Out
     -- a third less cooldown and no slow (KS.thrust / KS.shockwave)
@@ -289,7 +289,7 @@ local kit = T.define("ksante", {
                 KS.thrust(T, ctx)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ksante.Q.tip"],
     },
     -- Path Maker: on press he braces (KS.wRelease on letting go, at 1 s, or when the channel ends)
     W = {
@@ -316,7 +316,7 @@ local kit = T.define("ksante", {
             T.channel{ key = "W", seconds = sp.dv.MaxDuration, lock = true, anim = ao and "spell2_loop_allout" or "spell2_loop", face = ctx.dir,
                 onEnd = function(T, ch, reason) if not reason then KS.wRelease(T, T.player()) end end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ksante.W.tip"],
     },
     -- Footwork: a dash to a point within 250 (400 All Out) at 550 + his move speed (1250 + All Out), and a
     -- TotalShield shield for 2 s. All Out: half the cooldown.
@@ -341,7 +341,7 @@ local kit = T.define("ksante", {
             T.play("sfx_KSante_KSanteEShield_OnBuffActivate", 0.7)
             T.dash(ctx, to, (p.ao and sp.dv.FreeTargetSpeedAO or sp.dv.FreeTargetSpeedBase) + T.ms())
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ksante.E.tip"],
     },
     -- All Out: on an enemy within 350, after 0.4 s (KS.tackle, then KS.allOut for 15 s; the cooldown starts after)
     R = {
@@ -354,7 +354,7 @@ local kit = T.define("ksante", {
             TotalDamageSlamDown = function(T, v, c) return v("SlamDownStrikeDamage") + 0.05 * T.bonusHp() end,
         },
         fire = function(T, ctx) KS.tackle(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ksante.R.tip"],
     },
     hooks = {
         reset = function(T, K)

@@ -211,7 +211,7 @@ local kit = T.define("yunara", {
             Calc_Damage_Amp = function(T, v, c) return 0.1 + 0.001 * T.ap() end,
         },
         pct = { Calc_Damage_Amp = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yunara.passive.tip"],
     },
     -- Cultivation of Spirit: Unleash from attacks (YU.gain / YU.stackTick); the active needs all 8 (YU.qOn, YU.spread)
     Q = {
@@ -235,11 +235,11 @@ local kit = T.define("yunara", {
             YU.p(T).stacks = 0
             YU.qOn(T, ctx.sp.dv.Buff_Duration)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yunara.Q.tip"],
     },
     -- Arc of Judgment (YU.bead, YU.lingerTick) or, transcendent, Arc of Ruin (YU.laser)
     W = {
-        name = "League's tooltip text (taken out of the history)", spell = "YunaraW",
+        name = LeagueText["yunara.W.name"], spell = "YunaraW",
         kind = "custom",
         cd = 10, cost = function(T, rank) return YU.p(T).r and 0 or 60 end, cast = 0.45, anim = "spell2", range = 1150, radius = 150, speed = 2150,
         snd = { cast = false, mis = false, hit = false },
@@ -260,7 +260,7 @@ local kit = T.define("yunara", {
             T.vo(r and "vo_Yunara_YunaraW2_cast3D" or "vo_Yunara_YunaraW_cast3D", 0.3)
             if r then YU.laser(T, ctx) else YU.bead(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yunara.W.tip"],
     },
     -- Kanmei's Steps (ghosted, move speed; YU.eTick) or, transcendent, Untouchable Shadow (a 225-450 dash, attack reset)
     E = {
@@ -300,7 +300,7 @@ local kit = T.define("yunara", {
                 onEnd = function() for _, f in pairs(fx) do T.vfxStop(f) end end })
             p.e = { left = T.frames(sec), rank = ctx.rank }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yunara.E.tip"],
     },
     -- Transcend One's Self: YU.rEnd, YU.swapCds, YU.specTick
     R = {
@@ -327,7 +327,7 @@ local kit = T.define("yunara", {
             YU.swapCds(T)
             YU.qOn(T, sec)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yunara.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, hold = 0, drain = 0, q = 0, lingers = {} } end,

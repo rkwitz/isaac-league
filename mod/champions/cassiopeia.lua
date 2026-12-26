@@ -63,7 +63,7 @@ local kit = T.define("cassiopeia", {
             PercentHasteMod = function(T, v, c) return T.breakpoints(0.05, 0.018, {  }) end,
         },
         pct = { PercentHasteMod = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["cassiopeia.passive.tip"],
     },
     -- Noxious Blast: 0.4 s after the cast a 200 blast at the point Poisons for 3 s, TooltipTotalDamage magic over 7
     -- ticks; hitting a champion gives ChampHitMSBonus speed fading over 3 s
@@ -102,7 +102,7 @@ local kit = T.define("cassiopeia", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["cassiopeia.Q.tip"],
     },
     -- Miasma: venom (3000 speed) to a point within 700 leaves a 180 cloud for 5 s: DamagePerSecond magic (ticks of
     -- 0.263 s), Poison that lingers 1 s, and a slow fading from SlowPercent over the cloud's life. (League lays it
@@ -149,7 +149,7 @@ local kit = T.define("cassiopeia", {
                     end end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["cassiopeia.W.tip"],
     },
     -- Twin Fang: a fang (2500 speed) at an enemy within 700: BasicDamage magic; a Poisoned target takes
     -- BonusPoisonedDamage more and she heals HealCalc. A kill gives the mana back.
@@ -183,7 +183,7 @@ local kit = T.define("cassiopeia", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["cassiopeia.E.tip"],
     },
     -- Petrifying Gaze: an 80 degree cone, 825: RDamage magic; those facing her (moving toward her, or standing) are
     -- Stunned 2 s, those moving away are slowed 40% fading over 2 s
@@ -219,7 +219,7 @@ local kit = T.define("cassiopeia", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["cassiopeia.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { poison = {}, dots = {}, later = {} } end,

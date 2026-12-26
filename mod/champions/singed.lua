@@ -29,7 +29,7 @@ local kit = T.define("singed", {
     passive = {
         name = "Noxious Slipstream",
         dv = { MSPercent = 0.25, MSDuration = 2, PerTargetCD = 8, TriggerArea = 225 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["singed.passive.tip"],
     },
     -- Poison Trail (toggle, 13 mana a second): clouds behind him for 3.25 s; enemies in them are poisoned for 2 s,
     -- DamagePerSecond in 4 ticks a second
@@ -58,7 +58,7 @@ local kit = T.define("singed", {
             K.s.Q.cd = T.frames(D.Q.dv.ToggleCooldown)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["singed.Q.tip"],
     },
     -- Mega Adhesive: a cask at a point within 1000 lands after 0.375 s, leaving glue (radius 265) for 3 s that slows
     -- by SlowPercent. (Grounding has no Isaac counterpart: monsters don't dash.)
@@ -84,7 +84,7 @@ local kit = T.define("singed", {
                     for _, e in ipairs(T.enemiesNear(z.pos, z.radius)) do T.slow(e, slow, 0.3) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["singed.W.tip"],
     },
     -- Fling: an enemy within 125 is thrown 420 over his shoulder for BaseDamage plus MaxHPDamage% of its max health
     -- (at most 300 to non-champions); landing in the glue roots it. Bosses take the damage but stay put.
@@ -114,9 +114,9 @@ local kit = T.define("singed", {
             T.knockUp(e, secs)
             K.p.fling = { e = e, from = e.Position, to = land, t = 0, total = T.frames(secs), root = T.calc(sp, "RootDuration", r) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["singed.E.tip"],
     },
-    -- Insanity Potion: 25 s of StatAmount ability power, armor, magic resist, move speed, health regen and mana regen.
+    -- Insanity Potion: 25 s of StatAmount AP, armor, MR, move speed, health and mana regen.
     -- (Its Grievous Wounds: Isaac's monsters don't heal.)
     R = {
         name = "Insanity Potion", spell = "InsanityPotion",
@@ -137,7 +137,7 @@ local kit = T.define("singed", {
                     T.play("sfx_Singed_InsanityPotion_OnBuffDeactivate", 0.8)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["singed.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { clouds = {}, poison = {}, draft = {} } end,

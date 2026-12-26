@@ -64,7 +64,7 @@ local kit = T.define("graves", {
         },
         pct = { CritDamageMult = true },
         text = function(T) local p = T.state().p; return p.reload and "R" or tostring(p.shells) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["graves.passive.tip"],
     },
     -- End of the Line: a powder round (800, 80 wide) through everything for TotalDamage; it lies at the end for
     -- Fuse s (TerrainCollisionDelay if it hit the room's edge), then blows up: TotalDetonationDamage to everyone near
@@ -115,7 +115,7 @@ local kit = T.define("graves", {
                 end }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["graves.Q.tip"],
     },
     -- Smoke Screen: a canister (1500/s) bursts within 950 for ImpactDamage magic and a SlowAmount% slow for SlowDuration
     -- in SmokeRadius; the cloud stays SmokeDuration s, and enemies in it can't see out (Isaac's confusion: they wander)
@@ -149,7 +149,7 @@ local kit = T.define("graves", {
                 T.play("sfx_Graves_GravesSmokeGrenadeBoom_loop", 0.5)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["graves.W.tip"],
     },
     -- Quickdraw: dashes toward the cursor (DashMinDistance..DashMaxDistance at DashSpeed), loads a shell, resets the
     -- attack and adds a True Grit stack (two toward an enemy champion: one within 1300 in the 180 degrees ahead)
@@ -180,7 +180,7 @@ local kit = T.define("graves", {
             T.play("sfx_Graves_GravesBasicAttackSpread_reload_set", 0.7)
             T.dash(ctx, to, sp.dv.DashSpeed, { onEnd = function() T.S.attackCooldown = 0 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["graves.E.tip"],
     },
     -- Collateral Damage: recoils RKnockbackDistance back; the shell (1100, 100 wide, 2100/s) deals Damage to everyone
     -- it passes and bursts on a champion or at its end into a 60 degree, 740 cone (from 150 behind) for FalloffDamage
@@ -223,7 +223,7 @@ local kit = T.define("graves", {
             T.playAction("graves_spell4_back", 1, dir, false)
             T.dash({ key = "R", sp = sp, rank = r, player = player, dir = dir }, T.room():GetClampedPosition(back, 20), sp.dv.RecoilSpeed, {})
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["graves.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { shells = 2, idle = 0, grit = 0, later = {} } end,

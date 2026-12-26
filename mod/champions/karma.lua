@@ -110,7 +110,7 @@ local kit = T.define("karma", {
         calc = {
             SpellMantraRefund = function(T, v, c) return KA.REFUND end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karma.passive.tip"],
     },
     -- Inner Flame: a missile (950 at 1700, 60 wide) that bursts on the first enemy in KA.Q_RADIUS; Mantra (Soulflare):
     -- 80 wide, RQImpactDamage more, and a field where it stops (an enemy or the end of its range)
@@ -140,7 +140,7 @@ local kit = T.define("karma", {
                 end })
             if mantra then m.onEnd = function(T, c, pos) KA.field(T, player, c, pos) end end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karma.Q.tip"],
     },
     -- Focused Resolve: a tether (League: champions and jungle monsters; here any enemy) that roots after TetherDuration
     -- s unless the enemy gets LeashBreakRange away; Mantra heals her RWHealAmount missing health at both ends
@@ -172,7 +172,7 @@ local kit = T.define("karma", {
             KA.refund(T, ctx, e)
             if mantra then KA.wHeal(T, player, 1) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karma.W.tip"],
     },
     -- Inspire: her own shield and Move Speed (League: an allied champion's, Karma included); Mantra (Defiance) adds
     -- REBonusShield, and the spill-over (REBonusShieldArea, REMoveSpeed) reaches her too, having no allies
@@ -207,7 +207,7 @@ local kit = T.define("karma", {
             T.vfx("Karma_E_Haste_Ground_Effect", { model = true, track = sp.dv.MoveSpeedDuration })
             T.buff("Inspire", { ms = ms, seconds = sp.dv.MoveSpeedDuration })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karma.E.tip"],
     },
     R = {
         name = "Mantra", spell = "KarmaMantra",
@@ -233,7 +233,7 @@ local kit = T.define("karma", {
             p.mFx = T.vfx("Karma_R_activate", { model = true, track = KA.MANTRA_SECS })
             p.mFx2 = T.vfx("Karma_R_activate_overhead", { model = true, bone = "FishTop_Spin", track = KA.MANTRA_SECS })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karma.R.tip"],
     },
     ranks = { maxR = 4, freeR = true },   -- League: Mantra starts at rank 1 and ranks up at 6, 11 and 16
     hooks = {

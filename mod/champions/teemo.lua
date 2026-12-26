@@ -71,7 +71,7 @@ local kit = T.define("teemo", {
             BonusAttackSpeed = function(T, v, c) return T.breakpoints(0.2, 0, { { 5, 0, 0.2 }, { 10, 0, 0.2 }, { 15, 0, 0.2 } }) end,
         },
         pct = { BonusAttackSpeed = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["teemo.passive.tip"],
     },
     -- Blinding Dart: a dart (2500) at an enemy within 680: damage and Blind. A blinded monster's hits (its body and
     -- its shots) miss him; twice as long on anything that isn't a champion (MinionMonsterDurationMod).
@@ -96,7 +96,7 @@ local kit = T.define("teemo", {
             p.blind[h] = { e = e, left = T.frames(secs), fx = T.vfx("Teemo_Q_debuf", { follow = e, height = T.midHeight(e), track = secs }) }
             T.play("sfx_Teemo_TeemoQ_buffactivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["teemo.Q.tip"],
     },
     -- Move Quick: passive move speed unless a champion (boss or champion monster) hurt him in the last 5 s; active,
     -- ActiveMoveSpeedBonus for 3 s that being hit doesn't take away
@@ -118,7 +118,7 @@ local kit = T.define("teemo", {
                 T.play("sfx_Teemo_TeemoW_OnBuffDeactivate", 0.6)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["teemo.W.tip"],
     },
     -- Toxic Shot (passive only): attacks deal ImpactCalculatedDamage more and poison for TickCalculatedDamage a
     -- second over 4 s
@@ -133,7 +133,7 @@ local kit = T.define("teemo", {
             TotalDotDamage = function(T, v, c) return c("TickCalculatedDamage") * v("PoisonDuration") end,
         },
         canCast = function() return false end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["teemo.E.tip"],
     },
     -- Noxious Trap: a mushroom tossed (1000) to a point (range by rank); one landing on another bounces on up to
     -- MaxBounceDistance. It arms in 1 s and stays for the room; an enemy within 160 sets it off: every enemy within
@@ -178,7 +178,7 @@ local kit = T.define("teemo", {
             end
             toss(player.Position, to, false)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["teemo.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { blind = {}, poison = {}, shrooms = {}, dots = {}, still = 0, champHit = -9999 } end,

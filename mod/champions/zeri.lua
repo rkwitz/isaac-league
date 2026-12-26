@@ -196,7 +196,7 @@ local kit = T.define("zeri", {
             Charge = function(T, v, c) local K = T.state(); return K and math.floor(K.p.charge) or 0 end,
         },
         pct = { PassiveMaxChargePercentHealth = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zeri.passive.tip"],
     },
     -- Burst Fire: her main weapon; its cooldown is her attack timer (T.attackSeconds), Attack Speed past
     -- AttackSpeedCap becoming AD (hooks.adBonus)
@@ -240,7 +240,7 @@ local kit = T.define("zeri", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zeri.Q.tip"],
     },
     -- Ultrashock Laser: ZE.wTick (the pulse) and ZE.laser
     W = {
@@ -269,7 +269,7 @@ local kit = T.define("zeri", {
             p.w[#p.w + 1] = { pos = player.Position, dir = ctx.dir, left = T.lu(ZE.W_RANGE), rank = ctx.rank,
                 fx = T.vfx("Zeri_W_InitialMissile", { pos = player.Position, dir = ctx.dir, height = 60, track = 1 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zeri.W.tip"],
     },
     E = {
         name = "Spark Surge", spell = "ZeriE",
@@ -300,7 +300,7 @@ local kit = T.define("zeri", {
                 T.play("sfx_Zeri_ZeriE_foley_land_hit", 0.6)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zeri.E.tip"],
     },
     -- Lightning Crash: a NovaRange nova; hitting an enemy (League: a champion; Isaac has few) powers her up for
     -- RDuration s, and Burst Fire becomes a faster shot that chains (ZE.qHit)
@@ -338,7 +338,7 @@ local kit = T.define("zeri", {
             p.rFx = T.vfx("Zeri_R_State", { model = true, track = 60 })
             p.rFx2 = p.rFx2 or T.vfx("Zeri_R_ElectroBoots", { model = true, track = 60 })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zeri.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { charge = 0, r = 0, e = 0, oc = 0, ocLeft = 0, w = {} } end,

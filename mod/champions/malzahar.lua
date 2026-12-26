@@ -222,7 +222,7 @@ local kit = T.define("malzahar", {
         calc = {
             ShieldCooldown = function(T, v, c) return T.breakpoints(30, 0, { { 6, 0, -6 }, { 11, 0, -6 }, { 16, 0, -6 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malzahar.passive.tip"],
     },
     -- Call of the Void: two portals across the aim point; 0.4 s later they fire at each other (MZ.portals)
     Q = {
@@ -237,7 +237,7 @@ local kit = T.define("malzahar", {
             TotalDamageTooltip = function(T, v, c) return v("BaseDamage") + 0.55 * T.ap() end,
         },
         fire = function(T, ctx) MZ.portals(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malzahar.Q.tip"],
     },
     -- Void Swarm: a Voidling plus one per stack (his other casts give stacks), 0.5 s apart (MZ.voidling)
     W = {
@@ -258,7 +258,7 @@ local kit = T.define("malzahar", {
                 p.later[#p.later + 1] = { left = (i - 1) * T.frames(ctx.sp.dv.SummonDelay) + 1, fn = function() MZ.voidling(T, ctx) end }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malzahar.W.tip"],
     },
     -- Malefic Visions: 4 s of damage; Q and R refresh it; spreads when the victim dies (MZ.visions / MZ.visTick)
     E = {
@@ -280,7 +280,7 @@ local kit = T.define("malzahar", {
             T.vfx("Malzahar_E_Cast_Beam", { pos = ctx.player.Position, target = t, height = 100, targetHeight = T.midHeight(t), track = 0.3 })
             MZ.visions(T, t, ctx.rank)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malzahar.E.tip"],
     },
     -- Nether Grasp: suppress (a stun) one enemy and channel up to 2.5 s, TotalDamageTooltip in 10 ticks; a Null Zone
     -- under it for PoolDuration (MZ.zoneTick)
@@ -323,7 +323,7 @@ local kit = T.define("malzahar", {
                     if t:Exists() then t:ClearEntityFlags(EntityFlag.FLAG_FREEZE) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malzahar.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { wStacks = 0, vis = {}, zones = {}, later = {}, silenced = {}, shieldCd = 0 }; MZ.shieldUp(T) end,

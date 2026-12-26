@@ -127,7 +127,7 @@ local kit = T.define("vi", {
         cd = function(T) return T.state().p.pCd or 0 end,
         cdTotal = function(T) return T.frames(T.calc(D.passive, "ShieldCooldown", 1)) end,
         ready = function(T) return (T.state().p.pCd or 0) <= 0 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vi.passive.tip"],
     },
     -- Vault Breaker: hold Q to charge (15% slower, up to 4 s, then it cancels for half the mana); release to dash 250 to
     -- 725 (over the first 1.25 s) for TotalDamage up to x2.5 physical to all in the way. She stops on a champion and
@@ -150,7 +150,7 @@ local kit = T.define("vi", {
             T.play("sfx_Vi_ViQVFX_OnBuffActivate", 0.6)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vi.Q.tip"],
     },
     -- Denting Blows: every third attack or Vault Breaker hit on the same enemy (stacks last 4 s) deals TotalDamageTooltip
     -- of its max health physical (300 cap on non-champions) and gives AttackSpeed% attack speed for 4 s. Armor
@@ -165,7 +165,7 @@ local kit = T.define("vi", {
         },
         pct = { TotalDamageTooltip = true },
         canCast = function() return false end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vi.W.tip"],
     },
     -- Relentless Force: two charges (recharge AmmoRechargeTime, 1 s between). Her next attack within 6 s (+50 range)
     -- deals TotalDamageTooltip physical to the target (in place of the attack's own) and to enemies in a cone behind it.
@@ -208,7 +208,7 @@ local kit = T.define("vi", {
             p.eFx2 = T.vfx("Vi_E_activate_hands_R", { model = true, track = 6 })
             T.play("sfx_Vi_ViE_OnBuffActivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vi.E.tip"],
     },
     -- Cease and Desist: she runs down an enemy within 800 (from 800 speed, faster as she goes), unstoppable; others in
     -- the way take Damage, are knocked aside 350 and stunned 0.75 s. At the target: a 1.3 s knock-up, Damage 0.75 s in.
@@ -261,7 +261,7 @@ local kit = T.define("vi", {
                         onEnd = function(T) p.grab = nil end })
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vi.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, dents = {} } end,

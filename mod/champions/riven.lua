@@ -90,7 +90,7 @@ local kit = T.define("riven", {
         },
         ready = function(T) return (T.state().p.charges or 0) > 0 end,
         text = function(T) local n = T.state().p.charges or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["riven.passive.tip"],
     },
     -- Broken Wings: three casts within 4 s of each other (0.3125 s apart): a 225 dash toward the cursor striking
     -- 150 around a point 100 ahead; the third leaps and slams 200 around her, knocking up 0.75 s. Each resets the
@@ -123,7 +123,7 @@ local kit = T.define("riven", {
             end
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["riven.Q.tip"],
     },
     -- Ki Burst: TotalDamage and a 0.75 s stun around her (300, 360 in Blade of the Exile)
     W = {
@@ -147,7 +147,7 @@ local kit = T.define("riven", {
                 if not e.isGrid then T.hit(ctx, e, 1, { dmg = ctx.sp.dmg, cc = { stun = ctx.sp.dv.StunDuration }, snd = ctx.sp.snd }) end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["riven.W.tip"],
     },
     -- Valor: dashes 250 toward the cursor (1450) and shields TotalShield for 1.5 s
     E = {
@@ -169,7 +169,7 @@ local kit = T.define("riven", {
             T.vfx("Riven_E_Shield", { model = true, track = sp.dv.ShieldDuration })
             T.play("sfx_Riven_RivenFeint_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["riven.E.tip"],
     },
     -- Blade of the Exile: 15 s of BonusAD (20% of her AD at cast), +75 attack range and bigger Broken Wings / Ki
     -- Burst. Recast after 0.5 s: Wind Slash, three 1100 slashes across 18 degrees (each enemy hit once) for
@@ -239,7 +239,7 @@ local kit = T.define("riven", {
             end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["riven.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { charges = 0, chargeLeft = 0 } end,

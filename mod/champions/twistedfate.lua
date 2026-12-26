@@ -83,7 +83,7 @@ local kit = T.define("twistedfate", {
     passive = {
         name = "Loaded Dice",
         dv = { GoldRatioMinCherry = 0.02, GoldRatioMaxCherry = 0.08, GameModeInteger = 1 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twistedfate.passive.tip"],
     },
     -- Wild Cards: three cards fanned 56 degrees, 1450 at 1000 (80 wide), through everything; an enemy takes one card
     Q = {
@@ -105,7 +105,7 @@ local kit = T.define("twistedfate", {
                     spec = { dmg = { calc = "TotalDamage", type = "magic" }, vfx = { hit = "TwistedFate_Q_Tar" } } })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twistedfate.Q.tip"],
     },
     -- Pick a Card: shuffles Blue, Red, Gold (a new card every 0.5 s, the first at random) for up to 6 s; recast (or the
     -- 6 s running out) locks the one showing into his next attack. Blue: damage and mana; Red: damage and a 2.5 s
@@ -128,7 +128,7 @@ local kit = T.define("twistedfate", {
             T.state().s.W.recast = { left = T.frames(ctx.sp.dv.ShuffleTime) + 2 }
         end,
         recast = function(T) TF.lock(); return true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twistedfate.W.tip"],
     },
     -- Stacked Deck (passive only): attack speed, and every 4th attack adds BonusDamage magic
     E = {
@@ -140,7 +140,7 @@ local kit = T.define("twistedfate", {
             BonusDamage = function(T, v, c) return v("Damage") + v("BonusADRatio") * T.bonusAd() + v("APRatio") * T.ap() end,
         },
         canCast = function() return false end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twistedfate.E.tip"],
     },
     -- Destiny: for RecastDuration he may recast (after 0.5 s) to Gate: a 1.5 s channel (no moving or attacking; shots at
     -- him are destroyed), then he blinks to the cursor anywhere in the room. (The map-wide sight has no use in Isaac.)
@@ -178,7 +178,7 @@ local kit = T.define("twistedfate", {
                 end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twistedfate.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { deck = 0 } end,

@@ -292,7 +292,7 @@ local kit = T.define("heimerdinger", {
     passive = {
         name = "Hextech Affinity",
         dv = { MovementSpeed = 0.2 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["heimerdinger.passive.tip"],
     },
     -- H-28G Evolution Turret: up to 3 stationary turrets (oldest goes), kits recharge; bolts, a charged beam, dormant
     -- 8 s after he's past DistanceToHeimer (HD.turret / HD.turretTick). Upgraded: the H-28Q Apex for 8 s.
@@ -323,7 +323,7 @@ local kit = T.define("heimerdinger", {
                 HD.turret(T, ctx, false)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["heimerdinger.Q.tip"],
     },
     -- Hextech Micro-Rockets: 5 rockets crossing at the aim point (HD.rockets); upgraded: 4 waves (Rocket Swarm)
     W = {
@@ -348,7 +348,7 @@ local kit = T.define("heimerdinger", {
             end
             HD.rockets(T, ctx, up)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["heimerdinger.W.tip"],
     },
     -- CH-2 Electron Storm Grenade: slow area, stun centre (HD.grenade); upgraded: CH-3X, three discharges
     E = {
@@ -370,7 +370,7 @@ local kit = T.define("heimerdinger", {
             end
             HD.grenade(T, ctx, up)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["heimerdinger.E.tip"],
     },
     -- UPGRADE!!!: the next Q, W or E is upgraded and free; recast to cancel (a 3 s cooldown, the bin's static one)
     R = {
@@ -406,7 +406,7 @@ local kit = T.define("heimerdinger", {
             T.state().s.R.cd = T.frames(3)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["heimerdinger.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { turrets = {}, later = {}, up = false } end,

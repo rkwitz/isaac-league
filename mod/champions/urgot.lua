@@ -212,7 +212,7 @@ local kit = T.define("urgot", {
             CastRange = function(T, v, c) return 700 end,
         },
         pct = { PercentHPRatio = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["urgot.passive.tip"],
     },
     -- Corrosive Charge: a canister to a point within 800 (0.2 s); 0.3 s later it bursts (210): TotalDamage, slowed
     -- SlowAmount for 1.25 s
@@ -241,7 +241,7 @@ local kit = T.define("urgot", {
                     if not e.isGrid and T.validTarget(e) then T.slow(e, T.val(sp.dv.SlowAmount, c.rank), sp.dv.SlowDuration) end
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["urgot.Q.tip"],
     },
     -- Purge: for Duration (for good at rank 5, a toggle) his chain gun fires WAttacksPerSecond shots a second at the
     -- nearest enemy within 490, a champion his other abilities marked (5 s) first: DamagePerShot each, setting off
@@ -269,7 +269,7 @@ local kit = T.define("urgot", {
             UR.endW(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["urgot.W.tip"],
     },
     -- Disdain: a charge (1200 + move speed) toward a point, 450 to 475 long; ETotalShieldHealth shield for 4 s.
     -- Enemies he runs through take EDamage and a 1 s stun; the first champion enemy (a boss or Isaac champion) stops
@@ -313,7 +313,7 @@ local kit = T.define("urgot", {
             end }
             T.dash(ctx, player.Position + ctx.dir * T.lu(len), sp.dv.BaseDashSpeed + T.ms(), { hitPath = true, width = sp.width, spec = spec })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["urgot.E.tip"],
     },
     -- Fear Beyond Death: a chem-drill (3200, 2500 long) impales the first enemy: RCalculatedDamage, and for 4 s it is
     -- slowed 1% per 1% missing health (75% at most). Below 25% health he can recast: it is suppressed, reeled in over
@@ -358,7 +358,7 @@ local kit = T.define("urgot", {
             T.channel({ key = "R", seconds = sp.dv.RChannelTimeReel, anim = "urgot_channel", lock = true })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["urgot.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { legs = { 0, 0, 0, 0, 0, 0 }, throws = {} } end,

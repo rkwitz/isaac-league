@@ -304,7 +304,7 @@ local kit = T.define("sylas", {
             PassiveAoEDamage = function(T, v, c) return 0.4 * SL.AD() + 0.2 * T.ap() end,
         },
         text = function(T) local n = SL.p(T).charges; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sylas.passive.tip"],
     },
     -- Chain Lash: SL.lash
     Q = {
@@ -321,7 +321,7 @@ local kit = T.define("sylas", {
         pct = { SlowAmountCalc = true },
         dmg = { calc = "Damage", type = "magic" },
         fire = function(T, ctx) SL.lash(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sylas.Q.tip"],
     },
     -- Kingslayer: SL.kingslayer
     W = {
@@ -337,7 +337,7 @@ local kit = T.define("sylas", {
         },
         dmg = { calc = "MinDamage", type = "magic" },
         fire = function(T, ctx) SL.kingslayer(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sylas.W.tip"],
     },
     -- Abscond / Abduct: SL.abscond, the recast SL.abduct
     E = {
@@ -352,7 +352,7 @@ local kit = T.define("sylas", {
         dmg = { calc = "Damage", type = "magic" },
         fire = function(T, ctx) SL.abscond(T, ctx) end,
         recast = function(T, rc, player, aim) return SL.abduct(T, rc, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sylas.E.tip"],
     },
     -- Hijack: SL.hijack / SL.steal; the stolen ultimate takes this slot (SL.stolenCast, SL.release)
     R = {
@@ -366,7 +366,7 @@ local kit = T.define("sylas", {
         },
         canCast = function(T, ctx) return ctx.target ~= nil and not ctx.target.isGrid and not SL.locked(T, ctx.target) end,
         fire = function(T, ctx) SL.hijack(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sylas.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {}; if SL.HIJACK then D.R = SL.HIJACK end end,

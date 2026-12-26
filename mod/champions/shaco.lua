@@ -284,7 +284,7 @@ local kit = T.define("shaco", {
             ShivDamage = function(T, v, c) return T.byLevel(15, 50) + 0.1 * T.ap() end,
             ShivDamageExecute = function(T, v, c) return (c("ShivDamage")) * (v("ShivExecuteDamagePercent")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shaco.passive.tip"],
     },
     -- Deceive: invisible, a blink, and a stronger next attack (a crit from behind) (SC.deceive)
     Q = {
@@ -299,7 +299,7 @@ local kit = T.define("shaco", {
         },
         pct = { QCritDamageMod = true },
         fire = function(T, ctx) SC.deceive(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shaco.Q.tip"],
     },
     -- Jack In The Box: a trap that arms, springs, fears and shoots (SC.jack / SC.box)
     W = {
@@ -314,7 +314,7 @@ local kit = T.define("shaco", {
             TrapDuration = function(T, v, c) return v("BoxDuration") + 0.1 * T.ap() end,
         },
         fire = function(T, ctx) SC.jack(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shaco.W.tip"],
     },
     -- Two-Shiv Poison: attacks slow while it is ready; the shiv damages (more under 30%) and slows (SC.shiv)
     E = {
@@ -329,7 +329,7 @@ local kit = T.define("shaco", {
             TotalExecuteDamage = function(T, v, c) return (c("TotalDamage")) * (v("ExecuteDamagePercent")) end,
         },
         fire = function(T, ctx) SC.shiv(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shaco.E.tip"],
     },
     -- Hallucinate: a clone that fights 18 s (recast: send it to the cursor), then explodes into mini boxes
     R = {
@@ -345,7 +345,7 @@ local kit = T.define("shaco", {
         },
         fire = function(T, ctx) SC.hallucinate(T, ctx) end,
         recast = function(T, rc, player, aim) return SC.order(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shaco.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stabCd = {}, invis = 0 } end,

@@ -135,7 +135,7 @@ local kit = T.define("poppy", {
         ready = function(T) return PP.ready() end,
         cd = function(T) return T.state().p.pCd end,
         cdTotal = function(T) return T.frames(T.calc(D.passive, "ActualCooldown", 1)) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["poppy.passive.tip"],
     },
     -- Hammer Shock: a 430 x 100 strip ahead takes BaseDamage plus HealthDamagePercent% of max health (that part capped
     -- at MaxHealthDamageToNonHeroes off champions), is Slowed by MoveSpeedMod while in it, and after
@@ -176,7 +176,7 @@ local kit = T.define("poppy", {
             T.vfx("Poppy_Q_warning_blue", { pos = mid, dir = dir, track = sp.dv.DelayBetweenTwoHits })
             p.qZones[#p.qZones + 1] = { from = from, dir = dir, left = T.frames(sp.dv.DelayBetweenTwoHits), rank = r, fx = fx, smash = smash }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["poppy.Q.tip"],
     },
     -- Steadfast Presence. Passive: PassiveResistPercent more armor and magic resist (doubled under
     -- PassiveEmpoweredHealthPercent health). Active: Haste% speed and, for Duration s, a 400 field: an enemy that dashes
@@ -201,7 +201,7 @@ local kit = T.define("poppy", {
             p.wZone = { left = T.frames(sp.dv.Duration), rank = ctx.rank, hit = {}, fx = T.vfx("Poppy_W_Zone", { follow = ctx.player, track = sp.dv.Duration }) }
             T.play("sfx_Poppy_PoppyWZone_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["poppy.W.tip"],
     },
     -- Heroic Charge: dashes (1800/s) at an enemy within 475 for TackleDamage and carries it up to
     -- MaxEnemyPushbackDistance; if it meets a wall (the room's edge or a rock) it's Stunned for StunDuration and takes
@@ -229,7 +229,7 @@ local kit = T.define("poppy", {
                 p.carry = { e = e, dir = dir, left = T.lu(sp.dv.MaxEnemyPushbackDistance), rank = r, boss = T.isChampion(e) and e:IsBoss() }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["poppy.E.tip"],
     },
     -- Keeper's Verdict: press to charge (up to ChannelMaxDuration s, SelfSlow% slower), let go to swing (PP.rRelease);
     -- held to the end, it's cancelled onto a CancelCDRefund s cooldown
@@ -252,7 +252,7 @@ local kit = T.define("poppy", {
             T.play("sfx_Poppy_PoppyR_chargeup", 0.8)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["poppy.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, qZones = {}, wRes = { armor = 0, mr = 0 }, wTick = 0 } end,

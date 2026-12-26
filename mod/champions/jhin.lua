@@ -218,7 +218,7 @@ local kit = T.define("jhin", {
             CritMoveSpeedPercent = function(T, v, c) return 0.14 + v("CritMoveSpeedPercentASRatio") * T.bonusAs() end,
         },
         pct = { FourthShotExecutePercent = true, TotalADPercent = true, CritMoveSpeedPercent = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jhin.passive.tip"],
     },
     -- Dancing Grenade: at an enemy within 550 (1800), then up to 3 bounces to the nearest enemy within 450 not yet hit
     Q = {
@@ -241,7 +241,7 @@ local kit = T.define("jhin", {
             T.launch(ctx, { target = e, speed = 1800, vfx = "Jhin_Q_mis", height = 70,
                 onArrive = function(T, c, t) JH.qHit(T, c, t, 1) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jhin.Q.tip"],
     },
     -- Deadly Flourish: after 0.75 s a shot 2520 long (40 wide) that stops on the first champion and goes through the
     -- rest (MinionMod of the damage); an enemy he has Caught Out is rooted and he gets the crit speed burst
@@ -284,7 +284,7 @@ local kit = T.define("jhin", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jhin.W.tip"],
     },
     -- Captive Audience: 2 charges; a Lotus Trap thrown within 750 (JH.trap); champions he kills leave one that blooms
     E = {
@@ -305,7 +305,7 @@ local kit = T.define("jhin", {
             local m = T.launch(ctx, { dir = T.dirTo(player.Position, to), range = dist, speed = JH.E_SPEED, width = 1, vfx = "Jhin_E_Trap_Cas", height = 60, pierce = true, spec = {} })
             m.onEnd = function(T, c, at) JH.trap(T, at, rank) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jhin.E.tip"],
     },
     -- Curtain Call: after a 1 s set-up he channels up to 10 s; each R press (1 s apart) fires a shot (JH.rShot), the
     -- 4th ends it; moving cancels it
@@ -341,7 +341,7 @@ local kit = T.define("jhin", {
                     T.playAction("jhin_spell4_to_run", 1, nil, true)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jhin.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { ammo = 4, reload = 0, idle = 0, marks = {}, traps = {} } end,

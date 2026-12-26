@@ -116,7 +116,7 @@ local kit = T.define("volibear", {
         },
         pct = { AttackSpeedCalc = true },
         text = function(T) local n = T.state().p.stacks or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["volibear.passive.tip"],
     },
     -- Thundering Smash: 4 s of MinSpeed move speed (MaxSpeed while heading at an enemy); his next attack (+25 range,
     -- an attack reset) carries him to the target for CalculatedDamage in all and a 1 s stun
@@ -142,7 +142,7 @@ local kit = T.define("volibear", {
             T.resetAttack()
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["volibear.Q.tip"],
     },
     -- Frenzied Maul: bites an enemy within 325 for TotalDamage (counts as an attack hit for his passive), marking it
     -- 8 s; on a marked target EmpoweredDamage instead, and he heals BaseHeal + HealPercent of missing health (half
@@ -182,7 +182,7 @@ local kit = T.define("volibear", {
                 p.marks[h] = { e = e, left = T.frames(sp.dv.MarkDuration), fx = T.vfx("Volibear_W_Marked", { follow = e, height = T.midHeight(e), track = sp.dv.MarkDuration }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["volibear.W.tip"],
     },
     -- Sky Splitter: a bolt strikes a point within 1200 after 2 s: CalculatedDamage + PercentDamage max health magic
     -- within 325 (MonsterDamageCap to non-champions) and a 40% slow for 2 s; if he stands in it, a ShieldValue shield 3 s
@@ -208,7 +208,7 @@ local kit = T.define("volibear", {
             table.insert(T.state().p.bolts, { ctx = ctx, pos = pos, left = T.frames(VB.E_DELAY),
                 fx = T.vfx("Volibear_E_AOE_Warning", { pos = pos, track = VB.E_DELAY }) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["volibear.E.tip"],
     },
     -- Stormbringer: leaps to a point within 700, landing after 1 s: SweetSpotDamage physical within 300 and a 50% slow
     -- within 550 for 1 s; for 12 s he has HealthAmount more health, +50 range and is 35% bigger (towers: none here)
@@ -262,7 +262,7 @@ local kit = T.define("volibear", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["volibear.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0, marks = {}, bolts = {} } end,

@@ -37,11 +37,11 @@ local function tier(t) local l = T.level and T.level() or 1; return l >= 11 and 
 local MINI = {}
 local MEGA = {
     Q = { name = "Boulder Toss", spell = "GnarBigQ", cast = 0.5, kind = "line", range = GN.BQ_RANGE, width = GN.BQ_WIDTH,
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["gnar.Q.tip"] },
     W = { name = "Wallop", spell = "GnarBigW", cast = GN.W_CAST, kind = "line", range = 550, width = 80,   -- GnarBigW mLineWidth
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["gnar.W.tip"] },
     E = { name = "Crunch", spell = "GnarBigE", cast = 0.25, kind = "circle", range = 675, radius = 375,
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["gnar.E.tip"] },
 }
 local FIELDS = { "name", "spell", "cast", "kind", "range", "width", "radius", "tip", "anim" }
 function GN.setSpells(T, mega)
@@ -458,7 +458,7 @@ local kit = T.define("gnar", {
             TotalMegaGnarAD = function(T, v, c) return T.byLevel(6, 48.5) end,
         },
         pct = { TotalAS = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gnar.passive.tip"],
     },
     -- Boomerang Throw (Mini) / Boulder Toss (Mega): GN.boomerang, GN.boulder
     Q = {
@@ -475,7 +475,7 @@ local kit = T.define("gnar", {
             GN.cast(T)
             if GN.megaSpells(T) then GN.boulder(T, ctx) else GN.boomerang(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gnar.Q.tip_2"],
     },
     -- Hyper (Mini, passive: GN.hyper) / Wallop (Mega): GN.wallop
     W = {
@@ -491,7 +491,7 @@ local kit = T.define("gnar", {
         },
         canCast = function(T) return GN.megaSpells(T) end,   -- Hyper is passive
         fire = function(T, ctx) GN.cast(T); GN.wallop(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gnar.W.tip_2"],
     },
     -- Hop (Mini) / Crunch (Mega): GN.leap
     E = {
@@ -505,7 +505,7 @@ local kit = T.define("gnar", {
             MegaTotalDamage = function(T, v, c) return v("MegaDamage") + v("MegaTotalDamageHPRatio") * T.maxHp() end,
         },
         fire = function(T, ctx) GN.cast(T); GN.leap(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gnar.E.tip_2"],
     },
     -- GNAR! (Mega only; Mini's rank raises Hyper's speed): GN.gnar
     R = {
@@ -520,7 +520,7 @@ local kit = T.define("gnar", {
         },
         canCast = function(T) return GN.megaSpells(T) end,
         fire = function(T, ctx) GN.cast(T); GN.gnar(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gnar.R.tip"],
     },
     hooks = {
         reset = function(T, K)

@@ -435,7 +435,7 @@ local kit = T.define("akshan", {
             PassiveCooldown = function(T, v, c) return T.breakpoints(16, 0, { { 6, 0, -4 }, { 11, 0, -4 }, { 16, 0, -4 } }) end,
             ASModdedMS = function(T, v, c) return (c("MS")) * ((1 + 1 * T.bonusAs())) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akshan.passive.tip"],
     },
     Q = {
         name = "Avengerang", spell = "AkshanQ",
@@ -458,7 +458,7 @@ local kit = T.define("akshan", {
                 speedOut = T.perFrame(AK.Q_OUT), speedBack = T.perFrame(AK.Q_BACK),
                 fx = T.vfx("Akshan_Q_mis", { pos = player.Position, dir = ctx.dir, height = 60, track = 1 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akshan.Q.tip"],
     },
     -- Going Rogue: a toggle (AK.rogue / AK.rogueTick); no allies in Isaac, so no Scoundrels from their deaths or revives
     W = {
@@ -513,7 +513,7 @@ local kit = T.define("akshan", {
             T.playAction("akshan_spell3_roll", 1, T.dirTo(player.Position, aim), true)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akshan.E.tip"],
     },
     R = {
         name = "Comeuppance", spell = "AkshanR",
@@ -533,7 +533,7 @@ local kit = T.define("akshan", {
             AK.rFire(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akshan.R.tip"],
     },
     hooks = {
         reset = function(T, K)

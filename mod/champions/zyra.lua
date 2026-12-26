@@ -213,7 +213,7 @@ local kit = T.define("zyra", {
             PlantDamage = function(T, v, c) return T.byLevel(15, 75) + v("APRatio") * T.ap() end,
             monstermod = function(T, v, c) return T.byLevel(50, 100) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zyra.passive.tip"],
     },
     -- Deadly Spines: spines across the aim point after 0.625 s; seeds in them become Thorn Spitters
     Q = {
@@ -247,7 +247,7 @@ local kit = T.define("zyra", {
                 ZY.grow(T, function(pos) return ZY.segDist(pos, a, b) <= T.lu(sp.radius / 2 + ZY.Q_SEED) end, "Q")
             end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zyra.Q.tip"],
     },
     -- Rampant Growth: a seed where she aims, 2 charges; kills speed the recharge
     W = {
@@ -263,7 +263,7 @@ local kit = T.define("zyra", {
             T.play("sfx_Zyra_ZyraW_OnBuffActivate", 0.6)
             ZY.seed(T, ctx.point, ctx.sp.dv.SeedDuration, true)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zyra.W.tip"],
     },
     -- Grasping Roots: vines along the cast direction root and damage; seeds near them become Vine Lashers
     E = {
@@ -306,7 +306,7 @@ local kit = T.define("zyra", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zyra.E.tip"],
     },
     -- Stranglethorns: a thicket that damages, enrages her plants in it (10 s, a two-shot flurry, duration reset), and
     -- knocks up after 2 s
@@ -347,7 +347,7 @@ local kit = T.define("zyra", {
                 end
             end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zyra.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { seeds = {}, plants = {}, later = {}, thickets = {}, firstPlant = {}, lash = {}, seedT = 0, seedN = 0 } end,

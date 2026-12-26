@@ -239,7 +239,7 @@ local kit = T.define("gwen", {
             ["{540bce84}"] = function(T, v, c) return 1 + 0.006 * T.ap() end,
         },
         pct = { HealingPercent = true, PercentHealth1000Cuts = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gwen.passive.tip"],
     },
     -- Snip Snip!: GW.qStart (a 0.5 s locked channel of snips)
     Q = {
@@ -256,7 +256,7 @@ local kit = T.define("gwen", {
             Stacks = function(T, v, c) local K = T.state(); return K and K.p.stacks or 0 end,
         },
         fire = function(T, ctx) GW.qStart(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gwen.Q.tip"],
     },
     W = {
         name = "Hallowed Mist", spell = "GwenW",
@@ -283,7 +283,7 @@ local kit = T.define("gwen", {
             if not m or m.t < T.frames(D.W.dv.RecastDelay) then return false end
             return GW.callMist(T, player)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gwen.W.tip"],
     },
     E = {
         name = "Skip 'n Slash", spell = "GwenE",
@@ -308,7 +308,7 @@ local kit = T.define("gwen", {
                 fx = T.vfx("Gwen_E_ATKSPD_Buff", { model = true, track = sp.dv.BuffDuration }) }
             T.play("sfx_Gwen_GwenE2_buffactivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gwen.E.tip"],
     },
     -- Needlework: GW.needles; recasts (GW.rTick) aim where the cursor was when R was pressed
     R = {
@@ -354,7 +354,7 @@ local kit = T.define("gwen", {
             if r.casts >= 3 then rc.left = T.frames(GW.R_RECAST_CAST) + 2 end
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gwen.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0, rHit = {} } end,

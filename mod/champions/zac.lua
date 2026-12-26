@@ -279,7 +279,7 @@ local kit = T.define("zac", {
             TotalHeal = function(T, v, c) return (c("HealPercent")) * (1 * T.maxHp()) end,
         },
         pct = { HealPercent = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zac.passive.tip"],
     },
     -- Stretching Strikes: ZA.qGrab, the second strike on his next attack (ZA.qSecond), the slam in ZA.qTick
     Q = {
@@ -299,7 +299,7 @@ local kit = T.define("zac", {
             local m = T.launch(ctx, { dir = ctx.dir, range = ZA.Q_RANGE, speed = ZA.Q_SPEED, width = ZA.Q_W, height = 50, vfx = "Zac_Q_Mis",
                 onArrive = function(T, c, t) if not t.isGrid and T.validTarget(t) then ZA.qGrab(T, c, t) end end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zac.Q.tip"],
     },
     -- Unstable Matter
     W = {
@@ -329,7 +329,7 @@ local kit = T.define("zac", {
             end
             if any then ZA.chunk(T, player, any.Position) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zac.W.tip"],
     },
     -- Elastic Slingshot: the charge (a locked channel), released by the recast (ZA.fling)
     E = {
@@ -366,7 +366,7 @@ local kit = T.define("zac", {
                     T.H.hp = math.min(T.maxHp(player), T.H.hp / (1 - D.E.dv.HPCost * 0.5))
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zac.E.tip"],
     },
     -- Let's Bounce!: ZA.bounce, ZA.rTick
     R = {
@@ -389,7 +389,7 @@ local kit = T.define("zac", {
             ZA.qEnd(T)
             p.r = { rank = ctx.rank, t = 0, n = 0, hit = {}, fx = T.vfx("Zac_R_Bubble", { model = true }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zac.R.tip"],
     },
     hooks = {
         keep = { "reviveCd" },   -- saved with the run (main.lua S.packKit)

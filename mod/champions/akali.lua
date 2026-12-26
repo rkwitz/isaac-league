@@ -180,7 +180,7 @@ local kit = T.define("akali", {
             end,
         },
         pct = { PassiveSpeedBonus = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akali.passive.tip"],
     },
     -- Five Point Strike: kunai in a 500 cone (350 wide at the tip): Damage to everyone in it; the tip slows 50% 0.5 s
     Q = {
@@ -214,7 +214,7 @@ local kit = T.define("akali", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akali.Q.tip"],
     },
     -- Twilight Shroud: 100 energy back and +100 max energy while a shroud stands; MovementSpeed% decaying over 2 s;
     -- a smoke 250 ahead spreading from 350 to 1175 over 5 s, lasting BaseDuration: inside it she is invisible
@@ -235,7 +235,7 @@ local kit = T.define("akali", {
             T.buff("W", { ms = T.val(sp.dv.MovementSpeed, ctx.rank) / 100, seconds = sp.dv.MovementSpeedDuration, decay = true })
             p.revealed = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akali.W.tip"],
     },
     -- Shuriken Flip: she flips 400 back and throws a shuriken (825, 1800): E1Damage to the first enemy, marking it
     -- (or the last smoke it crossed) for 3 s. Recast: she dashes to the mark, E2DamageCalc to a marked enemy
@@ -306,7 +306,7 @@ local kit = T.define("akali", {
             end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akali.E.tip"],
     },
     -- Perfect Execution: she vaults at an enemy within 675 (1500): 750 on, at least 150 past it (900 at most),
     -- Cast1Damage to everyone on the path. Recast from 2.5 s to 10 s: an 800 thrust (3000) dealing Cast2DamageMin,
@@ -361,7 +361,7 @@ local kit = T.define("akali", {
                 onEnd = function(T) T.vfxStop(trail) end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["akali.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { smokes = {}, revealed = 0 } end,

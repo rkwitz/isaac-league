@@ -57,7 +57,7 @@ local kit = T.define("gragas", {
         ready = function(T) return T.state().p.pCd <= 0 end,
         cd = function(T) return T.state().p.pCd end,
         cdTotal = function(T) return T.frames(T.calc(D.passive, "HealCooldown", 1)) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gragas.passive.tip"],
     },
     -- Barrel Roll: rolls a cask (1000/s) to a spot within 850; it ferments there up to BarrelMaxDuration s and goes off
     -- on the recast or at the end (GG.boom, 250 around it). The cooldown starts when it goes off.
@@ -82,7 +82,7 @@ local kit = T.define("gragas", {
             m.onEnd = function() end
         end,
         recast = function(T, rc, player) GG.boom(player); return true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gragas.Q.tip"],
     },
     -- Drunken Rage: drinks for 0.75 s (he can walk, not attack or cast), takes DamageReduction less damage for
     -- DefenseDuration s; his next attack within AttackDuration s (+AttackRangeBuff range) adds TotalDamage plus
@@ -109,7 +109,7 @@ local kit = T.define("gragas", {
             p.wNext = nil
             p.wRank = ctx.rank
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gragas.W.tip"],
     },
     -- Body Slam: charges (910/s) up to 600 toward the cursor and stops on the first enemy: everyone within HitboxArea
     -- takes TotalDamage magic and a StunDuration knock-up, and the cooldown drops by CooldownRefund
@@ -147,7 +147,7 @@ local kit = T.define("gragas", {
                 st.cd = math.floor(st.cd * (1 - sp.dv.CooldownRefund))
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gragas.E.tip"],
     },
     -- Explosive Cask: a cask lobbed within 1050 lands in 0.5 s: DamageDone magic within 350 and everyone in it is
     -- knocked KnockbackDistance away from the middle
@@ -174,7 +174,7 @@ local kit = T.define("gragas", {
                 end
             end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gragas.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, later = {} } end,

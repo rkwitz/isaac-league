@@ -108,7 +108,7 @@ local kit = T.define("evelynn", {
             HealPerSecondTOOLTIP = function(T, v, c) return T.byLevel(15, 150) end,
         },
         ready = function(T) return T.state().p.shade == true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["evelynn.passive.tip"],
     },
     -- Hate Spike: a dart (800, 2400, 60 wide) at the first enemy for MissileDamage magic, marking it (EV.onHit) for
     -- 4 s; while the 4 s cooldown runs she can recast it 3 times (0.5 s apart): spikes (3000, 90 wide, 680) through
@@ -159,7 +159,7 @@ local kit = T.define("evelynn", {
                 spec = { dmg = sp.dmg, vfx = { hit = "Evelynn_Q_HateSpike_tar" }, snd = { hit = "sfx_Evelynn_EvelynnQlinemissile_OnHit" } } })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["evelynn.Q.tip"],
     },
     -- Allure: curses a monster or champion within 1200-1600 for 5 s; her next hit on it (EV.onHit) refunds the mana
     -- and slows 45% for 0.75 s, or after 2.5 s charms it (Isaac's charm) for CharmDuration (champions) or MonsterCharm
@@ -190,7 +190,7 @@ local kit = T.define("evelynn", {
                 T.play("sfx_Evelynn_EvelynnW_OnEnemy_Mark_start", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["evelynn.W.tip"],
     },
     -- Whiplash: whips an enemy within 210 for BaseDamage plus PercentHealthBaseTOOLTIP of its max health (the % part
     -- capped at 450 on non-champions) and gives SpeedAmount move speed for 2 s. Empowered (by Demon Shade): she dashes
@@ -244,7 +244,7 @@ local kit = T.define("evelynn", {
                 whip(ctx.target)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["evelynn.E.tip"],
     },
     -- Last Caress: a 180 degree, 500 cone (the wiki's) in front of her for Damage magic, CritDamage on enemies under
     -- 30% health; she's untargetable and blinks 700 back, and Demon Shade comes back after 1.25 s
@@ -281,7 +281,7 @@ local kit = T.define("evelynn", {
             end })
             EV.act(T, sp.dv.PassiveReset)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["evelynn.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { qMarks = {}, wMarks = {}, shadeAt = 0, shade = false } end,

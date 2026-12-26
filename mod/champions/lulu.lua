@@ -273,7 +273,7 @@ local kit = T.define("lulu", {
             TotalDamage = function(T, v, c) return T.byLevel(5, 39) + v("APRatioPerHit") * T.ap() end,
             CombinedDamage = function(T, v, c) return (c("TotalDamage")) * (v("NumberOfBolts")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lulu.passive.tip"],
     },
     -- Glitterlance: LU.glitterlance
     Q = {
@@ -288,7 +288,7 @@ local kit = T.define("lulu", {
             BonusMissileDamage = function(T, v, c) return (v("BaseDamage") + v("APRatio") * T.ap()) * v("DoubleHitBonus") end,
         },
         fire = function(T, ctx) LU.glitterlance(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lulu.Q.tip"],
     },
     -- Whimsy: LU.whimsy (an enemy at the cursor, else herself)
     W = {
@@ -302,7 +302,7 @@ local kit = T.define("lulu", {
         },
         pct = { TotalMS = true },
         fire = function(T, ctx) LU.whimsy(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lulu.W.tip"],
     },
     -- Help, Pix!: LU.helpPix (an enemy at the cursor, else herself)
     E = {
@@ -316,7 +316,7 @@ local kit = T.define("lulu", {
             TotalShield = function(T, v, c) return v("BaseShield") + v("ShieldAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) LU.helpPix(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lulu.E.tip"],
     },
     -- Wild Growth (on herself): LU.wildGrowth
     R = {
@@ -329,7 +329,7 @@ local kit = T.define("lulu", {
             TotalBonusHealth = function(T, v, c) return v("BonusHealth") + 0.55 * T.ap() end,
         },
         fire = function(T, ctx) LU.wildGrowth(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lulu.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { bolts = {}, morphs = {} } end,

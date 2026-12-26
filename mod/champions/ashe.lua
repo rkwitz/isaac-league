@@ -36,7 +36,7 @@ local kit = T.define("ashe", {
             DamageBonus = function(T, v, c) return 1 + ((1 + 1 * (T.critDamage() - 0.75))) * T.crit() end,   -- bonus crit damage (stat 9, bonus form)
         },
         pct = { SlowAmount = true, EmpoweredSlowAmount = true, DamageBonus = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ashe.passive.tip"],
         -- the HUD's passive slot shows Ranger's Focus stacks (League shows them as a buff counter)
         text = function(T) local n = T.state().p.stacks or 0; return n > 0 and tostring(n) or "" end,
         ready = function(T) return (T.state().p.stacks or 0) >= 4 end,
@@ -65,7 +65,7 @@ local kit = T.define("ashe", {
             K.p.qBow = T.vfx("Ashe_Q_Buf_bow", { model = true, bone = "Bow_01" })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ashe.Q.tip"],
     },
     -- Volley: 6-12 arrows fanned over League's 40 degree cone (castConeAngle 20 each side), 1200 range, each a
     -- missile that stops at the first enemy; an enemy takes damage from the first arrow only
@@ -94,7 +94,7 @@ local kit = T.define("ashe", {
                     vfx = mid and "Ashe_W_Mid_Mis" or (i < n / 2 and "Ashe_W_mis" or "Ashe_W_FlipedOnX_mis") })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ashe.W.tip"],
     },
     -- Hawkshot: Isaac has no fog of war, but it has an unexplored floor: the hawk flies off toward the cursor and
     -- reveals the rooms along its path on the map (two charges, as in League)
@@ -134,7 +134,7 @@ local kit = T.define("ashe", {
             end
             if seen > 0 then level:UpdateVisibility() end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ashe.E.tip"],
     },
     -- Enchanted Crystal Arrow: flies until it hits an enemy or a wall; stuns the first enemy hit for 1 s, growing
     -- with the distance flown to 3.5 s (League: at 1500 units), and Frost Shot slows everything within 400
@@ -163,7 +163,7 @@ local kit = T.define("ashe", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ashe.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0 } end,

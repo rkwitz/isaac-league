@@ -63,7 +63,7 @@ local kit = T.define("ezreal", {
         dv = { AttackSpeedPerStack = 0.1, StackDuration = 6, MaxStacks = 5 },
         ready = function(T) return (T.state().p.stacks or 0) >= D.passive.dv.MaxStacks end,
         text = function(T) local s = T.state().p.stacks or 0; return s > 0 and tostring(s) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ezreal.passive.tip"],
     },
     -- Mystic Shot: a bolt (1200, 2000, 60 wide) at the first enemy for Damage physical; a hit takes CDRefund s off
     -- all his cooldowns
@@ -86,7 +86,7 @@ local kit = T.define("ezreal", {
                 if st and st.cd > 0 then st.cd = math.max(0, st.cd - T.frames(ctx.sp.dv.CDRefund)) end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ezreal.Q.tip"],
     },
     -- Essence Flux: an orb (1200, 1700, 80 wide) passing through everything but a champion (boss or champion monster),
     -- which it sticks to for 4 s (EZ.detonate)
@@ -116,7 +116,7 @@ local kit = T.define("ezreal", {
                     m.left = 0
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ezreal.W.tip"],
     },
     -- Arcane Shift: blinks up to 475 (League's) toward the cursor, then a bolt (2000) at the nearest enemy within
     -- MissileRange, an Essence Flux carrier first, for Damage magic
@@ -154,7 +154,7 @@ local kit = T.define("ezreal", {
                     spec = { dmg = sp.dmg, vfx = { hit = "Ezreal_E_tar" } } })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ezreal.E.tip"],
     },
     -- Trueshot Barrage: after a 1 s wind-up, an arc (2000, 160 wide) across the room through everything: Damage magic
     -- to champions, DamageMinionMonster to the rest, 10% less for each enemy before it (down to 30%)
@@ -181,7 +181,7 @@ local kit = T.define("ezreal", {
                         return base * m
                     end, dmgType = "magic", vfx = { hit = "Ezreal_R_tar" }, snd = { hit = "sfx_Ezreal_EzrealR_OnHit" } } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ezreal.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0 } end,

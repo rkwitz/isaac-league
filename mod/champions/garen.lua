@@ -36,7 +36,7 @@ local kit = T.define("garen", {
             RegenCalc = function(T, v, c) return (T.breakpoints(1.5, 0.2, { { 7, 0.8, 0 }, { 14, 0.4, 0 } })) * (0.01) end,
         },
         pct = { RegenCalc = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["garen.passive.tip"],
         ready = function(T) local p = T.state().p; return T.frame() - (p.hurt or -9999) >= T.frames(8) end,
     },
     -- Decisive Strike: a burst of move speed, and his next attack (within 4.5 s) leaps in for TotalDamage instead of
@@ -70,7 +70,7 @@ local kit = T.define("garen", {
             T.vfx("Garen_Q_Cas", { model = true })
             K.p.qBuf = T.vfx("Garen_Q_Buf", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["garen.Q.tip"],
     },
     -- Courage: 4 s of damage reduction, and a shield for the first 0.75 s. (Its passive resists only count with League
     -- items in Isaac, where armor and magic resist come from items.)
@@ -93,7 +93,7 @@ local kit = T.define("garen", {
             T.vfx("Garen_W_Cas", { model = true })
             K.p.wFx = T.vfx("Garen_W_Buff", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["garen.W.tip"],
     },
     -- Judgment: spins for 3 s while moving, hitting everything within 325 seven times (one more per 25% bonus attack
     -- speed); the nearest enemy takes 25% more. Press E again to stop early. The cooldown starts when it ends.
@@ -144,7 +144,7 @@ local kit = T.define("garen", {
             T.endChannel("recast")
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["garen.E.tip"],
     },
     -- Demacian Justice: on an enemy within 400, BaseDamage plus a share of its missing health as true damage
     R = {
@@ -167,7 +167,7 @@ local kit = T.define("garen", {
                 T.vfx("Garen_R_Tar_Impact", { follow = ctx.target, height = T.midHeight(ctx.target) })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["garen.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { hurt = -9999, regen = 0 } end,

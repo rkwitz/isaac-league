@@ -103,7 +103,7 @@ local kit = T.define("caitlyn", {
         },
         ready = function(T) return CA.ready(T) end,
         text = function(T) local n = T.state().p.count or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["caitlyn.passive.tip"],
     },
     -- Piltover Peacemaker: a 120-wide bolt through everything; after its first hit it opens to 180 and deals 60%
     Q = {
@@ -144,7 +144,7 @@ local kit = T.define("caitlyn", {
             m = T.launch(ctx, { dir = ctx.dir, range = sp.range, speed = sp.speed, width = sp.width, pierce = true,
                 vfx = "Caitlyn_Q_mis", height = 70, spec = spec })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["caitlyn.Q.tip"],
     },
     -- Yordle Snap Trap: set at a point (800); arms in 1 s, lasts TrapDuration, at most MaximumTraps (the oldest goes).
     -- The first enemy to step on it is rooted 1.5 s and marked for a Headshot that deals HeadShotBonusDamage more.
@@ -173,7 +173,7 @@ local kit = T.define("caitlyn", {
             p.traps[#p.traps + 1] = { pos = pos, rank = r, arm = T.frames(CA.ARM), left = T.frames(T.val(sp.dv.TrapDuration, r)),
                 fx = T.vfx("Caitlyn_W_trap_set", { pos = pos, track = CA.ARM }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["caitlyn.W.tip"],
     },
     -- 90 Caliber Net: a net (1600) at the cursor; the first enemy takes NetDamage, is slowed 50% for 1 s and marked
     -- for a Headshot. Caitlyn recoils 390 the other way.
@@ -204,7 +204,7 @@ local kit = T.define("caitlyn", {
             local to = T.room():GetClampedPosition(player.Position - ctx.dir * T.lu(CA.E_RECOIL), 20)
             T.dash(ctx, to, CA.E_RECOIL_SPEED)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["caitlyn.E.tip"],
     },
     -- Ace in the Hole: on an enemy near the cursor (3500); a 1 s channel (losing the target or stasis ends it: 5 s cooldown), then a
     -- 3200-speed shot for RTotalDamage. A champion (boss) in its path takes it instead.
@@ -251,7 +251,7 @@ local kit = T.define("caitlyn", {
                     T.startCd("R")
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["caitlyn.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { count = 0, marks = {}, traps = {}, immune = {} } end,

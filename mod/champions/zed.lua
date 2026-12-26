@@ -309,7 +309,7 @@ local kit = T.define("zed", {
             MaxHPDamage = function(T, v, c) return ZD.pctMaxHp(T) end,
         },
         pct = { MaxHPDamage = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zed.passive.tip"],
     },
     -- Razor Shuriken: he and his shadows throw at the target point (ZD.shuriken)
     Q = {
@@ -330,7 +330,7 @@ local kit = T.define("zed", {
             PassThroughDamage = function(T, v, c) return (c("TotalDamage")) * (0.6) end,
         },
         fire = function(T, ctx) ZD.shuriken(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zed.Q.tip"],
     },
     -- Living Shadow: a shadow dashes out and stays; recast swaps; energy when he and a shadow hit one enemy
     -- (ZD.living, ZD.swapW, ZD.mark)
@@ -343,7 +343,7 @@ local kit = T.define("zed", {
         dv = { RecastRange = 2000, MimickRange = 25000, SwapTimeLimit = 5.25, EnergyRestoreDoubleHit = { 25, 30, 35, 40, 45, 50, 55 }, ShadowDuration = 5.25, ShadowDurationTooltip = 5, Effect1Amount = 5.25, Effect3Amount = { 25, 30, 35, 40, 45, 50, 55 }, Effect4Amount = 5.25, Effect5Amount = 5 },
         fire = function(T, ctx) ZD.living(T, ctx) end,
         recast = function(T, rc, player, aim) return ZD.swapW(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zed.W.tip"],
     },
     -- Shadow Slash: he and his shadows slash; shadow slashes slow (ZD.slash)
     E = {
@@ -359,7 +359,7 @@ local kit = T.define("zed", {
         },
         dmg = { calc = "TotalDamage", type = "physical" },
         fire = function(T, ctx) ZD.slash(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zed.E.tip"],
     },
     -- Death Mark: vanish, dash past an enemy, mark it; a shadow where he cast, recast to swap (ZD.deathMark, ZD.rTick)
     R = {
@@ -375,7 +375,7 @@ local kit = T.define("zed", {
         },
         fire = function(T, ctx) ZD.deathMark(T, ctx) end,
         recast = function(T, rc, player, aim) return ZD.swapR(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zed.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { cdUntil = {} } end,

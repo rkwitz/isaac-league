@@ -43,7 +43,7 @@ local kit = T.define("warwick", {
         calc = {
             OnHitDamage = function(T, v, c) return T.byLevel(6, 55) + v("ADRatio") * T.bonusAd() + v("APRatio") * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["warwick.passive.tip"],
         ready = function(T) local pl = T.player(); return pl ~= nil and T.H.hp < 0.5 * T.maxHp(pl) end,
     },
     -- Jaws of the Beast (tap): lunges at an enemy within 365 and bites for BaseBiteDamage plus a share of its max
@@ -73,7 +73,7 @@ local kit = T.define("warwick", {
                 T.play("sfx_Warwick_WarwickQ_Leap_land", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["warwick.Q.tip"],
     },
     -- Blood Hunt. Passive: enemies below 50% health draw him in (PassiveMSBonus move speed towards them) and hitting
     -- them gives PassiveASBonus attack speed for 1.25 s; tripled below 25%. Active: for 8 s the nearest champion (Isaac's
@@ -102,7 +102,7 @@ local kit = T.define("warwick", {
             K.p.hunt = { e = best, left = T.frames(T.calc(sp, "Duration", r)),
                          fx = T.vfx("Warwick_W_tar_overhead", { follow = best, height = T.midHeight(best) * 2.2 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["warwick.W.tip"],
     },
     -- Primal Howl: DRAmount damage reduction for 2.75 s, then a howl that fears enemies within 375 for 1 s. Press E
     -- again (after 1 s) to howl early.
@@ -135,7 +135,7 @@ local kit = T.define("warwick", {
             T.endBuff("E")
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["warwick.E.tip"],
     },
     -- Infinite Duress: leaps 2.5x his move speed in League units, suppressing the first enemy he meets for 1.5 s and
     -- striking it 3 times for DamageCumulative in total, healing all of it
@@ -187,7 +187,7 @@ local kit = T.define("warwick", {
                 })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["warwick.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

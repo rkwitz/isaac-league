@@ -186,7 +186,7 @@ local kit = T.define("samira", {
             MSBonusNew = function(T, v, c) return T.breakpoints(0.0275, 0, { { 6, 0, 0.0025 }, { 11, 0, 0.0025 }, { 16, 0, 0.0025 } }) end,
         },
         pct = { MSBonusNew = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["samira.passive.tip"],
     },
     Q = {
         name = "Flair", spell = "SamiraQ",
@@ -217,7 +217,7 @@ local kit = T.define("samira", {
                     T.play("sfx_Samira_SamiraQGun_OnHit", 0.8)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["samira.Q.tip"],
     },
     W = {
         name = "Blade Whirl", spell = "SamiraW",
@@ -239,7 +239,7 @@ local kit = T.define("samira", {
             local n = T.frames(sp.dv.SlashDuration)
             p.w = { left = n, half = n - 1, rank = ctx.rank }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["samira.W.tip"],
     },
     -- Wild Rush: through the target, DashTotalDistance at DashSpeed; a champion she damaged dying within
     -- SA.E_RESET_SECS resets it (onKill)
@@ -276,7 +276,7 @@ local kit = T.define("samira", {
                     if ed and ed.q then SA.qWhirl(T, player, ed.q) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["samira.E.tip"],
     },
     R = {
         name = "Inferno Trigger", spell = "SamiraR",
@@ -299,7 +299,7 @@ local kit = T.define("samira", {
             p.r = { left = T.frames(SA.R_SECS + 0.2), wait = 1, every = math.floor(T.frames(SA.R_SECS) / SA.R_SHOTS), n = 0, rank = ctx.rank,
                 fx = T.vfx("Samira_R_After_Images", { model = true, track = SA.R_SECS }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["samira.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { style = 0, styleLeft = 0, marked = {}, pdash = 0 } end,

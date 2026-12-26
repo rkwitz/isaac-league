@@ -74,7 +74,7 @@ local kit = T.define("xinzhao", {
             TotalHealing = function(T, v, c) return c("HealHPRatio") * T.maxHp() + c("HealAPRatio") * T.ap() end,
         },
         ready = function(T) return (T.state().p.stacks or 0) >= 2 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xinzhao.passive.tip"],
     },
     -- Three Talon Strike: an attack reset; the next 3 attacks within 5 s (each refreshing it) add BonusDamage physical
     -- and take 1 s off his other cooldowns; the third knocks up for KnockUpDuration
@@ -95,7 +95,7 @@ local kit = T.define("xinzhao", {
             p.qFx = T.vfx("XinZhao_Q_Cas", { model = true, track = ctx.sp.dv.Window })
             T.play("sfx_XinZhao_XinZhaoQ_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xinzhao.Q.tip"],
     },
     -- Wind Becomes Lightning: four quick slashes in a 160 degree cone (350) for SlashDamage, then a thrust (1000, 70
     -- wide) through everything for ThrustDamage and a 50% slow for TotalSlowDuration; the farthest champion it hits is
@@ -149,7 +149,7 @@ local kit = T.define("xinzhao", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xinzhao.W.tip"],
     },
     -- Audacious Charge: dashes (2500) at an enemy within 650 (1100 if Challenged); ChargeDamage magic to everything
     -- within 250 of it and a 30% slow for 0.5 s; ASMod (+10% per 100 AP) attack speed for 5 s
@@ -184,7 +184,7 @@ local kit = T.define("xinzhao", {
                 if T.validTarget(e) then XZ.challenge(e); T.S.attackTarget = e end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xinzhao.E.tip"],
     },
     -- Crescent Guard: a 500 sweep for TotalDamage + 15% of current health physical (capped at 600 on non-champions),
     -- knocking back (700) all but the Challenged; then for 4 s, hits from farther than 450 do nothing
@@ -222,7 +222,7 @@ local kit = T.define("xinzhao", {
             p.guardRing = T.vfx("XinZhao_R_IndicatorRing", { model = true, track = sp.dv.MissileDefenseBaseDuration })
             T.play("sfx_XinZhao_XinZhaoRRangedImmunity_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xinzhao.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, later = {}, guard = 0 } end,

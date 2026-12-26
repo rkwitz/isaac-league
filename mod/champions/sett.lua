@@ -129,7 +129,7 @@ local kit = T.define("sett", {
             RightPunchBonus = function(T, v, c) return T.levelTable({ 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90 }) + 0.55 * T.bonusAd() end,
             TooltipRegenPerMissingHealthCalc = function(T, v, c) return 0.05 * T.breakpoints(3, 0, { { 6, 0, 7 }, { 11, 0, 10 }, { 16, 0, 20 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sett.passive.tip"],
     },
     -- Knuckle Down: resets his attack; the next two attacks within 4 s (a Left then a Right, +50 range) deal BaseDamage
     -- plus MaxHealthDamageCalc of the target's max health (at most 400 off champions); 30% speed toward champions
@@ -153,7 +153,7 @@ local kit = T.define("sett", {
             T.vfx("Sett_Q_Buf_Avatar", { model = true, track = sp.dv.Duration })
             T.vfx("Sett_Q_Buf_Haste", { model = true, track = sp.dv.MSDuration })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sett.Q.tip"],
     },
     -- Haymaker: Grit is stored from damage taken; the cast spends it all on a shield (decaying after 0.75 s over 3 s)
     -- and, 0.75 s later, a punch: DamageCalc + DamageConversion of the Grit, true down the middle, physical elsewhere
@@ -194,7 +194,7 @@ local kit = T.define("sett", {
             if any then T.play(max and "sfx_Sett_SettW_maxed_hit" or "sfx_Sett_SettW_hit", 0.9) end
             if center then T.play(max and "sfx_Sett_SettW_maxed_hit_center_sweetener" or "sfx_Sett_SettW_hit_center_sweetener", 0.9) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sett.W.tip"],
     },
     -- Facebreaker: enemies within 450 ahead of and behind him (280 wide) are hauled in to 150 from him over 0.25 s:
     -- DamageCalc (MonsterBonus more off champions), and a 1 s stun if both sides held someone, else the slow
@@ -257,7 +257,7 @@ local kit = T.define("sett", {
             local t = front[1] or back[1]
             if t then T.S.attackTarget = t end   -- he swings at the closest one he hauled in
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sett.E.tip"],
     },
     -- The Show Stopper: grabs an enemy within 400, suppresses it and carries it 600 past where it stood (move speed
     -- + 800), then slams it down: the area damage and a 99% slow for 1 s (SE.slam)
@@ -291,7 +291,7 @@ local kit = T.define("sett", {
                 SE.slam(T, c, at, e)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sett.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { grit = {}, pulls = {}, q = 0, qLeft = 0, qMs = 0, right = false, rightLeft = 0 } end,

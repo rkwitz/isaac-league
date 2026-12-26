@@ -49,7 +49,8 @@ controls: right-click to move, QWER aimed at the cursor.
 - **Windows 10 or 11**, with about **40 GB** free (League files, built files, and the copy Isaac loads).
 - **The Binding of Isaac: Rebirth** with **Afterbirth** and **Afterbirth+**, on Steam. Not Repentance.
 - **League of Legends**, installed and updated, with English (`en_US`) voices. The champions were built from
-  patch 16.23. A newer patch can change files the scripts expect.
+  patch 16.23. A newer patch can change files the scripts expect,
+  and reword some tooltips.
 - **Python 3.11 to 3.14**, with *Add python.exe to PATH* ticked: <https://www.python.org/downloads/>
 - **Git**: <https://git-scm.com/downloads>
 - **ffmpeg** on your PATH: `winget install Gyan.FFmpeg`
@@ -94,7 +95,7 @@ python -m cdtb fetch-hashes
 Select-String -Path "$env:CDTB_HASHES_DIR\hashes.game.txt" -Pattern ' assets/(ux/(lol|itemshop|cursors|floatinghealthbars)|shared/particles|particles|spells/textures)/' | ForEach-Object Line | Set-Content -Encoding ascii "$env:CDTB_HASHES_DIR\hashes.ui_subset.txt"
 ```
 
-**3. Build the shared files**: Isaac's menu art, and League's HUD, item icons, shop and shared sounds. If League isn't in
+**3. Build the shared files**: Isaac's menu art, and League's HUD, item icons, shop, shared sounds and tooltip text. If League isn't in
 the default folder, add `--league $env:LEAGUE_DIR` to the `extract_league_ui.py` line.
 
 ```powershell
@@ -104,6 +105,7 @@ python scripts\extract_shared_vfx.py
 python scripts\export_items.py
 python scripts\export_shop_ui.py
 python scripts\extract_sounds.py --shared
+python scripts\league_text.py
 ```
 
 **4. Build the champions.** This is the long step. Build all of them: the select screen needs every champion's art. If it

@@ -183,7 +183,7 @@ local kit = T.define("senna", {
             Stacks = function(T, v, c) return SN.stacks(T) end,
         },
         pct = { MSSteal = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["senna.passive.tip"],
     },
     Q = {
         name = "Piercing Darkness", spell = "SennaQ",
@@ -203,7 +203,7 @@ local kit = T.define("senna", {
             T.vfx("Senna_Q_Cast", { model = true })
             SN.q(T, ctx.player, ctx)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["senna.Q.tip"],
     },
     W = {
         name = "Last Embrace", spell = "SennaW",
@@ -232,7 +232,7 @@ local kit = T.define("senna", {
                     p.w[#p.w + 1] = { e = e, pos = e.Position, left = T.frames(T.val(sp.dv.DelayTime, c.rank)), rank = c.rank }
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["senna.W.tip"],
     },
     -- Curse of the Black Mist: a SmokeArmTime-to-1 s cloud, then a Wraith (TotalMS) for BuffDuration s. Wraiths are
     -- Unselectable in League; Isaac's enemies don't pick targets, so here it is the speed
@@ -257,7 +257,7 @@ local kit = T.define("senna", {
             T.vfx("Senna_E_mistArea_wave", { model = true })
             p.e = { left = T.frames(1 + secs), wraith = T.frames(secs), secs = secs, rank = ctx.rank }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["senna.E.tip"],
     },
     R = {
         name = "Dawning Shadow", spell = "SennaR",
@@ -276,7 +276,7 @@ local kit = T.define("senna", {
             T.vfx("Senna_R_Cast_muzzle", { model = true })
             SN.rBeam(T, ctx.player, { dir = ctx.dir, rank = ctx.rank })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["senna.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

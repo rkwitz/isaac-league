@@ -124,7 +124,7 @@ local kit = T.define("sejuani", {
         end,
         cdTotal = function(T) return T.frames(T.calc(D.passive, "FrostArmorOOC", 1)) end,
         ready = function(T) return T.state().p.armor == true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sejuani.passive.tip"],
     },
     -- Arctic Assault: a charge (1000) to a point up to 625 away, TotalDamageTooltip magic and a 0.5 s knock-up to
     -- everything she runs through; it stops at the first champion
@@ -157,7 +157,7 @@ local kit = T.define("sejuani", {
                 T.playAction("sejuani_2013_spell1_hit", 1, c.dir, true)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sejuani.Q.tip"],
     },
     -- Winter's Wrath: a swing in a 70 degree cone (600) for FirstHitDamageTooltip physical, knocking back; 0.75 s later a
     -- lash down the same line (600 x 130) for SecondHitDamageTooltip physical and a 75% slow for 0.25 s. Each hits Frost.
@@ -203,7 +203,7 @@ local kit = T.define("sejuani", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sejuani.W.tip"],
     },
     -- Permafrost: her attacks and Winter's Wrath put Frost on enemies (5 s, up to 4). The active hits every enemy within
     -- 600 at 4 stacks: TotalDamage magic and a 1 s stun; champions can't take Frost again for 8 s.
@@ -232,7 +232,7 @@ local kit = T.define("sejuani", {
                 end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sejuani.E.tip"],
     },
     -- Glacial Prison: a bola (1600) out to 1300 that stops on the first enemy: MinorDamageTooltip magic and a 1 s stun.
     -- Past 425 it stuns for 1.5 s and raises a 2 s storm (450) slowing 30%, which then shatters for TotalDamageTooltip
@@ -272,7 +272,7 @@ local kit = T.define("sejuani", {
                 T.play("sfx_Sejuani_SejuaniR_miss", 0.6)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sejuani.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { ooc = 100000, armor = false, linger = 0, frost = {}, immune = {}, stunned = {}, storms = {} } end,

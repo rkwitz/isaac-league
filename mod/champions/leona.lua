@@ -59,7 +59,7 @@ local kit = T.define("leona", {
         calc = {
             TotalDamage = function(T, v, c) return T.levelTable({ 32, 39, 46, 53, 60, 67, 74, 81, 88, 95, 102, 109, 116, 123, 130, 137, 144, 151 }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leona.passive.tip"],
     },
     -- Shield of Daybreak: an attack reset; her next attack within 6 s (+50 range) adds TotalDamageTooltip magic and
     -- stuns 1 s
@@ -91,7 +91,7 @@ local kit = T.define("leona", {
             p.qFx = T.vfx("Leona_Q_cas", { model = true, track = ctx.sp.dv.Window })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leona.Q.tip"],
     },
     -- Eclipse: for 3 s she takes FlatDamageReduction less from each hit (at most half of it) and gains armor and MR;
     -- then it bursts (LE.eclipse)
@@ -115,7 +115,7 @@ local kit = T.define("leona", {
             T.buff("W", { armor = T.calc(sp, "BonusArmorTooltip", r), mr = T.calc(sp, "BonusMRTooltip", r), seconds = secs })
             p.w = { ctx = ctx, left = T.frames(secs), fx = T.vfx("Leona_W_buf_1", { model = true, track = secs }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leona.W.tip"],
     },
     -- Zenith Blade: a sword of light (900, 140 wide, 2000 speed) through every enemy for magic damage; if it struck a
     -- champion she dashes to the last one (its speed isn't in the data: 2000 here) and Roots it 0.5 s
@@ -149,7 +149,7 @@ local kit = T.define("leona", {
                 end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leona.E.tip"],
     },
     -- Solar Flare: 0.625 s after the cast, a flare at a point within 1200: ExplosionCalculatedDamage magic within 325
     -- and an 80% slow for 1.75 s; within 175 of the centre a 1.75 s stun instead (the wiki's hitboxes; the bin's
@@ -181,7 +181,7 @@ local kit = T.define("leona", {
                     T.play("sfx_Leona_LeonaSolarFlare_buffactivate", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leona.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

@@ -92,7 +92,7 @@ local kit = T.define("tristana", {
                 T.vfxStop(fx); T.play("sfx_Tristana_TristanaQ_OnBuffDeactivate", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tristana.Q.tip"],
     },
     -- Rocket Jump: she leaps (1100 speed, over rocks) to a point within 900; landing deals LandingDamage magic in 350
     -- and a 40% slow for 2 s. Killing a champion, or a full Explosive Charge on one, resets it.
@@ -135,7 +135,7 @@ local kit = T.define("tristana", {
                 if any then T.play("sfx_Tristana_TristanaWSlow_hitenemy", 0.8) end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tristana.W.tip"],
     },
     -- Explosive Charge. Passive: an enemy her attack kills explodes for PassiveDamage magic in 300. Active: a charge
     -- (2400 speed) on an enemy in her attack range that blows after 4 s (TR.detonate); her attacks and abilities on
@@ -164,7 +164,7 @@ local kit = T.define("tristana", {
                            fx = T.vfx(TR.CHARGE[1], { follow = e, height = T.midHeight(e), track = sp.dv.ActiveDuration }) }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tristana.E.tip"],
     },
     -- Buster Shot: a shot (2000 speed) at an enemy in her attack range: DamageCalc magic, knocked back KnockbackDistance
     -- away from her and stunned; enemies within 200 of them are knocked back the same way and stunned. Adds a charge stack.
@@ -201,7 +201,7 @@ local kit = T.define("tristana", {
                 if TR.bombOn(e) then TR.stack() end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tristana.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

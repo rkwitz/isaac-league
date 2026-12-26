@@ -86,7 +86,7 @@ end
 -- Bear Trap on a Rope (mounted) / Pocket Pistol (on foot): Q's spell settings per form
 local TRAP = {}
 local PISTOL = { name = "Pocket Pistol", spell = "KledRiderQ", kind = "line", range = KL.P_RANGE, width = KL.P_WIDTH, cast = 0.25, anim = false,
-    tip = "League's tooltip text (taken out of the history)" }
+    tip = LeagueText["kled.text"] }
 local QF = { "name", "spell", "kind", "range", "width", "cast", "anim", "tip" }
 function KL.setQ(T, foot)
     local sp = D.Q
@@ -399,7 +399,7 @@ local kit = T.define("kled", {
             DismountedAttackPenalty = function(T, v, c) return T.breakpoints(0.15, 0, { { 6, 0, -0.05 }, { 11, 0, -0.05 }, { 16, 0, -0.05 } }) end,
         },
         pct = { SkaarlRemountHealth = true, DismountedAttackPenalty = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kled.passive.tip"],
     },
     -- Bear Trap on a Rope (mounted) / Pocket Pistol (on foot): KL.trap, KL.pistol
     Q = {
@@ -415,7 +415,7 @@ local kit = T.define("kled", {
         },
         canCast = function(T) local p = KL.p(T); return not p.foot or (p.ammo or 0) > 0 end,
         fire = function(T, ctx) if KL.p(T).foot then KL.pistol(T, ctx) else KL.trap(T, ctx) end end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kled.Q.tip"],
     },
     -- Violent Tendencies: passive (KL.wStart / KL.wHit)
     W = {
@@ -428,7 +428,7 @@ local kit = T.define("kled", {
         },
         pct = { PercentDamage = true },
         canCast = function(T) return false end,   -- passive: his next attack starts it
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kled.W.tip"],
     },
     -- Jousting: KL.joust, KL.joustBack
     E = {
@@ -442,7 +442,7 @@ local kit = T.define("kled", {
         },
         fire = function(T, ctx) KL.joust(T, ctx) end,
         recast = function(T, rc, player, aim) return KL.joustBack(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kled.E.tip"],
     },
     -- Chaaaaaaaarge!!!: KL.charge
     R = {
@@ -458,7 +458,7 @@ local kit = T.define("kled", {
         },
         pct = { MaximumChargeDamage = true, MinimumDamageTooltip = true },
         fire = function(T, ctx) KL.charge(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kled.R.tip"],
     },
     hooks = {
         reset = function(T, K)

@@ -140,7 +140,7 @@ local kit = T.define("rengar", {
         pct = { EmpoweredMS = true },
         text = function(T) local n = T.state().p.trophies or 0; return n > 0 and tostring(n) or "" end,
         ready = function(T) return RE.empowered(T) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rengar.passive.tip"],
     },
     -- Savagery: an attack reset; his next 2 attacks within 3 s get ASBonus% attack speed, the first QBonusDamage
     -- more (and 25 more range). Empowered: the first deals the empowered bonus and gives EmpoweredQAS for 5 s
@@ -171,7 +171,7 @@ local kit = T.define("rengar", {
             T.resetAttack()
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rengar.Q.tip"],
     },
     -- Battle Roar: TotalDamage magic within 450 (BonusMonsterDamage more off champions) and heals
     -- DamagePercentageHealed% of what he took in the last HealingWindow s. Empowered: TotalDamageEmpowered and his
@@ -212,7 +212,7 @@ local kit = T.define("rengar", {
                 T.vfx("Rengar_W_Max_Buf", { model = true, track = sp.dv.CCImmuneDuration })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rengar.W.tip"],
     },
     -- Bola Strike: a bola (1000, 1500) to the first enemy: TotalDamage and a SlowAmount% slow for CCDuration s.
     -- Empowered: TotalEmpoweredDamage and a root
@@ -243,7 +243,7 @@ local kit = T.define("rengar", {
                     T.play(emp and "sfx_Rengar_RengarEEmpmis_OnHit" or "sfx_Rengar_RengarE_hit", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rengar.E.tip"],
     },
     -- Thrill of the Hunt: RE.endR
     R = {
@@ -265,7 +265,7 @@ local kit = T.define("rengar", {
             T.play("sfx_Rengar_RengarR_OnCast", 0.9)
             T.play("sfx_Rengar_RengarR_buffactivateheartbeat", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rengar.R.tip"],
     },
     hooks = {
         keep = { "trophies", "killed" },   -- saved with the run (main.lua S.packKit)

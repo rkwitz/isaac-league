@@ -300,7 +300,7 @@ local kit = T.define("aurelionsol", {
         },
         pct = { QPassiveScaling = true },
         text = function(T) local K = T.state(); return K and tostring(K.p.dust) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurelionsol.passive.tip"],
     },
     -- Breath of Light: a channel (move while breathing) toward the cursor, turning at 180 a second, 750 (+10 a
     -- level) long and 140 wide; DamagePerSecond to the first enemy every 0.125 s and half to those around it.
@@ -337,7 +337,7 @@ local kit = T.define("aurelionsol", {
             AS.breathEnd(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurelionsol.Q.tip"],
     },
     -- Astral Flight: flies toward a point within 1500 (farther with Stardust) over everything but walls
     -- (AS.flyTick); Breath of Light has no cooldown or time limit and DamageBonus% more flat damage meanwhile.
@@ -368,7 +368,7 @@ local kit = T.define("aurelionsol", {
             AS.land(T, T.player())
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurelionsol.W.tip"],
     },
     -- Singularity: a black hole at a point within 750 (1100 while flying), after 0.5 s, for 5 s: DamagePerSecond
     -- every 0.25 s, enemies dragged to the middle (150/s champions, 300/s the rest; bosses hold), and those in the
@@ -387,7 +387,7 @@ local kit = T.define("aurelionsol", {
         },
         dmg = { calc = "DamagePerSecond", type = "magic" },
         fire = function(T, ctx) AS.hole(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurelionsol.E.tip"],
     },
     -- Falling Star: a star at a point within 1250 after 1.25 s (275, bigger with Stardust): MaxDamageTooltip,
     -- stunned 1 s, +5 Stardust a champion. After 75 Stardust gathered it's The Skies Descend instead: 2 s,
@@ -406,7 +406,7 @@ local kit = T.define("aurelionsol", {
         },
         dmg = { calc = "MaxDamageTooltip", type = "magic" },
         fire = function(T, ctx) AS.star(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aurelionsol.R.tip"],
     },
     hooks = {
         keep = { "dust", "cal", "skies" },   -- saved with the run (main.lua S.packKit)

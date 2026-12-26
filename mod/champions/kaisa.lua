@@ -110,7 +110,7 @@ local kit = T.define("kaisa", {
             ["f3.1"] = function(T, v, c) return 100 * (T.bonusAs() + D.base.asLvl * (T.level() - 1)) end,
         },
         pct = { PExecutePercentage = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kaisa.passive.tip"],
     },
     -- Icathian Rain: 6 missiles (12 evolved) shared out among the enemies within 600, each landing 0.4 s later:
     -- TotalIndividualMissileDamage, a quarter of it for each missile after the first on the same enemy
@@ -160,7 +160,7 @@ local kit = T.define("kaisa", {
                     end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kaisa.Q.tip"],
     },
     -- Void Seeker: after 0.4 s a blast 3000 out (1750, 100 wide) to the first enemy: TotalDamage and 2 Plasma (3
     -- evolved; evolved, a champion hit gives back 75% of the cooldown)
@@ -194,7 +194,7 @@ local kit = T.define("kaisa", {
                 end })
             m.onEnd = function(T) T.vo("vo_Kaisa_KaisaW_miss3D", 0.5) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kaisa.W.tip"],
     },
     -- Supercharge: charges while moving faster, then attack speed (KA notes); attacks take 0.5 s off its cooldown
     E = {
@@ -223,7 +223,7 @@ local kit = T.define("kaisa", {
             end
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kaisa.E.tip"],
     },
     -- Killer Instinct: to a spot within 525 of a Plasma-marked enemy within RRange (3800), a shield for 2 s (renewed
     -- when she lands) and her attack reset
@@ -273,7 +273,7 @@ local kit = T.define("kaisa", {
                 T.resetAttack()
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kaisa.R.tip"],
     },
     hooks = {
         keep = { "evo" },   -- saved with the run (main.lua S.packKit)

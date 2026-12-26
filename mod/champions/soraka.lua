@@ -43,7 +43,7 @@ local kit = T.define("soraka", {
     passive = {
         name = "Salvation",
         dv = { MovementSpeed = 0.9, HealthThreshold = 0.4 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["soraka.passive.tip"],
     },
     -- Starcall: a star (1750 speed) bursts in 230 at the point: damage and a 1.5 s slow; hitting a champion (boss /
     -- champion monster) gives her Rejuvenation, TotalHot over 2.5 s and decaying move speed
@@ -82,7 +82,7 @@ local kit = T.define("soraka", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["soraka.Q.tip"],
     },
     -- Astral Infusion: with no other ally, she pays 10% of her max health (less the refund under Rejuvenation) to heal
     -- herself TotalHeal; not below 5% health
@@ -107,7 +107,7 @@ local kit = T.define("soraka", {
             T.vfx("Soraka_W_Buf", { model = true, track = 1 })
             if rejuv then SOR.rejuvenate(math.max(1, T.rank("Q"))) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["soraka.W.tip"],
     },
     -- Equinox: a 260 starfield for 1.5 s; champions in it take damage as it lands, everything inside is Silenced (its
     -- shots miss), and champions still in it when it ends are Rooted (frozen) and take the damage again
@@ -151,7 +151,7 @@ local kit = T.define("soraka", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["soraka.E.tip"],
     },
     -- Wish: heals her (half again below 40% health)
     R = {
@@ -171,7 +171,7 @@ local kit = T.define("soraka", {
             T.vfx("Soraka_R_tar", { model = true })
             T.play("sfx_Soraka_Wish_hit", 0.9)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["soraka.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { silenced = {}, rejuv = 0 } end,

@@ -135,7 +135,7 @@ local kit = T.define("khazix", {
             TotalDamage = function(T, v, c) return T.levelTable({ 22, 29, 36, 43, 50, 57, 64, 71, 78, 85, 92, 99, 106, 113, 120, 127, 134, 141 }) + v("BonusADRatio") * T.bonusAd() end,
         },
         ready = function(T) local K = T.state(); return K ~= nil and K.p.unseen == true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["khazix.passive.tip"],
     },
     -- Taste Their Fear: a slash at an enemy within 325 (375 evolved), IsoDamage if Isolated; evolved, an Isolated
     -- target takes 45% off the cooldown and his attacks reach 50 further
@@ -166,8 +166,8 @@ local kit = T.define("khazix", {
             T.play(iso and "sfx_Khazix_KhazixQ_hit3" or "sfx_Khazix_KhazixQ_hit2", 0.9)
             if evo and iso then local st = T.state().s.Q; st.cd = math.floor(st.cd * (1 - sp.dv.EvolutionIsolationCDRPercentage / 100)) end
         end,
-        tip = KZ.tip("Q", "League's tooltip text (taken out of the history)",
-            "League's tooltip text (taken out of the history)"),
+        tip = KZ.tip("Q", LeagueText["khazix.Q.tip"],
+            LeagueText["khazix.Q.tip_2"]),
     },
     -- Void Spike: KZ.spike, three across 28 degrees evolved
     W = {
@@ -198,8 +198,8 @@ local kit = T.define("khazix", {
                 KZ.spike(T, ctx, ctx.dir, healed)
             end
         end,
-        tip = KZ.tip("W", "League's tooltip text (taken out of the history)",
-            "League's tooltip text (taken out of the history)"),
+        tip = KZ.tip("W", LeagueText["khazix.W.tip"],
+            LeagueText["khazix.W.tip_2"]),
     },
     -- Leap: to a point within 700 (EvolvedLeapRange evolved), TotalDamage within 300 where he lands; evolved, a
     -- champion kill refreshes it
@@ -239,8 +239,8 @@ local kit = T.define("khazix", {
                 end
             end })
         end,
-        tip = KZ.tip("E", "League's tooltip text (taken out of the history)",
-            "League's tooltip text (taken out of the history)"),
+        tip = KZ.tip("E", LeagueText["khazix.E.tip"],
+            LeagueText["khazix.E.tip_2"]),
     },
     -- Void Assault: invisible for StealthDuration s (EvolvedStealthDuration evolved) with BonusMovementSpeedPercent
     -- move speed and Unseen Threat; recast once (twice evolved) within RecastWindow s, RecastCD s apart. Its ranks
@@ -266,8 +266,8 @@ local kit = T.define("khazix", {
             if rc.casts <= 0 then T.state().s.R.recast = nil; T.startCd("R") end
             return true
         end,
-        tip = KZ.tip("R", "League's tooltip text (taken out of the history)",
-            "League's tooltip text (taken out of the history)"),
+        tip = KZ.tip("R", LeagueText["khazix.R.tip"],
+            LeagueText["khazix.R.tip_2"]),
     },
     hooks = {
         keep = { "evo" },   -- saved with the run (main.lua S.packKit)

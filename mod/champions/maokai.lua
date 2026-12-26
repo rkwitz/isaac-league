@@ -284,7 +284,7 @@ local kit = T.define("maokai", {
             PassiveCooldown = function(T, v, c) return T.byLevel(30, 20) end,
             PassiveHealingTotal = function(T, v, c) return (T.breakpoints(0.04, 0.002, { { 7, 0.0065, 0 } })) * T.maxHp() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["maokai.passive.tip"],
     },
     -- Bramble Smash: MK.smash (a knockback around him and a shockwave ahead)
     Q = {
@@ -297,7 +297,7 @@ local kit = T.define("maokai", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("APRatio") * T.ap() end,
         },
         fire = function(T, ctx) MK.smash(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["maokai.Q.tip"],
     },
     -- Twisted Advance: MK.advance (untargetable while he travels: hooks.ignoreHit)
     W = {
@@ -310,7 +310,7 @@ local kit = T.define("maokai", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 0.4 * T.ap() end,
         },
         fire = function(T, ctx) MK.advance(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["maokai.W.tip"],
     },
     -- Sapling Toss: MK.toss / MK.saplingTick (Isaac has no brush, so never the empowered sapling)
     E = {
@@ -324,7 +324,7 @@ local kit = T.define("maokai", {
             SaplingMoveSpeed = function(T, v, c) return T.breakpoints(400, 5, { { 14, 0, 0 } }) end,
         },
         fire = function(T, ctx) MK.toss(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["maokai.E.tip"],
     },
     -- Nature's Grasp: MK.grasp / MK.waveTick
     R = {
@@ -338,7 +338,7 @@ local kit = T.define("maokai", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 0.75 * T.ap() end,
         },
         fire = function(T, ctx) MK.grasp(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["maokai.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { sapCd = 0, flying = {}, saplings = {}, waves = {} } end,

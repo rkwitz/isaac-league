@@ -144,7 +144,7 @@ local kit = T.define("ziggs", {
             Cooldown = function(T, v, c) return ZG.FUSE_CD end,
             SpellCDR = function(T, v, c) return c("SpellCdr") end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ziggs.passive.tip"],
     },
     -- Bouncing Bomb: thrown up to 850 (1700), bouncing twice (325 and 225 scaled to the throw); it bursts (240) for
     -- TotalDamage when it lands within 180 of an enemy, or on its last landing
@@ -167,7 +167,7 @@ local kit = T.define("ziggs", {
             local m = T.launch(ctx, { dir = dir, range = dist, speed = ZG.Q_SPEED, width = 1, vfx = "Ziggs_Q_mis_01", height = 60, pierce = true, spec = {} })
             m.onEnd = function(T, c, at) ZG.qLand(T, c, at, 1, dir, dist / sp.dv.MaxRange) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ziggs.Q.tip"],
     },
     -- Satchel Charge: a charge to a point within 1000 (1750), bursting after 4 s or on recast (see ZG.boom)
     W = {
@@ -205,7 +205,7 @@ local kit = T.define("ziggs", {
             if s.landed then ZG.boom(T, player) else s.now = true; T.state().s.W.recast = nil end
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ziggs.W.tip"],
     },
     -- Hexplosive Minefield: a cluster to a point within 900 scattering 11 mines (see ZG.tickMines)
     E = {
@@ -240,7 +240,7 @@ local kit = T.define("ziggs", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ziggs.E.tip"],
     },
     -- Mega Inferno Bomb: anywhere within 5000, landing 1.2 s later: EmpoweredDamage within 250, BlastDamage out to 525
     R = {
@@ -274,7 +274,7 @@ local kit = T.define("ziggs", {
                     T.vfx("Ziggs_R_tar", { follow = e, height = T.midHeight(e) })
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ziggs.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { fuse = 0, mines = {} } end,

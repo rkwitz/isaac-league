@@ -131,7 +131,7 @@ local kit = T.define("udyr", {
         cd = function(T) return T.state().p.awCd or 0 end,
         cdTotal = function(T) return T.state().p.awTotal or 1 end,
         ready = function(T) return (T.state().p.awCd or 1) <= 0 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["udyr.passive.tip"],
     },
     -- Wilding Claw: AttackSpeedBase attack speed and OnHitDamage on every attack for 4 s; the next two attacks reach
     -- AttackRange further and add MaxHPOnHit1 of the target's max health (capped at MonsterCap on non-champions).
@@ -171,7 +171,7 @@ local kit = T.define("udyr", {
             T.recache()
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["udyr.Q.tip"],
     },
     -- Iron Mantle: a TotalShield shield for 4 s; the next two attacks heal LifeSteal of their damage plus LifeOnHit.
     -- Awakened: RecastShield more shield, RecastHeal over 4 s (every 0.25 s), and double both on the two attacks.
@@ -206,7 +206,7 @@ local kit = T.define("udyr", {
             T.vfx("Udyr_TurtleStance_buf", { model = true, track = sp.dv.ShieldDuration })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["udyr.W.tip"],
     },
     -- Blazing Stampede: MoveSpeed move speed fading over 4 s; while in the stance his attacks pounce on targets up to
     -- 600 away (+75 Awakened) and stun them StunDuration (ICD s before the same one can be stunned again). Awakened:
@@ -242,7 +242,7 @@ local kit = T.define("udyr", {
             T.vfx("Udyr_PrimalCharge", { model = true, track = sp.dv.MoveSpeedDuration })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["udyr.E.tip"],
     },
     -- Wingborne Storm: a 370 storm around him for 4 s, StormDamage magic a second (every 0.5 s) and SlowPotency slow;
     -- the next two attacks pulse PulseDamage magic through it. Awakened: the storm follows the enemy he last attacked,
@@ -277,7 +277,7 @@ local kit = T.define("udyr", {
             T.play("sfx_Udyr_UdyrR_storm_buffactivate_awakened", 0.8)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["udyr.R.tip"],
     },
     hooks = {
         reset = function(T, K)

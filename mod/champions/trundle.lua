@@ -65,7 +65,7 @@ local kit = T.define("trundle", {
             RegenPercent = function(T, v, c) return T.byLevel(0.018, 0.055) end,
         },
         pct = { RegenPercent = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["trundle.passive.tip"],
     },
     -- Chomp: an attack reset; his next attack within 7 s (+25 range) deals TotalDamage in all and slows 75% for 0.1 s,
     -- and he gains BonusAD for 5 s (taking the target's AD is skipped)
@@ -87,7 +87,7 @@ local kit = T.define("trundle", {
             T.play("sfx_Trundle_TrundleTrollSmash_OnBuffActivate", 0.7)
             T.resetAttack()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["trundle.Q.tip"],
     },
     -- Frozen Domain: an 8 s domain (775) at a point within 750; inside it he has MSBonus move speed, ASBonus attack
     -- speed and 25% more healing (from his own heals)
@@ -106,7 +106,7 @@ local kit = T.define("trundle", {
             T.vfx("Trundle_W_Green_Ring", { pos = ctx.point, track = sp.dv.Duration })
             T.play("sfx_Trundle_TrundleDesecrate_buffactivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["trundle.W.tip"],
     },
     -- Pillar of Ice: a pillar (150, terrain) at a point within 1000 for 6 s; enemies over it are knocked back to 225
     -- and everything within 360 is slowed SlowAmount%
@@ -135,7 +135,7 @@ local kit = T.define("trundle", {
                 player.Position = pos + T.dirTo(pos, player.Position) * (T.lu(TR.E_PILLAR) + player.Size)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["trundle.E.tip"],
     },
     -- Subjugate: an enemy within 650 takes TotalPercentHPDamage of its max health as magic, half at once and half over
     -- 4 s, and he heals what it deals; he grows 18% while draining (the armor/MR theft is skipped). League lets it target
@@ -169,7 +169,7 @@ local kit = T.define("trundle", {
             T.vfx("Trundle_R_Grow", { model = true })
             T.play("sfx_Trundle_TrundlePainBuff_OnBuffActivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["trundle.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

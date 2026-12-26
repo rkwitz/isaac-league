@@ -225,7 +225,7 @@ local kit = T.define("ambessa", {
             Calc_Attack_Speed = function(T, v, c) return v("Attack_Speed") end,
         },
         pct = { Calc_Attack_Speed = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ambessa.passive.tip"],
     },
     -- Cunning Sweep: a 180-degree sweep to 400: Calc_Damage_1_Max + max health at the outer edge (past 275), half
     -- inside it. A hit readies Sundering Slam for 4 s (after half a second): a 650 line, full on the first enemy,
@@ -263,7 +263,7 @@ local kit = T.define("ambessa", {
             end }
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ambessa.Q.tip"],
     },
     -- Repudiation: a Calc_Shield shield for 1.5 s and a 0.5 s brace (the first 0.225 locked); then a slam within
     -- 325 for Calc_Damage_Low, or Calc_Damage_High if the shield took a hit while she braced
@@ -288,7 +288,7 @@ local kit = T.define("ambessa", {
                         fx = T.vfx("Ambessa_W_Parry_Windup", { model = true, track = AM.W_BRACE + 0.5 }) }
             T.channel{ key = "W", seconds = sp.dv.Dash_Delay, lock = true }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ambessa.W.tip"],
     },
     -- Lacerate: a spin within 325 (Calc_Damage_Flat, slowed); a dash started from it spins again where it ends
     E = {
@@ -303,7 +303,7 @@ local kit = T.define("ambessa", {
         },
         dmg = { calc = "Calc_Damage_Flat", type = "physical" },
         fire = function(T, ctx) AM.spin(T, ctx.player, false) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ambessa.E.tip"],
     },
     -- Public Execution: passive Omnivamp on her abilities (a quarter on Isaac's non-champions; Isaac's monsters have
     -- no armor to penetrate). Active: 0.7 s wind-up, then a blink behind the farthest enemy in a 1250 line (bosses
@@ -350,7 +350,7 @@ local kit = T.define("ambessa", {
                 T.stun(t, sp.dv.Stun_Duration)
             end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ambessa.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0 } end,

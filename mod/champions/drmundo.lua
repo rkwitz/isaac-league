@@ -86,7 +86,7 @@ local kit = T.define("drmundo", {
             MaxHealthRegen = function(T, v, c) return T.breakpoints(0.004, 0.0005, { { 7, 0.001, 0 }, { 13, 0.0015, 0 }, { 16, 0.002, 0 } }) end,
         },
         pct = { MaxHealthRegen = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["drmundo.passive.tip"],
     },
     -- Infected Bonesaw (HealthCost health): the first enemy in the line takes CurrentHealthDamage of its current health
     -- (at least MinimumDamage; at most MaximumMonsterDamage on non-champions) and a 40% slow for 2 s; a hit gives
@@ -119,7 +119,7 @@ local kit = T.define("drmundo", {
             end })
             m.onEnd = function(T, c, pos) T.play("sfx_DrMundo_DrMundoQ_hit_ground", 0.7) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["drmundo.Q.tip"],
     },
     -- Heart Zapper (8% current health): for up to 3 s, DamagePerTick magic every 0.25 s within 325, storing
     -- GrayHealthStorageInitial of the damage he takes in the first 0.75 s and 25% after; recast (after 0.5 s) or
@@ -153,7 +153,7 @@ local kit = T.define("drmundo", {
             DM.detonate(player)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["drmundo.W.tip"],
     },
     -- Blunt Force Trauma. Passive: HealthToADRatio% of max health as AD. Active (FlatHealthCost health): an attack
     -- reset; his next attack within 4 s (+50 range) adds DM.eBonus physical, and against anything but champions
@@ -183,7 +183,7 @@ local kit = T.define("drmundo", {
             p.eFx = T.vfx("DrMundo_E_weapon_01", { model = true, track = sp.dv.AttackOverrideDuration })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["drmundo.E.tip"],
     },
     -- Maximum Dosage: for 10 s, MissingHealthHeal of his missing health as max health, SpeedBoostAmount move speed,
     -- and MaxHealthHoT of his max health healed over the 10 s (every 0.5 s); at rank 3, +5% to both health parts
@@ -219,7 +219,7 @@ local kit = T.define("drmundo", {
             local ticks = sp.dv.Duration / sp.dv.HotEvery
             p.hot = { per = (T.calc(sp, "MaxHealthHoT", r) + bonus) / ticks, t = 0 }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["drmundo.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { eLeft = 0, lastMax = 0 } end,

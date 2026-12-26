@@ -41,7 +41,7 @@ local kit = T.define("tryndamere", {
         calc = {
             PassiveCritConversionTooltip = function(T, v, c) return 0.5 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tryndamere.passive.tip"],
     },
     -- Bloodlust: AD up to MaximumBonusAD with missing health; spends all Fury to heal BaseHeal + HealPerFury each
     Q = {
@@ -62,7 +62,7 @@ local kit = T.define("tryndamere", {
             T.vfx("Tryndamere_Q_Heal_01", { model = true })
             T.play("sfx_Tryndamere_BloodlustParticle_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tryndamere.Q.tip"],
     },
     -- Mocking Shout: champions (Isaac's bosses and champion monsters) within 830 are slowed while they move away
     -- from him, for 3.25 s. Isaac's monsters have no attack damage to lower.
@@ -85,7 +85,7 @@ local kit = T.define("tryndamere", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tryndamere.W.tip"],
     },
     -- Spinning Slash: spins toward the point (up to 660, at the bin's 700) hitting everything within 225 of his path;
     -- 2 Fury per enemy, 5 per champion. Crits take 0.75 s off its cooldown, 1.5 s on a champion.
@@ -112,7 +112,7 @@ local kit = T.define("tryndamere", {
             Fury(T, T.isChampion(e) and dv.ChampFuryGain or dv.NonChampFuryGain)
             T.vfx("Tryndamere_E_BloodSlash_01", { follow = e, height = T.midHeight(e) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tryndamere.E.tip"],
     },
     -- Undying Rage: for 5 s his health can't fall below TryndRMinHealth, and he gains TryndRFuryGain Fury
     R = {
@@ -135,7 +135,7 @@ local kit = T.define("tryndamere", {
                 T.play("sfx_Tryndamere_UndyingRage_OnBuffDeactivate", 0.8)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tryndamere.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { fury = 0, shout = {}, combat = 0 } end,

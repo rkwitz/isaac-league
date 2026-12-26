@@ -127,7 +127,7 @@ local kit = T.define("sivir", {
         calc = {
             FlatMS = function(T, v, c) return T.breakpoints(55, 0, { { 6, 0, 5 }, { 11, 0, 5 }, { 16, 0, 5 }, { 18, 0, 5 }, { 24, 0, 5 }, { 30, 0, 5 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sivir.passive.tip"],
     },
     -- Boomerang Blade: out 1250 at 1450 (90 wide), then back to her at 1200 (100 wide); each pass hits an enemy once.
     -- Each non-champion hit takes FallOffRatio off later targets' damage (down to FallOffMinimum); that resets on the way back.
@@ -150,7 +150,7 @@ local kit = T.define("sivir", {
             p.blade = { ctx = ctx, pos = ctx.player.Position, dir = ctx.dir, left = T.lu(sp.range), back = false, hits = {}, mult = 1,
                         fx = T.vfx("Sivir_Q_mis", { pos = ctx.player.Position, dir = ctx.dir, height = 70, track = 5 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sivir.Q.tip"],
     },
     -- Ricochet: 4 s of attack speed, and her attacks bounce (1000 speed) to the nearest enemy within 500 up to 8 times,
     -- each enemy at most twice, for BounceDamage (65% on non-champions; crits if the attack did). Resets her attack.
@@ -173,7 +173,7 @@ local kit = T.define("sivir", {
             T.vfx("Sivir_W_Buff", { model = true, track = secs })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sivir.W.tip"],
     },
     -- Spell Shield: for 1.5 s the next hit on her is blocked; 0.25 s later she heals TotalHeal and Fleet of Foot fires
     E = {
@@ -192,7 +192,7 @@ local kit = T.define("sivir", {
             p.shield = { left = T.frames(secs), rank = ctx.rank }
             p.eFx = T.vfx("Sivir_E_shield", { model = true, track = secs })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sivir.E.tip"],
     },
     -- On The Hunt: MaxMS for UltDuration; meanwhile each attack takes 0.5 s off her basic abilities' cooldowns, and
     -- killing a champion she hurt refreshes it
@@ -208,7 +208,7 @@ local kit = T.define("sivir", {
             SIV.hunt(secs, T.calc(sp, "MaxMS", r))
             T.vfx("Sivir_R_Boost", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sivir.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { haste = 0, hurt = {} } end,

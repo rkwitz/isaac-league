@@ -239,7 +239,7 @@ local kit = T.define("mel", {
             PassiveFlatDamage = function(T, v, c) return ME.stored(T, 0) end,
             PassiveStackDamage = function(T, v, c) return ME.stored(T, 1) - ME.stored(T, 0) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mel.passive.tip"],
     },
     -- Radiant Barrage: ME.barrage
     Q = {
@@ -261,7 +261,7 @@ local kit = T.define("mel", {
             T.vfx("Mel_Q_warning_small_red", { pos = ctx.point, track = ctx.sp.dv.PostCastTime + 0.3 })
             ME.barrage(T, ctx)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mel.Q.tip"],
     },
     -- Rebuttal: ME.wTick reflects; the shield and move speed are here
     W = {
@@ -290,7 +290,7 @@ local kit = T.define("mel", {
                 onEnd = function() T.play("sfx_Mel_MelWShield_buffdeactivate", 0.6) end })
             p.w = { left = T.frames(sp.dv.Duration), n = {}, ctx = { key = "W", sp = sp, rank = r, player = ctx.player, dir = ctx.dir } }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mel.W.tip"],
     },
     -- Solar Snare: ME.eTick keeps the area going
     E = {
@@ -330,7 +330,7 @@ local kit = T.define("mel", {
             end
             p.e = { m = m, rank = r, age = 0, fx = T.vfx("Mel_E_AoE", { pos = ctx.player.Position, track = 4 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mel.E.tip"],
     },
     -- Golden Eclipse: every enemy with Overwhelm takes UltFlatDamage plus UltStackDamage a stack
     R = {
@@ -368,7 +368,7 @@ local kit = T.define("mel", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mel.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { ow = {}, jobs = {}, bonus = 0, bonusLeft = 0 } end,

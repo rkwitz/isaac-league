@@ -336,7 +336,7 @@ local kit = T.define("qiyana", {
         calc = {
             FinalDamage = function(T, v, c) return T.breakpoints(15, 4, { { 6, 4, 0 }, { 11, 4, 0 } }) + v("BonusADRatio") * T.bonusAd() + v("APRatio") * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["qiyana.passive.tip"],
     },
     -- Edge of Ixtal / Elemental Wrath: QI.qFire, QI.qHit, QI.canopy
     Q = {
@@ -353,7 +353,7 @@ local kit = T.define("qiyana", {
         },
         pct = { FalloffDamage = true },
         fire = function(T, ctx) QI.qFire(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["qiyana.Q.tip"],
     },
     -- Terrashape: QI.pick, QI.setElement; the passive in asBonus, range, onAutoHit and the tick
     W = {
@@ -379,7 +379,7 @@ local kit = T.define("qiyana", {
             T.vfx("Qiyana_W_Mis_" .. QI.FX[ctx.elem], { pos = ctx.elemPos })
             if dist > 5 then T.dash(ctx, player.Position + d:Normalized() * dist, ctx.sp.dv.DashSpeed + T.ms(), {}) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["qiyana.W.tip"],
     },
     E = {
         name = "Audacity", spell = "QiyanaE",
@@ -407,7 +407,7 @@ local kit = T.define("qiyana", {
                 T.S.attackTarget = e
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["qiyana.E.tip"],
     },
     -- Supreme Display of Talent: QI.rTick, QI.rBurst
     R = {
@@ -430,7 +430,7 @@ local kit = T.define("qiyana", {
                     fx = T.vfx("Qiyana_R_Mis", { pos = player.Position, dir = ctx.dir, height = 30, track = 2 }) }
             T.play("sfx_Qiyana_QiyanaRmis_OnMissileCast", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["qiyana.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { priv = {}, rPend = {}, combat = 0, elem = "rock" } end,   -- she starts with Terrain

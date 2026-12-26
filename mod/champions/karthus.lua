@@ -53,7 +53,7 @@ local kit = T.define("karthus", {
     passive = {
         name = "Death Defied",
         dv = { PassiveDuration = 7, RequiemCutoff = 4 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karthus.passive.tip"],
         text = function(T) local p = T.state().p; return p.dead and string.format("%.1f", p.dead / 30) or nil end,
     },
     -- Lay Waste: a blast (radius 160) at a point within 875, 0.528 s after the cast; double damage if it hits only one
@@ -87,7 +87,7 @@ local kit = T.define("karthus", {
                     else T.play(single and "sfx_Karthus_KarthusLayWasteSoundDummy_hitsingle" or "sfx_Karthus_KarthusLayWasteSoundDummy_hitmany", 0.9) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karthus.Q.tip"],
     },
     -- Wall of Pain: a wall TT_WallWidth long across the aim at a point within 1000, for 5 s (100 thick, the bin's
     -- radius). Each enemy touching it is slowed SlowPercent, fading to nothing over 5 s; once per cast. Isaac's
@@ -113,7 +113,7 @@ local kit = T.define("karthus", {
             p.walls[#p.walls + 1] = w
             T.play("sfx_Karthus_KarthusWallOfPainSoundDummy_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karthus.W.tip"],
     },
     -- Defile: toggle, mana per second; TotalDPS magic damage within 550 in quarter-second ticks. Passive: a kill
     -- gives back ManaRestoreOnKill mana.
@@ -142,7 +142,7 @@ local kit = T.define("karthus", {
             K.s.E.cd = T.frames(D.E.dv.ToggleCooldown)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karthus.E.tip"],
     },
     -- Requiem: a 3 s channel, then TotalDamage to every champion in the room (Isaac's bosses and champion monsters)
     R = {
@@ -186,7 +186,7 @@ local kit = T.define("karthus", {
                     T.play("sfx_Karthus_KarthusFallenOneDamageSound_OnBuffActivate", 1)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["karthus.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { walls = {}, slowed = {} } end,

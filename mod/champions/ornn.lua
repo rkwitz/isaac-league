@@ -347,7 +347,7 @@ local kit = T.define("ornn", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 1.1 * T.totalAd() end,
         },
         fire = function(T, ctx) OR.fissure(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ornn.Q.tip"],
     },
     -- Bellows Breath: OR.wTick; Brittle: OR.brittle / OR.consume
     W = {
@@ -371,7 +371,7 @@ local kit = T.define("ornn", {
             local speed = T.ms() * ctx.sp.dv.MovementSpeedReduction
             T.dash(ctx, player.Position + ctx.dir * T.lu(speed * ctx.sp.dv.BreathDuration), speed, {})
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ornn.W.tip"],
     },
     -- Searing Charge: OR.eTick (terrain ahead), OR.eEnd (the shockwave)
     E = {
@@ -400,7 +400,7 @@ local kit = T.define("ornn", {
                 end },
                 onEnd = function(T, c, pos) OR.eEnd(T, c, pos) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ornn.E.tip"],
     },
     -- Call of the Forge God: OR.waveTick, OR.redirect
     R = {
@@ -440,7 +440,7 @@ local kit = T.define("ornn", {
             T.vo("vo_Ornn_OrnnRCharge_cast3D", 1)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ornn.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { brittle = {}, pillars = {}, amp = { a = 0, m = 0, h = 0 } } end,

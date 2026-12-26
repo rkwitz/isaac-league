@@ -257,7 +257,7 @@ local kit = T.define("sion", {
     passive = {
         name = "Glory in Death",
         dv = { Lifesteal = 1, PercentMaxHP = 0.1, NonChampCap = 75, StructureMod = 0.4 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sion.passive.tip"],
     },
     -- Decimating Smash: hold Q to charge, release to swing (see SI.qRelease)
     Q = {
@@ -279,7 +279,7 @@ local kit = T.define("sion", {
             p.q = { rank = ctx.rank, f = 0, dir = ctx.dir, fx = T.vfx("Sion_Q_Indicator", { follow = ctx.player, dir = ctx.dir, track = SI.Q_FULL + 0.5 }) }
             T.channel({ key = "Q", seconds = SI.Q_FULL + 1, anim = "sion_spell1_chrg", face = ctx.dir })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sion.Q.tip"],
     },
     -- Soul Furnace: passive: HPPerKill max health a kill, HPPerChampKill for a champion enemy; active: see SI.burst
     W = {
@@ -308,7 +308,7 @@ local kit = T.define("sion", {
             SI.burst(T, player)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sion.W.tip"],
     },
     -- Roar of the Slayer: a shockwave (800, 1800) stopping at the first enemy: TotalDamage, slowed SlowAmount% for
     -- 2.5 s (the armor shred has no Isaac counterpart). A non-champion it hits is flung 1350 on, stunned 0.75 s,
@@ -342,7 +342,7 @@ local kit = T.define("sion", {
                 T.knockback(e, e.Position - c.dir * 10, SI.E_FLING)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sion.E.tip"],
     },
     -- Unstoppable Onslaught: see SI.tickR / SI.slam
     R = {
@@ -367,7 +367,7 @@ local kit = T.define("sion", {
             T.dash(ctx, player.Position + ctx.dir * T.lu(10000), ms, {})
             T.playAction("sion_spell4_run", 1, ctx.dir, false)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sion.R.tip"],
     },
     hooks = {
         keep = { "kills" },   -- saved with the run (main.lua S.packKit)

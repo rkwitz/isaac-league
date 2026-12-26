@@ -95,7 +95,7 @@ local kit = T.define("missfortune", {
     killVo = "vo_MissFortune_Laugh3DGeneral",
     passive = {
         name = "Love Tap",
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["missfortune.passive.tip"],
     },
     -- Double Up: a shot at an enemy within 550 (1400 speed); it bounces to the nearest enemy behind them (see
     -- MF.bounceTarget), which can crit for TotalDamageCrit and always does if the first shot killed. No one behind:
@@ -142,7 +142,7 @@ local kit = T.define("missfortune", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["missfortune.Q.tip"],
     },
     -- Strut: passively PassiveBaseMS after 4 s without taking damage (any hit resets it), PassiveMaxMS after 3 s more;
     -- the cast gives the full bonus at once plus ActiveAS attack speed for 4 s. Love Taps take 2 s off its cooldown.
@@ -171,7 +171,7 @@ local kit = T.define("missfortune", {
                 T.play("sfx_MissFortune_MissFortuneViciousStrikes_OnBuffDeactivate", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["missfortune.W.tip"],
     },
     -- Make It Rain: a 350 area within 1000 for 2 s, TicksPerSecond hits of a quarter of the damage per second each
     -- (8 in all), slowing TotalSlowAmount while they stand in it (League gives no lingering slow)
@@ -225,7 +225,7 @@ local kit = T.define("missfortune", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["missfortune.E.tip"],
     },
     -- Bullet Time: a 3 s channel (a move or attack order or another cast ends it, see T.channel) firing BaseWaves waves into a 30 degree cone, 1450 long:
     -- each wave is six streams at +-3, 9 and 15 degrees (2000 speed, 40 wide, piercing), hitting each enemy once for
@@ -272,7 +272,7 @@ local kit = T.define("missfortune", {
                     if not reason then T.playAction("missfortune_spell4_to_idle", 1, dir, true) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["missfortune.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { calm = 0, tier = 0 } end,

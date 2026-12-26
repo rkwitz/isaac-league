@@ -294,7 +294,7 @@ local kit = T.define("briar", {
             BleedMaxDamageOverDurationTooltip = function(T, v, c) return (T.byLevel(2, 10) + 0.1 * T.bonusAd()) * v("BleedDuration") * 2 end,
             TotalHealPerMissingHPPercentTooltip = function(T, v, c) return (v("HealShieldPerMissingHPPercent") + 0.00025 * T.bonusHp()) * 100 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["briar.passive.tip"],
     },
     -- Head Rush: a leap to the target; stun, and the shred as more damage from her (Isaac's monsters have no resists)
     Q = {
@@ -329,7 +329,7 @@ local kit = T.define("briar", {
                     if not p.frenzy then T.S.attackTarget = t end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["briar.Q.tip"],
     },
     -- Blood Frenzy / Snack Attack: BR.frenzyStart, BR.frenzyTick, BR.frenzyHit
     W = {
@@ -365,7 +365,7 @@ local kit = T.define("briar", {
             T.resetAttack()
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["briar.W.tip"],
     },
     -- Chilling Scream: a locked 1 s charge, released by the recast or at full charge (BR.scream)
     E = {
@@ -401,7 +401,7 @@ local kit = T.define("briar", {
                     BR.scream(T, ctx, math.min(1, ch.t / ch.total))
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["briar.E.tip"],
     },
     -- Certain Death: BR.rHit (the mark and the second cast), BR.rLand, then Blood Frenzy on the prey
     R = {
@@ -424,7 +424,7 @@ local kit = T.define("briar", {
                 onArrive = function(T, c, t) BR.rHit(T, c, t) end })
             m.onEnd = function(T, c, pos) T.vfx("Briar_R_Mis_Expire", { pos = pos }) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["briar.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { bleeds = {}, shred = {} } end,

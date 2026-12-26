@@ -339,7 +339,7 @@ local kit = T.define("skarner", {
             DamageMonsterCap = function(T, v, c) return T.byLevel(100, 300) end,
         },
         pct = { PercentHealthDamage = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["skarner.passive.tip"],
     },
     -- Shattered Earth / Upheaval: the empowered attacks in attackAnim/onAutoHit (SK.qSplash), the throw SK.throw
     Q = {
@@ -366,7 +366,7 @@ local kit = T.define("skarner", {
             SK.throw(T, player, T.dirTo(player.Position, aim))
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["skarner.Q.tip"],
     },
     -- Seismic Bastion: the shield as the cast starts (onCast), the quake when it ends
     W = {
@@ -394,7 +394,7 @@ local kit = T.define("skarner", {
             end
             if any then T.play("sfx_Skarner_SkarnerW_hit", 0.8) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["skarner.W.tip"],
     },
     -- Ixtal's Impact: SK.eTick, SK.pin, SK.eEnd
     E = {
@@ -413,7 +413,7 @@ local kit = T.define("skarner", {
                     fx = T.vfx("Skarner_E_Dash_Sonic_Boom", { model = true }) }
             T.playAction("spell3_run", 1, ctx.dir, true)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["skarner.E.tip"],
     },
     -- Impale: SK.impale, SK.rTick
     R = {
@@ -431,7 +431,7 @@ local kit = T.define("skarner", {
             T.playAction("spell4_hit1", 1, ctx.dir, true)
             if SK.p(T).r then T.vo("vo_Skarner_Spell3DRHitMax", 0.4) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["skarner.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { quake = {} } end,

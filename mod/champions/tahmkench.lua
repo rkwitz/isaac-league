@@ -229,7 +229,7 @@ local kit = T.define("tahmkench", {
         calc = {
             TotalDamage = function(T, v, c) return T.breakpoints(5, 5, { { 12, 0, 5 } }) + 0.04 * T.bonusHp() + ((v("APRatioPer100BonusHP") * T.bonusHp()) * (0.01)) * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tahmkench.passive.tip"],
     },
     -- Tongue Lash: TK.lash
     Q = {
@@ -255,7 +255,7 @@ local kit = T.define("tahmkench", {
             p.qm = m
             T.playAction("tahmkench_spell1_out", 1, ctx.dir, false)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tahmkench.Q.tip"],
     },
     -- Abyssal Dive: the channel here, TK.surface
     W = {
@@ -280,7 +280,7 @@ local kit = T.define("tahmkench", {
                 end })
             T.play("sfx_TahmKench_TahmKenchW_warning", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tahmkench.W.tip"],
     },
     -- Thick Skin: grey health in onDamage, healed in TK.greyTick; the active turns it into a shield
     E = {
@@ -302,7 +302,7 @@ local kit = T.define("tahmkench", {
             T.vfx("TahmKench_E_Shield", { model = true, track = sp.dv.ShieldDuration })
             T.play("sfx_TahmKench_TahmKenchEShield_buffactivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tahmkench.E.tip"],
     },
     -- Devour: TK.target, TK.devour, TK.spit, TK.rTick
     R = {
@@ -335,7 +335,7 @@ local kit = T.define("tahmkench", {
             TK.spit(T, player, aim)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["tahmkench.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { taste = {}, grey = 0, quiet = 0, greyT = 0 } end,

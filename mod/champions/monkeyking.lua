@@ -235,7 +235,7 @@ local kit = T.define("monkeyking", {
             BonusArmor = function(T, v, c) return T.byLevel(4.5, 10) end,
             TooltipMaxArmor = function(T, v, c) return (c("BonusArmor")) * (v("TooltipMult")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["monkeyking.passive.tip"],
     },
     -- Crushing Blow: the next attack gains range and bonus damage (League's armor cut is one of the enemy stat cuts
     -- Isaac skips); hits by him or the clone shorten the cooldown (WK.onHit)
@@ -260,7 +260,7 @@ local kit = T.define("monkeyking", {
             end,
         },
         fire = function(T, ctx) WK.crushing(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["monkeyking.Q.tip"],
     },
     -- Warrior Trickster: dash, a second invisible, a stationary clone for 4 s (WK.trickster)
     W = {
@@ -271,7 +271,7 @@ local kit = T.define("monkeyking", {
         vo = "vo_MonkeyKing_MonkeyKingDecoySwipe_OnCast", voChance = 0.3,
         dv = { CloneDamageMod = { 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65 }, StealthDuration = 1, CloneDuration = 4, DashSpeed = 900, RangeClamp = 300, MinRange = 100 },
         fire = function(T, ctx) WK.trickster(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["monkeyking.W.tip"],
     },
     -- Nimbus Strike: dash to an enemy, cloud clones strike two more, then attack speed (WK.nimbus)
     E = {
@@ -286,7 +286,7 @@ local kit = T.define("monkeyking", {
             TotalDamageMonsters = function(T, v, c) return (c("TotalDamage")) * (v("MonsterDamageRatio")) end,
         },
         fire = function(T, ctx) WK.nimbus(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["monkeyking.E.tip"],
     },
     -- Cyclone: a 2 s spin with knock-ups and max-health damage; a second spin within 8 s (WK.cyclone)
     R = {
@@ -313,7 +313,7 @@ local kit = T.define("monkeyking", {
             WK.cyclone(T, { rank = T.rank("R"), player = player }, true)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["monkeyking.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0, invis = 0 } end,

@@ -415,7 +415,7 @@ local kit = T.define("viego", {
         pct = { TotalPercentHealthOnHit = true },
         dmg = { calc = "TotalDamage", type = "physical" },
         fire = function(T, ctx) VG.thrust(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viego.Q.tip"],
     },
     -- Spectral Maw: the charge VG.charge, the recast VG.release
     W = {
@@ -430,7 +430,7 @@ local kit = T.define("viego", {
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) VG.charge(T, ctx) end,
         recast = function(T, rc, player, aim) return VG.release(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["viego.W.tip"],
     },
     -- Harrowed Path: VG.path, the mist VG.mistTick
     E = {

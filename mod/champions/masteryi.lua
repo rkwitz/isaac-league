@@ -36,7 +36,7 @@ local kit = T.define("masteryi", {
         calc = {
             TotalDamage = function(T, v, c) return 0.5 * T.totalAd() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["masteryi.passive.tip"],
         text = function(T) local p = T.state().p; return (p.stacks or 0) > 0 and tostring(p.stacks) or nil end,
         ready = function(T) return (T.state().p.stacks or 0) >= 3 end,
     },
@@ -104,7 +104,7 @@ local kit = T.define("masteryi", {
                     T.S.attackCooldown = 0   -- BasicAttackCDR: the attack resets
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["masteryi.Q.tip"],
     },
     -- Meditate: channels up to 4 s (moving or pressing W again ends it), healing TotalHeal over the channel in 0.5 s
     -- ticks, up to double at low health; damage reduction InitialDR for the first 0.5 s, DamageReduction after, and
@@ -157,7 +157,7 @@ local kit = T.define("masteryi", {
             K.s.W.recast = { left = T.frames(secs) + 2 }
         end,
         recast = function(T, rc, player, aim) T.endChannel("recast"); return true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["masteryi.W.tip"],
     },
     -- Wuju Style: 5 s of attacks dealing TotalDamage extra true damage
     E = {
@@ -183,7 +183,7 @@ local kit = T.define("masteryi", {
                 T.play("sfx_MasterYi_WujuStyleSuperCharged_OnBuffDeactivate", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["masteryi.E.tip"],
     },
     -- Highlander: 7 s of move and attack speed. Champion takedowns (Isaac's bosses and champion monsters) extend it by
     -- 7 s and take 70% off his basic abilities' cooldowns. (Slow immunity: Isaac doesn't slow the player.)
@@ -206,7 +206,7 @@ local kit = T.define("masteryi", {
                     T.play("sfx_MasterYi_Highlander_OnBuffDeactivate", 0.8)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["masteryi.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, last = -9999 } end,

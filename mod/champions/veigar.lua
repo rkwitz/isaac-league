@@ -45,7 +45,7 @@ local kit = T.define("veigar", {
         calc = {
             APPerStack = function(T, v, c) return 1 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["veigar.passive.tip"],
         text = function(T) local s = T.state().p.stacks or 0; return s > 0 and tostring(s) or nil end,
     },
     -- Baleful Strike: a bolt (1050 at 2200) through the first two enemies
@@ -65,7 +65,7 @@ local kit = T.define("veigar", {
             local p = T.state().p
             p.qMark[GetPtrHash(e)] = T.frame()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["veigar.Q.tip"],
     },
     -- Dark Matter: lands 1.2 s later in a 225 circle. BaseCooldown 8 (the bin's own cooldown is 0), less 10% per 50 stacks
     W = {
@@ -90,7 +90,7 @@ local kit = T.define("veigar", {
                     T.play("sfx_Veigar_VeigarDarkMatter_hit", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["veigar.W.tip"],
     },
     -- Event Horizon: after 0.5 s a cage (radius 390) stands for 3 s; an enemy crossing its edge is stunned (a freeze),
     -- once per cast
@@ -125,7 +125,7 @@ local kit = T.define("veigar", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["veigar.E.tip"],
     },
     -- Primordial Burst: an accelerating bolt (500 to 4000, +4000/s) at an enemy; up to double damage with missing
     -- health, full double below 33%
@@ -163,7 +163,7 @@ local kit = T.define("veigar", {
             m.accel = true
             T.state().p.rMis = m
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["veigar.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

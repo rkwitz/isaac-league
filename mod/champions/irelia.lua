@@ -145,7 +145,7 @@ local kit = T.define("irelia", {
         },
         ready = function(T) return T.state().p.stacks >= D.passive.dv.MaxStacks end,
         text = function(T) local n = T.state().p.stacks; return n > 0 and tostring(n) or nil end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["irelia.passive.tip"],
     },
     -- Bladesurge: dashes (1400 + her move speed) through an enemy within 600 for ChampionDamage (MinionDamage off
     -- champions) and heals HealAmount. If it dies, the cooldown is over; if it was Unsteady, it's 0.2 s.
@@ -186,7 +186,7 @@ local kit = T.define("irelia", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["irelia.Q.tip"],
     },
     -- Defiant Dance: press to brace (up to MaxDuration s, rooted, no attacks): FinalPhysicalDR% less physical damage and
     -- FinalMagicDR% less magic; let go to strike (IR.wRelease). Fervor's timer waits meanwhile.
@@ -209,7 +209,7 @@ local kit = T.define("irelia", {
             p.pPaused = true
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["irelia.W.tip"],
     },
     -- Flawless Duet: a blade (0.264 s) to a spot within 775; within BuffDuration s she throws the second (the recast,
     -- or on its own to her feet at the end) and they meet (IR.converge). The cooldown starts then.
@@ -238,7 +238,7 @@ local kit = T.define("irelia", {
             IR.second(player, T.clamp(player.Position, aim, D.E.range))
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["irelia.E.tip"],
     },
     -- Vanguard's Edge: a barrage (1000, 160 wide, 2000/s) through everything for MissileDamage (champions turn
     -- Unsteady); on the first champion it stops and leaves a cage (CAGE, a guess) for ZoneDuration s: crossing its
@@ -276,7 +276,7 @@ local kit = T.define("irelia", {
                     end
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["irelia.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, pLeft = 0, unsteady = {} } end,

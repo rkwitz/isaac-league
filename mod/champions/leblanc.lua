@@ -296,7 +296,7 @@ local kit = T.define("leblanc", {
     passive = {
         name = "Mirror Image",
         dv = { TooltipCooldown = 60, Cooldown = 60 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leblanc.passive.tip"],
     },
     -- Sigil of Malice: LB.sigil, a homing sigil; ability damage on the mark detonates it (hooks.dealing)
     Q = {
@@ -310,7 +310,7 @@ local kit = T.define("leblanc", {
             MarkDamage = function(T, v, c) return v("BaseMarkDamage") + v("APRatio") * T.ap() end,
         },
         fire = function(T, ctx) LB.sigil(T, ctx, false) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leblanc.Q.tip"],
     },
     -- Distortion: LB.distortion, a dash and a blast; the recast returns her (LB.back)
     W = {
@@ -324,7 +324,7 @@ local kit = T.define("leblanc", {
         },
         fire = function(T, ctx) LB.distortion(T, ctx, false) end,
         recast = function(T, rc, player, aim) return LB.back(T, "W") end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leblanc.W.tip"],
     },
     -- Ethereal Chains: LB.chains, a chain to the first enemy hit; held 1.5 s, it roots (LB.tetherTick)
     E = {
@@ -338,7 +338,7 @@ local kit = T.define("leblanc", {
             DelayedDamage = function(T, v, c) return v("BaseDelayedDamage") + v("DelayedAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) LB.chains(T, ctx, false) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leblanc.E.tip"],
     },
     -- Mimic: LB.mimic, her latest basic ability again (LB.setLast gives R its targeting); a mimicked Distortion
     -- has its own return
@@ -357,7 +357,7 @@ local kit = T.define("leblanc", {
         },
         fire = function(T, ctx) LB.mimic(T, ctx) end,
         recast = function(T, rc, player, aim) return LB.back(T, "R") end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leblanc.R.tip"],
     },
     hooks = {
         reset = function(T, K)

@@ -65,7 +65,7 @@ local kit = T.define("zilean", {
     -- has no ally in Isaac, so it does nothing here.
     passive = {
         name = "Time In A Bottle",
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zilean.passive.tip"],
     },
     -- Time Bomb: a bomb tossed (1100) to a point within 900 sticks to the first enemy that comes near it; 3 s later it
     -- blows up (250). A second bomb on a carrier sets the first off at once, stunning (a freeze) everything in the blast.
@@ -92,7 +92,7 @@ local kit = T.define("zilean", {
                 Stick(T, b)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zilean.Q.tip"],
     },
     -- Rewind: Time Bomb's and Time Warp's cooldowns drop by 10 s
     W = {
@@ -107,7 +107,7 @@ local kit = T.define("zilean", {
             for _, k in ipairs({ "Q", "E" }) do s[k].cd = math.max(0, s[k].cd - f) end
             T.vfx("Zilean_W_ChronoRefresh_tar", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zilean.W.tip"],
     },
     -- Time Warp: a champion (boss or champion monster) under the cursor within 550 is slowed SpeedAmount% for 2.5 s;
     -- with none there, Zilean (the allied champion) gets SpeedAmount% move speed
@@ -134,7 +134,7 @@ local kit = T.define("zilean", {
                 T.play("sfx_Zilean_TimeWarp_OnCast", 0.9)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zilean.E.tip"],
     },
     -- Chronoshift: a rune on himself for 5 s; if he'd die meanwhile he's held in stasis for 3 s, then revived with
     -- RTotalHeal health
@@ -159,7 +159,7 @@ local kit = T.define("zilean", {
                 if not q.revive then T.vfxStop(q.runeFx); q.runeFx = nil end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zilean.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { bombs = {} } end,

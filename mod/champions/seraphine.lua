@@ -182,7 +182,7 @@ local kit = T.define("seraphine", {
             AutoDamage = function(T, v, c) return T.byLevel(4, 25) + v("NoteAPRatio") * T.ap() end,
         },
         ready = function(T) local K = T.state(); return K ~= nil and K.p.armed == true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["seraphine.passive.tip"],
     },
     Q = {
         name = "High Note", spell = "SeraphineQ",
@@ -200,7 +200,7 @@ local kit = T.define("seraphine", {
             SE.q(T, ctx, false)
             SE.cast(T, ctx, SE.q, "seraphin_p_spell1", "sfx_Seraphine_SeraphineQCastEcho_OnCast", "vo_Seraphine_SeraphineQCastEcho_cast3D")
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["seraphine.Q.tip"],
     },
     W = {
         name = "Surround Sound", spell = "SeraphineW",
@@ -221,7 +221,7 @@ local kit = T.define("seraphine", {
             SE.w(T, ctx, false)
             SE.cast(T, ctx, SE.w, "seraphin_passive_spell2", "sfx_Seraphine_SeraphineWCastEcho_OnCast", "vo_Seraphine_SeraphineWCastEcho_cast3D")
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["seraphine.W.tip"],
     },
     E = {
         name = "Beat Drop", spell = "SeraphineE",
@@ -238,7 +238,7 @@ local kit = T.define("seraphine", {
             SE.e(T, ctx, false)
             SE.cast(T, ctx, SE.e, "seraphin_passive_spell3", "sfx_Seraphine_SeraphineECastEcho_OnCast", "vo_Seraphine_SeraphineECastEcho_cast3D")
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["seraphine.E.tip"],
     },
     -- Encore: a wave (1200 at 1600, 160 wide) through everything: R1TotalDamage and a RChannelDuration s Charm;
     -- each champion it strikes carries it RRange further
@@ -279,7 +279,7 @@ local kit = T.define("seraphine", {
                     end
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["seraphine.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { notes = 0, noteLeft = 0, count = 0, armed = false, echo = {}, qLand = {} } end,

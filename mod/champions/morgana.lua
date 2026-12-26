@@ -43,7 +43,7 @@ local kit = T.define("morgana", {
     passive = {
         name = "Soul Siphon",
         dv = { HealPercent = 18 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["morgana.passive.tip"],
     },
     -- Dark Binding: starfire (1300) that roots the first enemy hit for RootDuration
     Q = {
@@ -65,7 +65,7 @@ local kit = T.define("morgana", {
             T.vfx("Morgana_Q_Tar_Buf", { follow = e, height = 0, track = secs })
             T.vo("vo_Morgana_MorganaQ_hit3D", 0.4)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["morgana.Q.tip"],
     },
     -- Tormented Shadow: 5 s of cursed ground (radius 280) at a point within 900, TotalMinDamage a second (in half-second
     -- ticks), up to double on enemies missing health
@@ -93,7 +93,7 @@ local kit = T.define("morgana", {
             T.zone(ctx, ctx.point, { radius = sp.radius, seconds = T.calc(sp, "WDuration", r), every = T.calc(sp, "TickRate", r),
                 vfx = "Morgana_W_Tar_Green", spec = sp })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["morgana.W.tip"],
     },
     -- Black Shield: a magic shield on herself, TotalShieldStrength for 5 s, absorbing magic damage only (Isaac's
     -- lasers, fire and explosions). Immunity to disables has nothing to guard against: Isaac doesn't disable her.
@@ -119,7 +119,7 @@ local kit = T.define("morgana", {
                 T.play("sfx_Morgana_MorganaE_OnBuffDeactivate", 0.7)
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["morgana.E.tip"],
     },
     -- Soul Shackles: chains to every champion (Isaac's bosses and champion monsters) within 625: TotalDamage and a 20%
     -- slow; after 3 s, those still within 1050 take TotalDamage again and are stunned. She's faster while it lasts.
@@ -164,7 +164,7 @@ local kit = T.define("morgana", {
             end })
             K.p.chains = chains
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["morgana.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

@@ -46,6 +46,9 @@ mod/resources/gfx/CharacterMenu.anm2
 mod/resources/gfx/CharacterPortraits.anm2
 mod/resources/gfx/Death Screen.anm2
 
+# League's tooltip text, built by scripts/league_text.py from your own League files
+mod/league_text.lua
+
 # Scratch and file-transfer folders (Claude keeps these in game_modding/_claude_scratch, outside the repo)
 xfer/
 _claude_scratch/

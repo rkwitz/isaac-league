@@ -135,7 +135,7 @@ local kit = T.define("nami", {
         calc = {
             TotalMSBonus = function(T, v, c) return v("FlatMS") + 0.25 * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nami.passive.tip"],
     },
     -- Aqua Prison: a bubble to a point within 850 landing 0.7 s later (200): TotalDamageTT and 1.5 s suspended
     Q = {
@@ -165,7 +165,7 @@ local kit = T.define("nami", {
                     T.play("sfx_Nami_NamiQDebuff_OnBuffActivate", 0.6)
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nami.Q.tip"],
     },
     -- Ebb and Flow: water to the enemy at the cursor within 725, or to Nami herself; it bounces enemy to Nami to
     -- enemy (800 apart, up to MaxTargets), each bounce BounceScaling stronger or weaker
@@ -189,7 +189,7 @@ local kit = T.define("nami", {
             if e then NA.hop(T, ctx, player.Position, e, 1, 1, NA.W_SPEED)
             else NA.land(T, { ctx = ctx, to = "self", mult = 1, n = 1 }) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nami.W.tip"],
     },
     -- Tidecaller's Blessing (on herself): her next HitCount attacks or abilities within BuffDuration slow by
     -- TotalSlow for 1 s and deal TotalDamage more magic damage
@@ -215,7 +215,7 @@ local kit = T.define("nami", {
             T.play("sfx_Nami_NamiE_OnBuffActivate", 0.8)
             NA.tides(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nami.E.tip"],
     },
     -- Tidal Wave: a wave (850, 250 each side) out to 2750: TotalDamage, 0.5 s up and slowed 70% for 2 s plus 0.002 s
     -- a unit it travelled (4 at most); Nami gets double Surging Tides as it leaves
@@ -244,7 +244,7 @@ local kit = T.define("nami", {
                     T.slow(e, sp.dv.SlowAmount / 100, math.min(sp.dv.MaxSlowDuration, sp.dv.MinSlowDuration + went * sp.dv.DistToSlowRatio))
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nami.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { hops = {} } end,

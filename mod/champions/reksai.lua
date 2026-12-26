@@ -255,7 +255,7 @@ local kit = T.define("reksai", {
         calc = {
             HealAmount = function(T, v, c) return T.byLevel(v("HealPercentStartValue"), v("HealPercentEndValue")) * T.maxHp() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["reksai.passive.tip"],
     },
     -- Queen's Wrath: three attacks in 3 s (refreshed by each) with +35% attack speed, each hitting everyone within
     -- AoERange of the target for TotalDamageTooltip; the cooldown starts when it's spent.
@@ -306,7 +306,7 @@ local kit = T.define("reksai", {
                 end })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["reksai.Q.tip"],
     },
     -- Burrow: +BurrowedMoveSpeed, ghosted, no attacks (an attack command on a near enemy brings her up), Q and E
     -- become Prey Seeker and Tunnel. Un-burrow: UnburrowDamage magic within KnockupRange, knocking up for
@@ -330,7 +330,7 @@ local kit = T.define("reksai", {
                 st.cd = T.frames(RK.UNBURROW_CD)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["reksai.W.tip"],
     },
     -- Furious Bite: a bite for BaseDamageCalculation physical, or EmpoweredDamageCalculation true at 100 Fury.
     -- Tunnel (burrowed): an 850 dig at 500 + her speed leaving two linked entrances; standing at one, E takes her
@@ -380,7 +380,7 @@ local kit = T.define("reksai", {
                 vfx = { hit = full and "RekSai_E_hit_tar_full" or "RekSai_E_hit_tar" } })
             T.play(full and "sfx_Reksai_ReksaiE_hit_fullstacks" or "sfx_Reksai_ReksaiE_hit", 0.9)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["reksai.E.tip"],
     },
     -- Void Rush: an enemy she damaged in the last PreyMarkDuration seconds, within 1500; under the ground
     -- (untargetable) for CastBuffDuration, then an unstoppable leap at LeapMovementSpeed for RBaseDamageCalc +
@@ -409,7 +409,7 @@ local kit = T.define("reksai", {
             for _, m in pairs(p.marks) do T.vfxStop(m.fx); m.fx = nil end
             RK.rush(T, ctx, ctx.target)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["reksai.R.tip"],
     },
     hooks = {
         reset = function(T, K)

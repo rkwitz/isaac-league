@@ -56,7 +56,7 @@ local kit = T.define("kennen", {
     passive = {
         name = "Mark of the Storm",
         dv = { EnergyRestore = 25, StunDuration = 1.25, ReducedStunDuration = 0.5, MarkDuration = 6, DiminishingReturnDuration = 6 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kennen.passive.tip"],
     },
     -- Thundering Shuriken: the first enemy hit takes TotalDamage magic and a Mark
     Q = {
@@ -72,7 +72,7 @@ local kit = T.define("kennen", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         onHit = function(T, ctx, e) KN.mark(e) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kennen.Q.tip"],
     },
     -- Electrical Surge. Passive: every 5th attack (4 attacks charge it; he spawns charged) adds TotalDamagePassive magic
     -- (TotalDamagePassiveCrit on a crit) and a Mark. Active: TotalDamageActive magic and a Mark to every Marked enemy
@@ -110,7 +110,7 @@ local kit = T.define("kennen", {
             end
             if any then T.play("sfx_Kennen_KennenBringTheLight_hit", 0.9) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kennen.W.tip"],
     },
     -- Lightning Rush: a ball of lightning for DurationAsBall s, +MovementSpeed move speed, ghosted, no attacks; every
     -- enemy within DamageRadius takes TotalDamage magic once (DamageToMinions of it on non-champions) and a Mark;
@@ -140,7 +140,7 @@ local kit = T.define("kennen", {
             local p = T.state().p
             if p.ball and p.ball.age >= T.frames(D.E.dv.RecastAfter) then KN.endBall(player) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kennen.E.tip"],
     },
     -- Slicing Maelstrom: for KennenRDuration s, every KennenRTickRate s, PerTickDamageCalculated magic to every enemy
     -- within 550, +DamageAmp of it for each earlier bolt on that enemy (at most +50%), and a Mark (at most 3 per
@@ -164,7 +164,7 @@ local kit = T.define("kennen", {
             p.rFx = T.vfx("Kennen_R_Cast_Green", { follow = player, track = sp.dv.KennenRDuration })
             T.play("sfx_Kennen_KennenShurikenStorm_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kennen.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { marks = {}, charge = D.W.dv.Charge, rLeft = 0, asLeft = 0 } end,

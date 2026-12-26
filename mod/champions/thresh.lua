@@ -197,7 +197,7 @@ local kit = T.define("thresh", {
             CurrentSoulBonus = function(T, v, c) return v("StatValuePerSoul") * (T.state().p.soulCount or 0) end,
         },
         text = function(T) local n = T.state().p.soulCount or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["thresh.passive.tip"],
     },
     -- Death Sentence: TH.hook; recast while the enemy is held to leap to it (TH.LEAP_SPEED)
     Q = {
@@ -222,7 +222,7 @@ local kit = T.define("thresh", {
             T.dash(ctx, e.Position, TH.LEAP_SPEED, { target = e })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["thresh.Q.tip"],
     },
     -- Dark Passage: the lantern lands at the cursor (950) after 0.5 s and stays LanternDuration s (gone if he's 1500
     -- away), gathering souls near it; he takes TotalShield for ShieldDuration s
@@ -248,7 +248,7 @@ local kit = T.define("thresh", {
             T.vfx("Thresh_W_Shield", { model = true, track = secs })
             T.play("sfx_Thresh_ThreshWShield_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["thresh.W.tip"],
     },
     -- Flay: passive, TH.charge; active, a 1075 sweep from 550 behind him to 525 ahead (110 wide) that knocks enemies
     -- 200 toward the cursor's side, slows and deals TotalDamage
@@ -282,7 +282,7 @@ local kit = T.define("thresh", {
             end
             if hit then T.play("sfx_Thresh_ThreshEMissile_hit", 0.9) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["thresh.E.tip"],
     },
     -- The Box: TH.tickBox, for WallDuration s
     R = {
@@ -316,7 +316,7 @@ local kit = T.define("thresh", {
             T.play("sfx_Thresh_ThreshR_buffactivate", 0.7)
             T.state().p.box = box
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["thresh.R.tip"],
     },
     hooks = {
         keep = { "soulCount" },   -- saved with the run (main.lua S.packKit)

@@ -238,7 +238,7 @@ local kit = T.define("orianna", {
             StackDamage = function(T, v, c) return (c("TotalDamage")) * (v("StackMult")) end,
             StackDamageMax = function(T, v, c) return (c("TotalDamage")) * ((v("StackMult")) * (2)) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["orianna.passive.tip"],
     },
     -- Command: Attack: the ball flies to a point and rests there (OR.attack)
     Q = {
@@ -255,7 +255,7 @@ local kit = T.define("orianna", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) OR.attack(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["orianna.Q.tip"],
     },
     -- Command: Dissonance: a pulse and a 3 s field at the ball (OR.dissonance, OR.fieldTick)
     W = {
@@ -271,7 +271,7 @@ local kit = T.define("orianna", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) OR.dissonance(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["orianna.W.tip"],
     },
     -- Command: Protect: the ball to her, a shield; on her it adds armor and magic resist (OR.protect)
     E = {
@@ -289,7 +289,7 @@ local kit = T.define("orianna", {
         },
         dmg = { calc = "TotalDamageTooltip", type = "magic" },
         fire = function(T, ctx) OR.protect(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["orianna.E.tip"],
     },
     -- Command: Shockwave: stun and pull around the ball (OR.shockwave)
     R = {
@@ -306,7 +306,7 @@ local kit = T.define("orianna", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) OR.shockwave(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["orianna.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0 } end,

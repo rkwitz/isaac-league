@@ -107,7 +107,7 @@ local kit = T.define("xayah", {
             f16 = function(T, v, c) return XA.passPct(T) end,
             f12 = function(T, v, c) return v("PFeatherDuration") end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xayah.passive.tip"],
     },
     -- Double Daggers: two daggers, one from each side, 0.25 s apart, out to 1100 (3500, 50 wide) through everything:
     -- TotalDamage to the first enemy each hits, MultiHitDamage after; a Feather where each stops
@@ -148,7 +148,7 @@ local kit = T.define("xayah", {
             dagger(1)
             p.q2 = { left = T.frames(XA.Q_GAP), fire = function() dagger(2) end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xayah.Q.tip"],
     },
     -- Deadly Plumage: 4 s of WAttackSpeedAmount% attack speed; each attack sends a second blade for 25% of it, and a
     -- blade hitting a champion gives 30% speed for 1.5 s
@@ -169,7 +169,7 @@ local kit = T.define("xayah", {
             T.play("sfx_Xayah_XayahW_cast_loop", 0.5)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xayah.W.tip"],
     },
     -- Bladecaller: needs a Feather down; calls them all back (XA.recall)
     E = {
@@ -185,7 +185,7 @@ local kit = T.define("xayah", {
         },
         canCast = function(T, ctx) local p = T.state().p; return #p.feathers > 0 and p.rLeft <= 0 end,
         fire = function(T, ctx) XA.recall(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xayah.E.tip"],
     },
     -- Featherstorm: 1.5 s in the air, untargetable; after 1 s, 5 feathers in a 30 degree cone (1100): Damage to each
     -- enemy, and a Feather where each stops
@@ -207,7 +207,7 @@ local kit = T.define("xayah", {
             T.vfx("Xayah_R_Ground_Cas", { pos = player.Position, track = XA.R_UP })
             T.vfx("Xayah_R_Ground_Cas_indicator", { pos = player.Position, dir = ctx.dir })   -- the cone
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["xayah.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { feathers = {}, pst = 0, pLeft = 0, wLeft = 0, rLeft = 0 } end,

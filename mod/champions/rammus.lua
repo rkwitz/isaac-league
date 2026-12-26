@@ -85,7 +85,7 @@ local kit = T.define("rammus", {
             RAM.endBall()
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rammus.Q.tip"],
     },
     -- Defensive Ball Curl: 7 s of bonus armor and MR (flat + a share of his own), and whatever hits him takes
     -- ReturnDamageCalc; recast after 1 s ends it, and Powerball cancels it
@@ -117,7 +117,7 @@ local kit = T.define("rammus", {
             RAM.endCurl()
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rammus.W.tip"],
     },
     -- Frenzying Taunt: an enemy within 325 is Taunted (it walks at him and its shots miss) and, being a monster,
     -- takes MonsterDamageCalc
@@ -141,7 +141,7 @@ local kit = T.define("rammus", {
             T.vfx("Rammus_E_Buf", { follow = t, height = T.midHeight(t) * 2, track = secs })
             T.play("sfx_Rammus_PuncturingTaunt_OnHit", 0.9)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rammus.E.tip"],
     },
     -- Soaring Slam: leaps to a point (800, or 150% of his move speed if farther; 900-2000 speed), then damage and a slow
     -- within 400 and 3 aftershocks over 3.5 s re-slowing; from Powerball the centre (200) is knocked up 0.75 s and takes
@@ -196,7 +196,7 @@ local kit = T.define("rammus", {
                     end })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rammus.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { taunt = {} } end,

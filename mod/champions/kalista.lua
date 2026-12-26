@@ -245,7 +245,7 @@ local kit = T.define("kalista", {
     passive = {
         name = "Martial Poise",
         dv = { DashSpeedDivisor = 1.5, GameModeInteger = 1, ModesASCap = 6, ModesAStoADRatio = 0.7 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kalista.passive.tip"],
     },
     -- Pierce: a spear at the first enemy; a kill lets it fly on, carrying that enemy's Rend spears (KA.pierce)
     Q = {
@@ -260,7 +260,7 @@ local kit = T.define("kalista", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("TotalADRatio") * T.totalAd() end,
         },
         fire = function(T, ctx) KA.pierce(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kalista.Q.tip"],
     },
     -- Sentinel: passive Soul-Marked (KA.soulMark: she is her own Oathsworn), active a patrolling ghost (KA.sentinel)
     W = {
@@ -273,7 +273,7 @@ local kit = T.define("kalista", {
         vo = "vo_Kalista_KalistaW_cast3D", voChance = 0.3,
         dv = { MarkDuration = 4, MaximumMonsterDamage = { 75, 100, 125, 150, 175, 200, 225 }, MaxHealthDamage = { 0.08, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2 }, PerTargetCooldown = 10, AmmoRechargeTooltip = { 100, 90, 80, 70, 60, 50, 40 }, Effect1Amount = 80, Effect3Amount = { 100, 125, 150, 175, 200, 225, 250 }, Effect4Amount = { 100, 90, 80, 70, 60, 50, 40 }, Effect6Amount = { 50, 75, 100, 125, 150, 175, 200 }, Effect7Amount = 10, AmmoRechargeTime = { 100, 90, 80, 70, 60, 50, 50 } },
         fire = function(T, ctx) KA.sentinel(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kalista.W.tip"],
     },
     -- Rend: spears from her attacks and Pierce linger 4 s; ripping them out hurts more per spear and slows; a kill
     -- resets the cooldown and refunds ManaRefund (KA.spear / KA.rend)
@@ -292,7 +292,7 @@ local kit = T.define("kalista", {
         },
         pct = { TotalSlowAmount = true },
         fire = function(T, ctx) KA.rend(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kalista.E.tip"],
     },
     -- Fate's Call on herself: stasis up to 4 s; recast (or the 4 s ending) launches her at the cursor (KA.launch)
     R = {
@@ -324,7 +324,7 @@ local kit = T.define("kalista", {
             KA.launch(T, player, aim)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kalista.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { spears = {}, marks = {}, stasis = false } end,

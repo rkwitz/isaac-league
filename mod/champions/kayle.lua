@@ -53,7 +53,7 @@ local kit = T.define("kayle", {
             EnrageTotalASPerStack = function(T, v, c) return v("EnrageASPerStack") end,
             PassiveWaveDamage = function(T, v, c) return T.breakpoints(20, 0, { { 12, 3, 0 } }) + v("PassiveWaveAPRatio") * T.ap() + v("PassiveWaveBonusADRatio") * T.bonusAd() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kayle.passive.tip"],
     },
     -- Radiant Blast: a sword (1600 speed, 75 wide) that stops on the first enemy and bursts in a cross centred 100
     -- ahead of it: a 100 circle, 400 forward and 100 back (90 wide), 150 to each side (125 wide). Armor/MR shred skipped.
@@ -99,7 +99,7 @@ local kit = T.define("kayle", {
                     for _, x in ipairs(set) do if not x.isGrid then blast(x) end end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kayle.Q.tip"],
     },
     -- Celestial Blessing: with no ally to pick, it heals and hastes Kayle herself
     W = {
@@ -120,7 +120,7 @@ local kit = T.define("kayle", {
             T.buff("W", { ms = T.calc(sp, "TotalHaste", r), seconds = T.calc(sp, "HasteDuration", r) })
             T.vfx("Kayle_W_Tar", { model = true, track = T.calc(sp, "HasteDuration", r) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kayle.W.tip"],
     },
     -- Starfire Spellblade: passive magic on-hit; the active resets her attack and makes the next one (within 5 s)
     -- ranged at 525 for missing-health magic damage (400 at most on monsters); from level 11 it bursts in 350 around
@@ -160,7 +160,7 @@ local kit = T.define("kayle", {
                 end
             end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kayle.E.tip"],
     },
     -- Divine Judgment on herself: invulnerable for 2.5 s from the cast's start (she can move, not attack), then swords
     -- rain on everything within AoERadius of her
@@ -183,7 +183,7 @@ local kit = T.define("kayle", {
             T.vfx("Kayle_R_Swords_Self", { model = true, track = p.rLeft / T.FPS })
             T.vfx("Kayle_R_AoE_Indicator_Green", { model = true, track = p.rLeft / T.FPS })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kayle.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { zeal = 0, zealLeft = 0, prank = 0 } end,

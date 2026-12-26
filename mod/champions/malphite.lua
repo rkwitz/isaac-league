@@ -30,7 +30,7 @@ local kit = T.define("malphite", {
             PassiveCooldown = function(T, v, c) return T.breakpoints(8, 0, { { 7, 0, -1 }, { 13, 0, -1 } }) end,
             TotalShield = function(T, v, c) return 0.1 * T.maxHp() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malphite.passive.tip"],
         ready = function(T) return T.state().p.granite ~= nil end,
     },
     -- Seismic Shard: a shard at an enemy within 625; magic damage, and he steals SpeedSteal% of its speed for 3 s
@@ -55,7 +55,7 @@ local kit = T.define("malphite", {
             T.play("sfx_Malphite_SeismicShard_OnBuffActivate", 0.7)
             T.buff("Q", { ms = steal, seconds = secs, onEnd = function() T.vfxStop(K.p.qFx); K.p.qFx = nil end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malphite.Q.tip"],
     },
     -- Thunderclap: passive bonus armor (tripled under Granite Shield); the next attack deals TotalBonusDamage more,
     -- and for 5 s every attack sends an aftershock through the enemies behind its target. Resets his attack.
@@ -84,7 +84,7 @@ local kit = T.define("malphite", {
             T.buff("W", { seconds = T.calc(ctx.sp, "ThunderclapBuffDuration", ctx.rank),
                 onEnd = function() T.vfxStop(K.p.wFx); K.p.wFx = nil end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malphite.W.tip"],
     },
     -- Ground Slam: magic damage around him. (Its attack-speed reduction has nothing to act on: Isaac's monsters have
     -- no attack speed.)
@@ -101,7 +101,7 @@ local kit = T.define("malphite", {
         snd = { cast = "sfx_Malphite_Landslide_OnCast", mis = false, hit = "sfx_Malphite_Landslide_hit" },
         vo = "vo_Malphite_Landslide_cast3D",
         onFire = function(T, ctx) T.vfx("Malphite_E_hit_aoe", { pos = ctx.player.Position }) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malphite.E.tip"],
     },
     -- Unstoppable Force: charges to a point within 1000 (not stopped by anything), then knocks up and damages everyone
     -- within 270. Dash speed 1500 + his move speed (League's script; the bin doesn't carry it).
@@ -130,7 +130,7 @@ local kit = T.define("malphite", {
                 for _, e in ipairs(T.enemiesNear(pos, T.lu(c.sp.radius))) do T.hit(c, e) end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["malphite.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { hurt = T.frame() } end,

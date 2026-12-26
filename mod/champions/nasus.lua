@@ -67,7 +67,7 @@ local kit = T.define("nasus", {
             K.p.qFx = T.vfx("Nasus_Q_Buf", { model = true })
             K.p.qTrail = T.vfx("Nasus_Q_Wpn_trail", { model = true, bone = "Buffbone_Glb_Weapon_1" })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nasus.Q.tip"],
     },
     -- Wither: an enemy within 700 is slowed 35%, 3% more each second up to MaxSlow over 5 s. (Its attack-speed part has
     -- nothing to act on in Isaac.)
@@ -88,7 +88,7 @@ local kit = T.define("nasus", {
             K.p.wSnd = T.play("sfx_Nasus_NasusW_loop", 0.5)
         end,
         onFire = function(T, ctx) T.vfx("Nasus_W_Hand_Glow", { model = true }) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nasus.W.tip"],
     },
     -- Spirit Fire: a burst of InitialDamage at a point within 650, then 5 s of burning ground (radius 380) dealing
     -- TotalDotDamage over its length. (Its armor shred: Isaac's monsters have no armor.)
@@ -117,7 +117,7 @@ local kit = T.define("nasus", {
             T.zone(ctx, pos, { radius = sp.radius, seconds = T.calc(sp, "Duration", r), every = 1, spec = tick,
                 vfx = "Nasus_E_SpiritFire" })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nasus.E.tip"],
     },
     -- Fury of the Sands: 15 s larger, with BonusHealth, InitialResistGain armor and magic resist, 50 more attack range;
     -- enemies within 400 take AOEDamagePercent of their max health each second (at most 240 to non-champions), and
@@ -150,7 +150,7 @@ local kit = T.define("nasus", {
             end })
             T.heal(player, hp)   -- the new health comes full
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nasus.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

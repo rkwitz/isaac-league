@@ -76,7 +76,7 @@ local kit = T.define("jarvaniv", {
         calc = {
             TooltipCooldown = function(T, v, c) return T.breakpoints(6, 0, { { 6, 0, -1 }, { 11, 0, -1 }, { 16, 0, -1 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jarvaniv.passive.tip"],
     },
     -- Dragon Strike: a 770 lance, 140 wide: TotalDamage to everything on it (armor shred skipped). If it reaches his
     -- Demacian Standard he dashes to it, knocking up 0.75 s along the way and 180 around the flag.
@@ -118,7 +118,7 @@ local kit = T.define("jarvaniv", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jarvaniv.Q.tip"],
     },
     -- Golden Aegis: enemies within 600 slowed BaseSlowAmount for 2 s; a 4 s shield of TotalShield plus BonusShield
     -- for each champion (boss) caught
@@ -147,7 +147,7 @@ local kit = T.define("jarvaniv", {
             T.vfx("JarvanIV_W_buf_01", { model = true, track = J4.W_SHIELD_SECONDS })
             T.play("sfx_JarvanIV_JarvanIVGoldenAegis_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jarvaniv.W.tip"],
     },
     -- Demacian Standard: passive PermanentAttackSpeed; thrown (1450) to a point within 860: TotalDamage magic within
     -- 175, and the flag stands 8 s, giving him BaseAuraAS more within 1000
@@ -180,7 +180,7 @@ local kit = T.define("jarvaniv", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jarvaniv.E.tip"],
     },
     -- Cataclysm: leaps (0.35 s) onto an enemy near the cursor (650): DamageCalc within 350 and a ring of rocks for
     -- 3.5 s that nothing crosses (bosses excepted); recast after 0.75 s brings it down. League lets it target only
@@ -227,7 +227,7 @@ local kit = T.define("jarvaniv", {
                 T.state().s.R.recast = { left = a.left, text = "R", at = T.frame() }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jarvaniv.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { cad = {} } end,

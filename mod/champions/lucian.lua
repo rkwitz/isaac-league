@@ -98,7 +98,7 @@ local kit = T.define("lucian", {
         },
         ready = function(T) return (T.state().p.lsl or 0) > 0 end,
         text = function(T) local n = T.state().p.vig or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lucian.passive.tip"],
     },
     -- Piercing Light: after a 0.35 s windup, a beam 1000 long and 100 wide, TotalDamage physical to all in it
     Q = {
@@ -119,7 +119,7 @@ local kit = T.define("lucian", {
                 if not e.isGrid then T.hit(ctx, e) end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lucian.Q.tip"],
     },
     -- Ardent Blaze: a shot (1600) out to 900 that bursts on the first enemy or at the end, TotalDamage magic within 200,
     -- marking for 6 s; damaging a marked enemy gives him MoveSpeedAmount% move speed for 1 s
@@ -157,7 +157,7 @@ local kit = T.define("lucian", {
                 onArrive = function(T, c, e) sp.burst(T, c, e.Position) end })
             m.onEnd = function(T, c, pos) sp.burst(T, c, pos) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lucian.W.tip"],
     },
     -- Relentless Pursuit: a dash (1350) toward the cursor, 200 to 425; it resets his attack
     E = {
@@ -177,7 +177,7 @@ local kit = T.define("lucian", {
                 T.resetAttack()
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lucian.E.tip"],
     },
     -- The Culling: TotalNumShots shots (22, more with crit) over 3 s in one direction, each (2800, 110 wide, 1200) hitting
     -- the first enemy for DamagePerBullet physical. He can move and dash meanwhile; recast after 0.75 s stops it.
@@ -212,7 +212,7 @@ local kit = T.define("lucian", {
             LU.endR(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lucian.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { lsl = 0, vig = 0, vigLeft = 0, shots = {}, marks = {}, frozen = {} } end,

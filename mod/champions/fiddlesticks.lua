@@ -81,7 +81,7 @@ local kit = T.define("fiddlesticks", {
     passive = {
         name = "A Harmless Scarecrow",
         dv = { StillSeconds = 2, OutOfCombat = 2.25 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiddlesticks.passive.tip"],
     },
     -- Terrify: a crow at an enemy within 575 (0.35 s travel) Fears it at once and deals % current health (a minimum,
     -- 400 at most to monsters); a target he Feared recently isn't Feared again and takes double instead
@@ -116,7 +116,7 @@ local kit = T.define("fiddlesticks", {
                     T.play("sfx_Fiddlesticks_FiddlesticksQmissilefear_OnHit", 0.9)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiddlesticks.Q.tip"],
     },
     -- Bountiful Harvest: tethers every enemy within 650 (broken past 725) and drains them for 2 s, a tick every 0.25 s,
     -- healing VampPercentage (45% from monsters, which also take 135%); moving, attacking or casting ends it early.
@@ -182,7 +182,7 @@ local kit = T.define("fiddlesticks", {
                     for _, t in ipairs(ties) do T.vfxStop(t.fx) end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiddlesticks.W.tip"],
     },
     -- Reap: a scythe sweep at a point within 850: damage and a 1.25 s slow in a 500-wide area (the bin's castRadius);
     -- the centre (100, the wiki gives no size) also Silences, so the monster's shots miss
@@ -216,7 +216,7 @@ local kit = T.define("fiddlesticks", {
             end
             T.play(slowed and "sfx_Fiddlesticks_FiddlesticksE_hit_slowed" or "sfx_Fiddlesticks_FiddlesticksE_hit_regular", 0.9)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiddlesticks.E.tip"],
     },
     -- Crowstorm: channels 1.5 s (no moving, attacking or casting), blinks to the point (800 at most, the wiki's), then
     -- crows around him for 5 s hit everything within 600 every 0.25 s
@@ -258,7 +258,7 @@ local kit = T.define("fiddlesticks", {
                         spec = { dmg = { calc = "DamageDone", type = "magic" }, vfx = { hit = "FiddleSticks_R_Tar" } } })
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiddlesticks.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { feared = {}, silenced = {}, still = 0, ooc = 0, last = nil } end,

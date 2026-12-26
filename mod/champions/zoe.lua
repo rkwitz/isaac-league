@@ -302,7 +302,7 @@ local kit = T.define("zoe", {
         calc = {
             PassiveDamage = function(T, v, c) return T.breakpoints(16, 4, { { 7, 6, 0 }, { 12, 8, 0 }, { 15, 10, 0 } }) + v("APRatio") * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zoe.passive.tip"],
     },
     -- Paddle Star!: ZO.qLaunch, ZO.qBlast, ZO.qTick
     Q = {
@@ -341,7 +341,7 @@ local kit = T.define("zoe", {
             ZO.spark(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zoe.Q.tip"],
     },
     -- Spell Thief: shards from 10% of kills; casting one (or an Isaac active item) is Wheeeee (ZO.wheee, ZO.boltTick)
     W = {
@@ -359,7 +359,7 @@ local kit = T.define("zoe", {
             T.vfx("Zoe_W_SS_YoumusBlade", { model = true })
             ZO.wheee(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zoe.W.tip"],
     },
     -- Sleepy Trouble Bubble: ZO.bubbleHit, the trap (ZO.trapTick), sleep and the wake-up (ZO.sleepTick, ZO.wake)
     E = {
@@ -392,7 +392,7 @@ local kit = T.define("zoe", {
                                           fx = T.vfx("Zoe_E_AoE", { pos = land, track = sp.dv.TrapLife }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zoe.E.tip"],
     },
     -- Portal Jump: ZO.rTick
     R = {
@@ -416,7 +416,7 @@ local kit = T.define("zoe", {
             T.play("sfx_Zoe_ZoeR_cast_self", 0.8)
             T.resetAttack()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["zoe.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { spark = 0, sleep = {}, traps = {}, ground = {}, shard = 0 } end,

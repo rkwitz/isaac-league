@@ -110,7 +110,7 @@ local kit = T.define("ryze", {
         calc = {
             PassiveManaCalcTooltip = function(T, v, c) return v("PercentManaIncrease") * T.ap() / v("APAmount") end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ryze.passive.tip"],
     },
     -- Overload: a bolt (1000 at 1700) at the first enemy. Flux on it is used up for R's OverloadDamageBonus more
     -- damage, and the bolt jumps (1500) on to every Flux-marked enemy within 350 (500 from a champion). Casting
@@ -138,7 +138,7 @@ local kit = T.define("ryze", {
             ctx.hits = {}
             T.launch(ctx, { range = sp.range, speed = sp.speed, width = sp.width, onArrive = function(T, c, e) Overload(T, c, e) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ryze.Q.tip"],
     },
     -- Rune Prison: an enemy within 550: damage and a 50% slow for 1.5 s, or with Flux (used up) a root (a freeze)
     W = {
@@ -174,7 +174,7 @@ local kit = T.define("ryze", {
                 T.play("sfx_Ryze_RyzeW_hit", 0.9)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ryze.W.tip"],
     },
     -- Spell Flux: an orb (4000) at an enemy within 550: damage and Flux for 4 s. An enemy already in Flux spreads it
     -- (orbs at 1500) to every enemy within 350 (400 from a champion), which spread on in turn.
@@ -196,7 +196,7 @@ local kit = T.define("ryze", {
             ctx.hits = {}
             T.launch(ctx, { target = ctx.target, speed = ctx.sp.speed, onArrive = function(T, c, e) Flux(T, c, e) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ryze.E.tip"],
     },
     -- Realm Warp: a portal where he stands and one at a point 1000 to 3000 away (inside the room); 2.1 s later he
     -- goes through if he's still within 365 of the first. The bigger Overload bonus on Flux is in Overload.
@@ -223,7 +223,7 @@ local kit = T.define("ryze", {
                 fxB = T.vfx("Ryze_R_Unit_Destination", { pos = to, track = secs + 0.2 }) }
             T.vfx("Ryze_R_Buf", { model = true, track = secs })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ryze.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { flux = {}, runes = 0, runeLeft = 0 } end,

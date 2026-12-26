@@ -192,7 +192,7 @@ local kit = T.define("swain", {
             f1 = function(T, v, c) return T.state().p.fragments end,
         },
         pct = { PassiveHealPercent = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["swain.passive.tip"],
     },
     -- Death's Hand: five bolts over 0.264 s across a 32 degree cone, 725 long; each strikes the first enemy on its line:
     -- InitialDamage, then ExtraBoltDamage for each later bolt on the same enemy
@@ -220,7 +220,7 @@ local kit = T.define("swain", {
                                           left = math.floor(T.frames(SW.Q_OVER) * (i - 1) / (SW.Q_BOLTS - 1)) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["swain.Q.tip"],
     },
     -- Vision of Empire: an eye anywhere within range; after 1.5 s it bursts (325): TotalDamage, slowed 50% for 1.5 s;
     -- a Soul Fragment ripped out of each champion enemy hit
@@ -248,7 +248,7 @@ local kit = T.define("swain", {
                     if T.isChampion(e) then SW.fetch(T, player, e.Position) end
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["swain.W.tip"],
     },
     -- Nevermove: a wave out 850 that turns back for him; coming back it bursts on the first enemy (205):
     -- SecondaryDamage and a 1.5 s root. Recast while champion enemies are rooted: pulls them 290 toward him,
@@ -310,7 +310,7 @@ local kit = T.define("swain", {
             end
             return any
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["swain.E.tip"],
     },
     -- Demonic Ascension: the demon freed while his demonic energy lasts: every 0.5 s each enemy within 650 takes
     -- DamageCalc a second and he drains HealingCalc a second from it (a tenth from non-champions). Recast after 2 s,
@@ -348,7 +348,7 @@ local kit = T.define("swain", {
             T.windup({ key = "R", seconds = 0.25, move = 0, fn = function(T) SW.flare(T, player, r) end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["swain.R.tip"],
     },
     hooks = {
         keep = { "fragments" },   -- saved with the run (main.lua S.packKit)

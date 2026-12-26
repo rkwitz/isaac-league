@@ -275,7 +275,7 @@ local kit = T.define("locke", {
             MinOnHitDamage = function(T, v, c) return T.byLevel(v("MinOnHitStartValue"), v("MinOnHitEndValue")) + 0.1 * T.ap() end,
             MaxOnHitDamage = function(T, v, c) return T.byLevel(v("MaxOnHitStartValue"), v("MaxOnHitEndValue")) + 0.2 * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["locke.passive.tip"],
     },
     -- Ritual Nails: LO.throw (three nails in 4 s, recast for the next; the cooldown starts when the window closes)
     Q = {
@@ -306,7 +306,7 @@ local kit = T.define("locke", {
             LO.throw(T, player, T.rank("Q"), T.dirTo(player.Position, aim))
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["locke.Q.tip"],
     },
     -- Soul Ignition: LO.wTick / LO.wEnd; recast after half a second ends it early
     W = {
@@ -340,7 +340,7 @@ local kit = T.define("locke", {
             LO.wEnd(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["locke.W.tip"],
     },
     -- Ashen Pursuit: a blink to a point 150-425 away, OnHitDamage within 100 of where he lands; his next attack in
     -- 4 s reaches 275 farther and becomes LO.pursuit. A champion takedown resets the cooldown.
@@ -374,7 +374,7 @@ local kit = T.define("locke", {
             p.eFx = T.vfx("Locke_E_Range_Indicator", { model = true, track = 4 })
             T.play("sfx_Locke_LockeEAttackReady_OnBuffActivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["locke.E.tip"],
     },
     -- Purgatory: LO.totemLand / LO.totemTick
     R = {
@@ -401,7 +401,7 @@ local kit = T.define("locke", {
             p.totem = { pos = pos, ctx = ctx, age = 0, marks = {}, sealed = 0,
                         fx = T.vfx("Locke_R_Tell", { pos = pos, track = 8 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["locke.R.tip"],
     },
     hooks = {
         keep = { "seals" },   -- saved with the run (main.lua S.packKit)

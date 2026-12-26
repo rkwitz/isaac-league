@@ -103,7 +103,7 @@ local kit = T.define("katarina", {
         calc = {
             TotalDamage = function(T, v, c) return T.levelTable({ 68.1846, 72.1385, 76.8615, 82.3538, 88.6154, 95.6462, 103.4462, 112.0154, 121.3538, 131.4615, 142.3385, 153.9846, 166.4, 179.5846, 193.5385, 208.2615, 223.7538, 240.0154 }) + v("BonusADRatio") * T.bonusAd() + (T.breakpoints(0.7, 0, { { 6, 0, 0.1 }, { 11, 0, 0.1 }, { 16, 0, 0.1 } })) * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["katarina.passive.tip"],
     },
     -- Bouncing Blade: a Dagger (1600) at an enemy within 625, then on to up to MaxBounces more within BounceRadius
     -- (0.15 s a hop); it lands BounceOffset behind the first target 1.023 s after hitting it
@@ -144,7 +144,7 @@ local kit = T.define("katarina", {
                 hop()
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["katarina.Q.tip"],
     },
     -- Preparation: a Dagger tossed straight up lands where she stood after MovespeedDuration s; meanwhile she gets
     -- MovespeedAmount% move speed, fading to nothing
@@ -164,7 +164,7 @@ local kit = T.define("katarina", {
             T.vfx("Katarina_W_SpeedBoost", { model = true, track = secs })
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["katarina.W.tip"],
     },
     -- Shunpo: blinks next to a Dagger or an enemy near the cursor (725, Daggers 800); the nearest enemy within
     -- SearchRadius takes TotalDamage magic and her attack resets. She lands on the cursor's side of the target, close
@@ -203,7 +203,7 @@ local kit = T.define("katarina", {
             end
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["katarina.E.tip"],
     },
     -- Death Lotus: a 2.5 s channel (moving or casting ends it) throwing a knife (2400) six times a second at the 3
     -- nearest enemies within 550, each for DamageCalc magic plus ADDamageCalc physical. League throws them at champions
@@ -248,7 +248,7 @@ local kit = T.define("katarina", {
                     T.play("sfx_Katarina_KatarinaRSound_OnBuffDeactivate", 0.7)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["katarina.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { daggers = {} } end,

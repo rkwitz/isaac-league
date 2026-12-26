@@ -147,7 +147,7 @@ local kit = T.define("rakan", {
             ShieldCooldown = function(T, v, c) return T.breakpoints(40, -1.5, { { 19, -0.875, 0 } }) end,
         },
         ready = function(T) local K = T.state(); return K ~= nil and K.p.pSh ~= nil end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rakan.passive.tip"],
     },
     -- Gleaming Quill: a feather (900 at 1850) to the first enemy: TotalDamage; off a champion he heals TotalHeal
     -- HealDelay s later
@@ -183,7 +183,7 @@ local kit = T.define("rakan", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rakan.Q.tip"],
     },
     -- Grand Entrance: a dash (600 at 1700) to the point, then RK.spin
     W = {
@@ -209,7 +209,7 @@ local kit = T.define("rakan", {
                 T.channel({ key = "W", seconds = RK.W_DELAY, once = true, lock = true })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rakan.W.tip"],
     },
     -- Battle Dance: a dash to the cursor (700) and TotalShield for Duration s; one recast within RecastWindow s, then
     -- the cooldown (League: to an ally; there are none, so the shield is his)
@@ -236,7 +236,7 @@ local kit = T.define("rakan", {
             T.startCd("E")
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rakan.E.tip"],
     },
     -- The Quickness: RK.touch every frame while it lasts
     R = {
@@ -260,7 +260,7 @@ local kit = T.define("rakan", {
                 fx = T.vfx("Rakan_R_Avatar", { model = true, track = sp.dv.Duration }),
                 trail = T.vfx("Rakan_R_Rush_Trail", { model = true, track = sp.dv.Duration }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rakan.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = T.frames(10), eCasts = 0, swingN = 1 } end,

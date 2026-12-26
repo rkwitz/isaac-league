@@ -127,7 +127,7 @@ local kit = T.define("nautilus", {
             TotalDamageTooltip = function(T, v, c) return T.levelTable({ 14, 20, 26, 32, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116 }) + 1 * T.totalAd() end,
             RootDuration = function(T, v, c) return T.breakpoints(0.75, 0, { { 6, 0, 0.25 }, { 11, 0, 0.25 }, { 16, 0, 0.25 }, { 21, 0, 0.25 }, { 26, 0, 0.25 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nautilus.passive.tip"],
     },
     -- Dredge Line: an anchor (1122, 180 wide, 2000). The first enemy hit takes QDamageCalc, is stunned 1 s and the two
     -- are dragged together over 0.9 s (bosses don't move: he goes to them). Terrain on the line: he drags himself to
@@ -171,7 +171,7 @@ local kit = T.define("nautilus", {
                 T.play("sfx_Nautilus_NautilusAnchorDragMissile_hit_miss", 0.7)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nautilus.Q.tip"],
     },
     -- Titan's Wrath: an attack reset and a 6 s ShieldCalc shield; while it holds, his attacks deal DotDamageCalc magic
     -- to the target and everything within 250 of it, half at once and half 1.25 s later
@@ -197,7 +197,7 @@ local kit = T.define("nautilus", {
             T.play("sfx_Nautilus_NautilusPiercingGazeShield_OnBuffActivate", 0.8)
             T.resetAttack()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nautilus.W.tip"],
     },
     -- Riptide: three waves around him (at 0, 0.297 and 0.561 s; 0-350, 215-465 and 350-590): DamageCalc and a
     -- SlowPercent slow decaying over 1.25 s; an enemy already hit takes 50% from later waves (the monster bonus skipped)
@@ -219,7 +219,7 @@ local kit = T.define("nautilus", {
             local w = { ctx = ctx, rank = ctx.rank, pos = player.Position, t = 0, next = 1, hit = {} }
             table.insert(T.state().p.waves, w)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nautilus.E.tip"],
     },
     -- Depth Charge: a shockwave chases an enemy within 825 (275 speed, +466.67/s): every 0.264 s it erupts, knocking
     -- up 1 s and dealing SecondaryTargetDamage to others in its path; on reaching the target, PrimaryTargetDamage,
@@ -248,7 +248,7 @@ local kit = T.define("nautilus", {
                          fx = T.vfx("Nautilus_R_Cast_Trail", { pos = player.Position, track = 10 }),
                          mark = T.vfx("Nautilus_R_target_indicator_enemy", { follow = e, track = 10 }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nautilus.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stag = {}, waves = {}, dots = {} } end,

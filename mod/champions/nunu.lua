@@ -406,7 +406,7 @@ local kit = T.define("nunu", {
         calc = {
             CleaveDamage = function(T, v, c) return v("ADRatioForAOE") * T.totalAd() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nunu.passive.tip"],
     },
     Q = {
         name = "Consume", spell = "NunuQ",
@@ -435,7 +435,7 @@ local kit = T.define("nunu", {
             T.play("sfx_Nunu_NunuQ_OnCast_swallow", 0.8)
             T.playAction("nunu_spell1_swallow", 1, ctx.dir, true)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nunu.Q.tip"],
     },
     -- Biggest Snowball Ever!: NU.wTick while rolling, NU.ballTick once thrown
     W = {
@@ -461,7 +461,7 @@ local kit = T.define("nunu", {
             p.w.arrow = T.vfx("Nunu_W_Steering_Arrow", { model = true })
             T.dash(ctx, player.Position + ctx.dir * T.lu(10000), T.ms() * 0.5, {})
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nunu.W.tip"],
     },
     -- Snowball Barrage: NU.volley / NU.eTick / NU.eRoot
     E = {
@@ -493,7 +493,7 @@ local kit = T.define("nunu", {
             ev.lock = T.frames(0.9)   -- NunuESnowballBurstFire's cooldown
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nunu.E.tip"],
     },
     -- Absolute Zero: NU.rTick and NU.rBurst
     R = {
@@ -519,7 +519,7 @@ local kit = T.define("nunu", {
             T.channel({ key = "R", seconds = sp.dv.ChannelDuration, lock = true, anim = "nunu_channel",
                 onEnd = function(T) if NU.p(T).r == r then NU.rBurst(T, player, r) end end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nunu.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { boil = 0, lock = {} } end,

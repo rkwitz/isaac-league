@@ -74,7 +74,7 @@ local kit = T.define("jax", {
             MaxBonusAttackSpeed = function(T, v, c) return (c("AttackSpeedPerStack")) * (v("MaxStacks")) end,
         },
         pct = { AttackSpeedPerStack = true, MaxBonusAttackSpeed = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jax.passive.tip"],
     },
     -- Leap Strike: leaps onto an enemy within 700, landing on the clip's impact frame (20.85 of 30 fps), for damage;
     -- Empower's charge goes into it
@@ -110,7 +110,7 @@ local kit = T.define("jax", {
                 T.S.attackTarget = t
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jax.Q.tip"],
     },
     -- Empower: resets his attack; the next attack (50 more range) or Leap Strike within 10 s adds TotalDamage magic
     W = {
@@ -138,7 +138,7 @@ local kit = T.define("jax", {
             p.wFx = T.vfx("Jax_W_buf", { model = true, bone = "Weapon_Head_Stretch2", track = ctx.sp.dv.Window })
             T.play("sfx_Jax_JaxW_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jax.W.tip"],
     },
     -- Counter Strike: 2 s stance dodging every hit (Isaac's monsters only attack); recast after 1 s or at the end, he
     -- strikes everything within 375 for damage + 4% max health (+20% per dodge, up to 5) and a 1 s stun
@@ -168,7 +168,7 @@ local kit = T.define("jax", {
             JAX.strike(player)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jax.E.tip"],
     },
     -- Grandmaster-at-Arms: passive, every third attack within 2.5 s adds OnHitDamage magic (every second while the
     -- active lasts); active slams 375 around him, and if it hits a champion he gains armor and MR for 8 s
@@ -210,7 +210,7 @@ local kit = T.define("jax", {
                 T.play("sfx_Jax_JaxR_buffactivate", 0.8)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jax.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0, fall = 0, rs = 0, rLeft = 0 } end,

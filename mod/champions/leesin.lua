@@ -73,7 +73,7 @@ local kit = T.define("leesin", {
             EnergyReturn = function(T, v, c) return T.breakpoints(10, 0, { { 7, 0, 5 }, { 13, 0, 5 } }) end,
             TTFirstHitEnergy = function(T, v, c) return (c("EnergyReturn")) * (v("FirstHitEnergyMult")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leesin.passive.tip"],
     },
     -- Sonic Wave: a 1200 wave (120 wide, 1800): InitialDamage to the first enemy hit, marked 3 s. Recast (25 energy):
     -- Resonating Strike dashes to it (1350 + move speed) for RecastDamage, up to double with its missing health.
@@ -129,7 +129,7 @@ local kit = T.define("leesin", {
             end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leesin.Q.tip"],
     },
     -- Safeguard: a ward hop: he dashes (1350 + move speed) to a point within 700 and takes a ShieldAmount shield for
     -- 2 s (there are no allies to shield). Recast within 3 s (25 energy): Iron Will, LifestealAndSpellVamp% omnivamp 4 s.
@@ -170,7 +170,7 @@ local kit = T.define("leesin", {
             LS.flurry(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leesin.W.tip"],
     },
     -- Tempest: InitialDamage magic within 450, marking what it hits for 4 s. If it hit, recast within 3 s (25 energy):
     -- Cripple slows marked enemies within 550 by SlowAmount% (League's decay over 4 s kept as the full slow for 2 s)
@@ -219,7 +219,7 @@ local kit = T.define("leesin", {
             LS.flurry(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leesin.E.tip"],
     },
     -- Dragon's Rage: kicks an enemy within 375 800 away over 0.8 s, Damage and up 1 s; whatever it flies into (160)
     -- takes Damage and is knocked up 1 s (the bonus-health part skipped: Isaac's monsters have none). Bosses don't fly.
@@ -247,7 +247,7 @@ local kit = T.define("leesin", {
                                  step = T.lu(sp.dv.KickDistance) / T.frames(LS.R_FLIGHT), hit = { [GetPtrHash(e)] = true },
                                  fx = T.vfx("LeeSin_R_self_mis", { follow = e, height = T.midHeight(e), track = LS.R_FLIGHT }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["leesin.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = {} end,

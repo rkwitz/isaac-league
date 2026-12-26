@@ -407,7 +407,7 @@ local kit = T.define("shyvana", {
             Calc_Bonus_MR = function(T, v, c) return SY.p(T).stacks * v("BonusMagicResist") end,
         },
         text = function(T) return tostring(SY.p(T).stacks or 0) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shyvana.passive.tip"],
     },
     -- Emberstrike: the passive SY.onHit, the empowered attack SY.ember / SY.emberHit, the recasts SY.recastQ
     Q = {
@@ -428,7 +428,7 @@ local kit = T.define("shyvana", {
         dmg = { calc = "Calc_Damage", type = "physical" },
         fire = function(T, ctx) SY.ember(T, ctx, 1) end,
         recast = function(T, rc, player, aim) return SY.recastQ(T, rc, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shyvana.Q.tip"],
     },
     -- Inferno Aegis: SY.aegis, SY.aegisTick, the detonation SY.detonate (and SY.recastW)
     W = {
@@ -452,7 +452,7 @@ local kit = T.define("shyvana", {
         dmg = { calc = "Damage", type = "magic" },
         fire = function(T, ctx) SY.aegis(T, ctx) end,
         recast = function(T, rc, player, aim) return SY.recastW(T) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shyvana.W.tip"],
     },
     -- Molten Burst: SY.molten (the bursts SY.burst, the dragon's trail SY.trailTick)
     E = {
@@ -476,7 +476,7 @@ local kit = T.define("shyvana", {
         pct = { Calc_Multihit_Efficacy = true, Calc_Slow = true, Calc_Slow_Dragon = true, Calc_Max_Health_Damage = true, Calc_Max_Health_Dragon_Damage = true },
         dmg = { calc = "Damage", type = "magic" },
         fire = function(T, ctx) SY.molten(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shyvana.E.tip"],
     },
     -- Dragon's Descent: Dragon Fury (SY.fury, SY.strike, SY.furyTick), the flight SY.descent, SY.untransform
     R = {
@@ -495,7 +495,7 @@ local kit = T.define("shyvana", {
         dmg = { calc = "Damage", type = "magic" },
         canCast = function(T, ctx) local p = SY.p(T); return not p.dragon and (p.fury or 0) >= SY.FURY end,
         fire = function(T, ctx) SY.descent(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["shyvana.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

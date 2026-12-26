@@ -116,7 +116,7 @@ local kit = T.define("ahri", {
             MinionHeal = function(T, v, c) return T.byLevel(35, 95) + 0.2 * T.ap() end,
         },
         text = function(T) local n = T.state().p.frags or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ahri.passive.tip"],
     },
     -- Orb of Deception: the orb flies out 970 (2500, slowing) for TotalDamage magic, then speeds back to her for
     -- TotalDamage true damage
@@ -138,7 +138,7 @@ local kit = T.define("ahri", {
             table.insert(T.state().p.orbs, { out = ctx, ret = ret, pos = pos, dir = ctx.dir, v = AH.Q_SPEED, went = 0,
                 fx = T.vfx("Ahri_Q_mis", { pos = pos, dir = ctx.dir, height = 60, track = 3 }) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ahri.Q.tip"],
     },
     -- Fox-Fire: three fires circle her (150) for 2.5 s; after 0.25 s each flies (1400) at the nearest enemy within 550,
     -- SingleFireDamage magic, MultiFireDamage for fires after the first on the same enemy. 40% move speed decaying over 2 s.
@@ -164,7 +164,7 @@ local kit = T.define("ahri", {
             T.buff("W", { ms = sp.dv.MovementSpeed, seconds = sp.dv.MovementSpeedDuration, decay = true })
             T.play("sfx_Ahri_AhriW_OnBuffActivate", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ahri.W.tip"],
     },
     -- Charm: a kiss (1550, 60 wide) out to 1000 that charms the first enemy for CharmDuration and deals TotalDamage magic
     E = {
@@ -185,7 +185,7 @@ local kit = T.define("ahri", {
             T.charm(e, dur)
             T.vfx("Ahri_E_buf", { follow = e, height = T.midHeight(e), track = dur })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ahri.E.tip"],
     },
     -- Spirit Rush: a dash (1200) of 500 toward the cursor, then bolts (1400) at up to 3 enemies within 600, champions
     -- first, RCalculatedDamage magic each. Two more dashes within 15 s, 1 s apart.
@@ -233,7 +233,7 @@ local kit = T.define("ahri", {
             D.R.dashTo(T, ctx, aim)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ahri.R.tip"],
     },
     hooks = {
         keep = { "frags" },   -- saved with the run (main.lua S.packKit)

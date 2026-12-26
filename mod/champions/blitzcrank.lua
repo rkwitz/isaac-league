@@ -44,7 +44,7 @@ local kit = T.define("blitzcrank", {
         calc = {
             ShieldAmount = function(T, v, c) return v("ManaPercent") * T.maxMana() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["blitzcrank.passive.tip"],
     },
     -- Rocket Grab: a hand (1080, 70 wide, 1800 speed) that stops on the first enemy: magic damage, a 0.65 s stun, and
     -- (unless it died) a pull to 75 in front of him. The pull's speed isn't in the data: the hand's 1800 here.
@@ -71,7 +71,7 @@ local kit = T.define("blitzcrank", {
                 if not e:IsBoss() then T.state().p.pull = { e = e, speed = T.perFrame(sp.speed), left = T.frames(1) } end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["blitzcrank.Q.tip"],
     },
     -- Overdrive: AttackSpeedMod attack speed and decaying move speed (BC.overdriveMs) for 5 s, then 30% slower for 1.5 s
     W = {
@@ -97,7 +97,7 @@ local kit = T.define("blitzcrank", {
                 T.recache()
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["blitzcrank.W.tip"],
     },
     -- Power Fist: an attack reset; his next attack within 5 s deals TotalDamage in all (200% AD + 25% AP) and knocks
     -- the target up for 1 s
@@ -118,7 +118,7 @@ local kit = T.define("blitzcrank", {
             p.eFx = T.vfx("Blitzcrank_E_buf", { model = true, track = ctx.sp.dv.Window })
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["blitzcrank.E.tip"],
     },
     -- Static Field. Passive (while it's off cooldown): each attack marks the target; a second later the mark zaps for
     -- PassiveDamage (+2% max mana) magic. Active: ActiveDamage magic within 600 and a 0.5 s Silence (shots miss).
@@ -143,7 +143,7 @@ local kit = T.define("blitzcrank", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["blitzcrank.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { eLeft = 0, barrierCd = 0, wSlow = 0, zaps = {}, silenced = {} } end,

@@ -379,7 +379,7 @@ local kit = T.define("naafiri", {
             PackmateTotalDamage = function(T, v, c) return T.byLevel(10, 20) + v("PackmateBonusADRatio") * T.bonusAd() end,
             FrenzyDamageTooltipOnly = function(T, v, c) return (c("PackmateTotalDamage")) * (v("PackmateFrenzyDamageMult")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["naafiri.passive.tip"],
     },
     -- Darkin Daggers: NF.daggers, the recast NF.recastQ (bleeds: NF.bleedTick)
     Q = {
@@ -397,7 +397,7 @@ local kit = T.define("naafiri", {
         },
         fire = function(T, ctx) NF.daggers(T, ctx, false) end,
         recast = function(T, rc, player, aim) return NF.recastQ(T, rc, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["naafiri.Q.tip"],
     },
     -- The Call of the Pack: NF.call (NaafiriR in the bins: Riot swapped it to W)
     W = {
@@ -410,7 +410,7 @@ local kit = T.define("naafiri", {
             BonusAD = function(T, v, c) return v("NaafiriADPercentBoost") * T.totalAd() end,
         },
         fire = function(T, ctx) NF.call(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["naafiri.W.tip"],
     },
     -- Eviscerate: NF.eviscerate
     E = {
@@ -424,7 +424,7 @@ local kit = T.define("naafiri", {
             TotalDamageSecondSlash = function(T, v, c) return v("BaseDamageSecondHit") + v("ADRatioSecondHit") * T.bonusAd() end,
         },
         fire = function(T, ctx) NF.eviscerate(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["naafiri.E.tip"],
     },
     -- Hounds' Pursuit: NF.pursuit, the takedown recast NF.recastR (NaafiriW in the bins)
     R = {
@@ -440,7 +440,7 @@ local kit = T.define("naafiri", {
         },
         fire = function(T, ctx) NF.pursuit(T, ctx, false) end,
         recast = function(T, rc, player, aim) return NF.recastR(T, rc, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["naafiri.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pack = {}, bleeds = {}, spawnCd = 0, frenzy = 0, focusLeft = 0, untarget = 0, extraIn = 0, fill = true } end,

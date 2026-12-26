@@ -174,7 +174,7 @@ local kit = T.define("camille", {
             ShieldAmount = function(T, v, c) return (T.breakpoints(0.1, 0, { { 7, 0, 0.05 }, { 13, 0, 0.05 }, { 19, 0, 0.05 } })) * T.maxHp() end,
         },
         ready = function(T) local K = T.state(); return K ~= nil and K.p.pCd <= 0 and K.p.pSh == nil end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["camille.passive.tip"],
     },
     -- Precision Protocol: her next attack (+50 range) deals BonusDamage and gives MSBonus; then a recast within
     -- QTotalRecastTime s does the same, doubled with DamageConversionPercentage true once QRampUpTime s have passed
@@ -212,7 +212,7 @@ local kit = T.define("camille", {
             T.resetAttack()
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["camille.Q.tip"],
     },
     -- Tactical Sweep: she winds up ChargeDuration s (free to move, no attacks) and slashes the way she aimed (CA.sweep)
     W = {
@@ -237,7 +237,7 @@ local kit = T.define("camille", {
                 fx = T.vfx("Camille_W_cas_shin", { model = true, track = secs + 0.2 }),
                 ind = T.vfx("Camille_W_Indicator_enemy", { follow = ctx.player, dir = ctx.dir, track = secs }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["camille.W.tip"],
     },
     -- Hookshot: a hook to terrain (1100 at 1400) pulls her in (CA.hookTick / CA.pull); Wall Dive is the recast
     E = {
@@ -274,7 +274,7 @@ local kit = T.define("camille", {
             T.dash(ctx, to, sp.dv.DashSpeed + T.ms(), { onEnd = function(T) CA.land(T, player, rc.rank, dir) end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["camille.E.tip"],
     },
     -- The Hextech Ultimatum: she leaps (0.5 s, untargetable) onto an enemy within 475 and locks it in a 425 zone for
     -- RDuration s; others there are knocked out. Her attacks on it deal RPercentCurrentHPDamage% current Health
@@ -313,7 +313,7 @@ local kit = T.define("camille", {
                     tfx = T.vfx("Camille_R_tar_tether", { follow = t, track = secs }) }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["camille.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, slows = {}, swingN = 1 } end,

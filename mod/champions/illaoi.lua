@@ -357,7 +357,7 @@ local kit = T.define("illaoi", {
             SpawnCD = function(T, v, c) return T.byLevel(18, 7) end,
             SlamDamage = function(T, v, c) return IL.slamDmg(T) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["illaoi.passive.tip"],
     },
     -- Tentacle Smash: IL.smash, a slam forward from her (its rank also raises every slam: IL.slamDmg)
     Q = {
@@ -371,7 +371,7 @@ local kit = T.define("illaoi", {
             TentacleDamageTotal = function(T, v, c) return IL.slamDmg(T) end,
         },
         fire = function(T, ctx) IL.smash(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["illaoi.Q.tip"],
     },
     -- Harsh Lesson: the next attack (IL.lesson) leaps (IL.leapStart) and calls the tentacles
     W = {
@@ -394,7 +394,7 @@ local kit = T.define("illaoi", {
             T.vfx("Illaoi_W_Relic", { model = true })
             T.play("sfx_Illaoi_IllaoiW_OnBuffActivate", 0.5)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["illaoi.W.tip"],
     },
     -- Test of Spirit: IL.test, a chain that tears out a spirit (IL.hitSpirit, IL.spiritTick)
     E = {
@@ -410,7 +410,7 @@ local kit = T.define("illaoi", {
         },
         pct = { EchoPercent = true },
         fire = function(T, ctx) IL.test(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["illaoi.E.tip"],
     },
     -- Leap of Faith: IL.leap (around herself)
     R = {
@@ -423,7 +423,7 @@ local kit = T.define("illaoi", {
             DamageCalc = function(T, v, c) return v("BaseDamage") + 0.5 * T.bonusAd() end,
         },
         fire = function(T, ctx) IL.leap(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["illaoi.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { tents = {}, slammed = {}, spawnCd = 0, rLeft = 0 } end,

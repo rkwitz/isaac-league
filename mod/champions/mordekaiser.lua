@@ -317,7 +317,7 @@ local kit = T.define("mordekaiser", {
             PassiveMovementSpeed = function(T, v, c) return T.breakpoints(0.03, 0, { { 6, 0, 0.03 }, { 11, 0, 0.03 }, { 19, 0, 0.03 }, { 24, 0, 0.03 }, { 30, 0, 0.03 } }) end,
         },
         pct = { PassiveMovementSpeed = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mordekaiser.passive.tip"],
     },
     -- Obliterate: a 625 line slam at the end of the cast, stronger on a lone enemy (MK.obliterate)
     Q = {
@@ -334,7 +334,7 @@ local kit = T.define("mordekaiser", {
         },
         dmg = { calc = "QDamage", type = "magic" },
         fire = function(T, ctx) MK.obliterate(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mordekaiser.Q.tip"],
     },
     -- Indestructible: the stored damage becomes a decaying shield; recast to heal from what's left (MK.indestructible,
     -- MK.consume). The stored amount is his bar (hooks.resource)
@@ -352,7 +352,7 @@ local kit = T.define("mordekaiser", {
         },
         fire = function(T, ctx) MK.indestructible(T, ctx) end,
         recast = function(T, rc, player, aim) return MK.consume(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mordekaiser.W.tip"],
     },
     -- Death's Grasp: a claw down his aim that hits and pulls after 0.5 s (MK.grasp, MK.eTick). Its magic
     -- penetration is one of the enemy stat cuts Isaac skips
@@ -368,7 +368,7 @@ local kit = T.define("mordekaiser", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         fire = function(T, ctx) MK.grasp(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mordekaiser.E.tip"],
     },
     -- Realm of Death: an enemy and he alone for 7 s, stealing its stats (MK.realm, MK.rTick)
     R = {
@@ -380,7 +380,7 @@ local kit = T.define("mordekaiser", {
         vo = "vo_Mordekaiser_MordekaiserR_cast2D", voChance = 1,
         dv = { SpiritRealmDuration = 7, StatStealPercentScalar = 0.1, ZoneRadius = 1200, GhostAPRatio = 0.6 },
         fire = function(T, ctx) MK.realm(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["mordekaiser.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, stackLeft = 0, pot = 0, idle = 0 } end,

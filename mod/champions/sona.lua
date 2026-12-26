@@ -60,7 +60,7 @@ local kit = T.define("sona", {
             PowerChordDamage = function(T, v, c) return T.breakpoints(20, 10, { { 9, 15, 0 } }) + 0.2 * T.ap() end,
             AccelerandoAHCurrent = function(T, v, c) return math.min(v("AccelerandoCap"), (T.state().p.stacks or 0) * v("AccelerandoAHPerStack")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sona.passive.tip"],
         text = function(T) local p = T.state().p; return (p.chord or 0) > 0 and tostring(p.chord) or nil end,
     },
     -- Hymn of Valor: bolts (1300) at the two nearest enemies within 825, champions first; her aura (she's the
@@ -104,7 +104,7 @@ local kit = T.define("sona", {
             p.qOnHitAmt = T.calc(sp, "TotalOnHitDamage", r)
             T.vfxStop(p.qBuf); p.qBuf = T.vfx("Sona_Q_Buff", { model = true, track = T.calc(sp, "OnHitDuration", r) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sona.Q.tip"],
     },
     -- Aria of Perseverance: heals her TotalHeal; her aura shields her for TotalShield (1.5 s)
     W = {
@@ -130,7 +130,7 @@ local kit = T.define("sona", {
             T.vfx("Sona_W_Shield", { model = true, track = secs })
             T.play("sfx_Sona_SonaWShield_buffactivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sona.W.tip"],
     },
     -- Song of Celerity: TotalSelfMovementSpeed for 3 s, up to 7 s if she isn't hurt; her aura adds
     -- TotalAllyMovementSpeed for 3 s
@@ -158,7 +158,7 @@ local kit = T.define("sona", {
             Melody(T, "E", T.calc(sp, "AuraDuration", r))
             T.buff("Eaura", { ms = T.calc(sp, "TotalAllyMovementSpeed", r), seconds = T.calc(sp, "AllyMovementSpeedDuration", r) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sona.E.tip"],
     },
     -- Crescendo: a wave (1000 at 2400, 140 wide) through every enemy: damage and a stun (a freeze)
     R = {
@@ -179,7 +179,7 @@ local kit = T.define("sona", {
             T.stun(e, secs)
             T.vfx("Sona_R_tar_flash", { follow = e, height = T.midHeight(e) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["sona.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

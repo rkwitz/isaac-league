@@ -255,7 +255,7 @@ local kit = T.define("quinn", {
             BonusDamage = function(T, v, c) return (T.byLevel(15, 132.35) + v("ADRatio") * T.bonusAd()) * (v("ModesPassiveDamageMultiplier")) end,   -- the wiki: 15 -> 132.35
             f1 = function(T, v, c) return D.R.dv.HarrierCooldown end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["quinn.passive.tip"],
     },
     -- Blinding Assault: QU.assault
     Q = {
@@ -268,7 +268,7 @@ local kit = T.define("quinn", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("ADRatio") * T.bonusAd() + v("APRatio") * T.ap() end,
         },
         fire = function(T, ctx) QU.skystrike(T, ctx.player); QU.assault(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["quinn.Q.tip"],
     },
     -- Heightened Senses: QU.senses (passive), QU.scout
     W = {
@@ -278,7 +278,7 @@ local kit = T.define("quinn", {
         snd = { hit = false },
         dv = { AttackSpeedBonus = { 0.15, 0.28, 0.41, 0.54, 0.67, 0.8, 0.93 }, CherryBonusHaste = 100, BuffDuration = 2, MovespeedAmount = { 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45 }, VisionRadius = 2100, VisionDuration = 2, Effect1Amount = 2, Effect3Amount = { 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45 }, Effect4Amount = 2100, Effect5Amount = 2 },
         fire = function(T, ctx) QU.scout(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["quinn.W.tip"],
     },
     -- Vault: QU.vault
     E = {
@@ -291,7 +291,7 @@ local kit = T.define("quinn", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 0.2 * T.bonusAd() end,
         },
         fire = function(T, ctx) QU.skystrike(T, ctx.player); QU.vault(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["quinn.E.tip"],
     },
     -- Behind Enemy Lines: QU.call, QU.ride, QU.skystrike
     R = {
@@ -305,7 +305,7 @@ local kit = T.define("quinn", {
         },
         fire = function(T, ctx) QU.call(T, ctx) end,
         recast = function(T, rc, player, aim) return QU.recast(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["quinn.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { marks = {}, harrier = 0, none = 0 } end,

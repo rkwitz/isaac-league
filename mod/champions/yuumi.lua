@@ -258,7 +258,7 @@ local kit = T.define("yuumi", {
             PassiveCooldown = function(T, v, c) return T.breakpoints(20, -1, { { 14, 0, 0 } }) end,
             HealAmount = function(T, v, c) return T.byLevel(20, 110) + 0.3 * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yuumi.passive.tip"],
     },
     -- Prowling Projectile: straight when she is free, steerable then faster and stronger when Attached (YM.projectile)
     Q = {
@@ -275,7 +275,7 @@ local kit = T.define("yuumi", {
             OnHitDamageCalc = function(T, v, c) return 0.05 * T.ap() + v("OnHitBase") end,
         },
         fire = function(T, ctx) YM.projectile(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yuumi.Q.tip"],
     },
     -- You and Me! on herself: Attached in her Book (untargetable, can't move or attack); recast hops off (YM.attach)
     W = {
@@ -293,7 +293,7 @@ local kit = T.define("yuumi", {
         },
         fire = function(T, ctx) YM.attach(T, ctx) end,
         recast = function(T, rc, player, aim) return YM.detach(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yuumi.W.tip"],
     },
     -- Zoomies: shield, attack speed, move speed while the shield holds; mana too when Attached (YM.zoomies)
     E = {
@@ -309,7 +309,7 @@ local kit = T.define("yuumi", {
             TotalAttackSpeed = function(T, v, c) return v("AttackSpeedAmount") + 0.08 * T.ap() end,
         },
         fire = function(T, ctx) YM.zoomies(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yuumi.E.tip"],
     },
     -- Final Chapter: five waves over 3.5 s, steered by the cursor if cast while Attached (YM.finalChapter)
     R = {
@@ -328,7 +328,7 @@ local kit = T.define("yuumi", {
             AllyHealingPerc = function(T, v, c) return T.breakpoints(1.3, 0, { { 7, 0.05, 0 }, { 13, 0, 0 } }) end,
         },
         fire = function(T, ctx) YM.finalChapter(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["yuumi.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pcd = 0, attached = false } end,

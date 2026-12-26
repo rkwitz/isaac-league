@@ -46,7 +46,7 @@ local kit = T.define("alistar", {
             BaseHeal = function(T, v, c) return v("AlistarPassiveHealRatio") * T.maxHp() end,
             AllyHeal = function(T, v, c) return (c("BaseHeal")) * (v("AlistarPassiveAllyHealRatio")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["alistar.passive.tip"],
     },
     -- Pulverize: everything within 375 is knocked up (stunned) for 1 s and takes damage
     Q = {
@@ -68,7 +68,7 @@ local kit = T.define("alistar", {
                 ALI.cc(e)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["alistar.Q.tip"],
     },
     -- Headbutt: charges (1200) an enemy within 650; on reaching it, damage and a 700 knockback over 0.5 s, then a
     -- 0.75 s stun
@@ -97,7 +97,7 @@ local kit = T.define("alistar", {
                 end }
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["alistar.W.tip"],
     },
     -- Trample: 5 s ghosted, a pulse every 0.5 s within 350 for a tenth of the damage; each pulse that hits a champion
     -- is a stack, and at 5 his next attack on a champion within 6 s stuns 1 s and adds AttackBonusDamage
@@ -139,7 +139,7 @@ local kit = T.define("alistar", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["alistar.E.tip"],
     },
     -- Unbreakable Will: 7 s of RDamageReduction% less damage (the cleanse has nothing to clear in Isaac)
     R = {
@@ -156,7 +156,7 @@ local kit = T.define("alistar", {
             T.vfx("Alistar_R_Glow", { model = true, track = secs })
             T.play("sfx_Alistar_FerociousHowl_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["alistar.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { roar = 0, roarCd = 0, stacks = 0, later = {}, trample = 0 } end,

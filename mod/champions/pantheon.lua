@@ -170,7 +170,7 @@ local kit = T.define("pantheon", {
         dv = { ActionsToEmpower = 5 },
         ready = function(T) return T.state().p.mw >= 5 end,
         text = function(T) local n = T.state().p.mw; return n < 5 and tostring(n) or nil end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["pantheon.passive.tip"],
     },
     -- Comet Spear: press to start; let go within MinTimeHoldCast for a thrust (from TapBehind behind him to TapRange,
     -- every enemy, TapCooldownRefund of the cooldown back), or hold and let go to hurl it (HoldRange, the first enemy full, the rest
@@ -198,7 +198,7 @@ local kit = T.define("pantheon", {
             T.play(mw and "sfx_Pantheon_PantheonQ_buffactivate_empowered_vfx" or "sfx_Pantheon_PantheonQ_buffactivate_vfx", 0.7)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["pantheon.Q.tip"],
     },
     -- Shield Vault: leaps on an enemy within 600, Stuns for StunDuration and deals MaxHealthDamageCalc of its max
     -- health physical (MonsterDamageMin..MonsterDamageCap off champions). Mortal Will: his next attack within
@@ -232,7 +232,7 @@ local kit = T.define("pantheon", {
                 if ctx.mw then T.state().p.wEmp = { left = T.frames(sp.dv.BuffDuration), rank = r } end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["pantheon.W.tip"],
     },
     -- Aegis Assault: braces toward the cursor for ShieldDuration s at half speed (a guess): hits from the front half
     -- (a guess for "that direction") do nothing, and every 0.125 s a strike hits the SpearStrikesRadius 60 degree cone
@@ -259,7 +259,7 @@ local kit = T.define("pantheon", {
             local p = T.state().p
             if p.eCh and p.eCh.age >= T.frames(D.E.dv.RecastLockout) then PT.slam(player); return true end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["pantheon.E.tip"],
     },
     -- Grand Starfall: 2 s gathering (rooted), then he leaps out of sight (untouchable); SpearTime s later his spear
     -- lands on the spot (SweetSpotRadius) for Comet Spear's HoldDamageCalc and a SpearSlow slow; FallTime s after the
@@ -324,7 +324,7 @@ local kit = T.define("pantheon", {
                 if p.mw < 5 then p.mw = 5; PT.readyFx() end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["pantheon.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { mw = 5 } end,

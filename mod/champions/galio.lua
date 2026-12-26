@@ -112,7 +112,7 @@ local kit = T.define("galio", {
         cd = function(T) return T.state().p.pCd or 0 end,
         cdTotal = function(T) return T.frames(D.passive.dv.PassiveCooldown) end,
         ready = function(T) return (T.state().p.pCd or 0) <= 0 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["galio.passive.tip"],
     },
     -- Winds of War: two blasts from 250 to either side of him (1400, 120 wide) converge on a point within 825, each
     -- dealing QMissileDamage to what it passes; if both arrive, a tornado (150) deals SuperQPercent% max health every
@@ -147,7 +147,7 @@ local kit = T.define("galio", {
                     fx = T.vfx(i == 1 and "Galio_Q_mis" or "Galio_Q_mis_R", { pos = path[1], dir = ctx.dir, height = 60, track = 1 }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["galio.Q.tip"],
     },
     -- Shield of Durand: passive, a TotalPassiveShield magic shield back after PassiveShieldOOCTimer s unhurt. Active:
     -- charges up to 2 s, 15% slower, taking MagicDamageReduction less magic and PhysicalDamageReduction less physical;
@@ -189,7 +189,7 @@ local kit = T.define("galio", {
             GA.release(T)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["galio.W.tip"],
     },
     -- Justice Punch: after a 0.4 s step back he dashes 250-650 (2300): TotalDamage (80% to non-champions) and a
     -- 0.75 s knockup to everything in the way; the first champion hit, or terrain, stops him
@@ -240,7 +240,7 @@ local kit = T.define("galio", {
                 if c.wall then T.vfx("Galio_E_Wall_Hit", { pos = pos + c.dir * player.Size }) end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["galio.E.tip"],
     },
     -- Hero's Entrance: League lands on an ally; here on any point in the room. He takes Shield of Durand's passive
     -- shield (5 s), hovers 1.75 s, then flies 1 s untouchable and lands: TotalDamage magic within 650, knocked up 0.75 s.
@@ -289,7 +289,7 @@ local kit = T.define("galio", {
                 end })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["galio.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pCd = 0, mshield = 0, ooc = 0, taunt = {}, tornados = {}, gusts = {}, wLinger = 0, rShieldLeft = 0 } end,

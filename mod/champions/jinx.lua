@@ -91,7 +91,7 @@ local kit = T.define("jinx", {
         name = "Get Excited!",
         dv = { BuffDuration = 6, ASBuff = 25, MSBuff = 175, MSDecayRate = 0.875, AssistMarkerDuration = 3 },
         text = function(T) local n = T.state().p.excited or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jinx.passive.tip"],
     },
     -- Switcheroo!: swaps Pow-Pow (each attack a Rev'd up stack for 2.5 s, up to 3: MinigunAttackSpeedMax% at three,
     -- the first stack worth half of it; they fall off one by one) and Fishbones (+RocketBonusRange range, 20 mana an
@@ -111,7 +111,7 @@ local kit = T.define("jinx", {
             T.play("sfx_Jinx_JinxQIcon_OnBuffActivate", 0.5)
             T.vfx(p.rocket and "Jinx_Q_Rocket_Cas" or "Jinx_Q_Minigun_Cas_Short", { model = true })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jinx.Q.tip"],
     },
     -- Zap!: after 0.6 s a shock (3300, 120 wide) out to 1500 hits the first enemy for TotalDamage physical and slows it
     -- SlowPercent% for 2 s
@@ -133,7 +133,7 @@ local kit = T.define("jinx", {
             T.slow(e, T.val(sp.dv.SlowPercent, ctx.rank) / 100, sp.dv.SlowDuration)
             T.vfx("Jinx_W_Slow", { follow = e, height = T.midHeight(e), track = sp.dv.SlowDuration })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jinx.W.tip"],
     },
     -- Flame Chompers!: three chompers in a row at a point within 925; they land after 0.4 s, arm after 0.5 s and last 5 s.
     -- The first enemy to step on one (League: champions only) is rooted 1.5 s; the burst deals TotalDamage magic within
@@ -161,7 +161,7 @@ local kit = T.define("jinx", {
                     fx = T.vfx("Jinx_E_Mis", { pos = pos, height = 40, track = JX.E_LAND }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jinx.E.tip"],
     },
     -- Super Mega Death Rocket!: after 0.6 s, a rocket (1700, 2200 after the first second; 140 wide) across the room that
     -- bursts on the first enemy: DamageFloor growing to DamageMax over its first second, plus PercentDamage% of missing
@@ -204,7 +204,7 @@ local kit = T.define("jinx", {
             T.state().p.rMis = { m = m, t = 0 }
             T.play("sfx_Jinx_JinxR_OnMissileCast", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jinx.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { rocket = false, rev = 0, revLeft = 0, excited = 0, chompers = {} } end,

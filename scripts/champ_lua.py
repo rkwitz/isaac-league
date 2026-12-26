@@ -525,6 +525,7 @@ def main():
         sys.exit(f"{out} exists (--force to overwrite)")
     out.write_text(src, encoding="utf-8")
     print("wrote", out)
+    print(f"League's tooltip text is still in it: run `python scripts/league_text.py take {out}` before committing")
 
 
 if __name__ == "__main__":

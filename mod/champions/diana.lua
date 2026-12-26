@@ -79,7 +79,7 @@ local kit = T.define("diana", {
         },
         pct = { BonusAS = true },
         text = function(T) local n = T.state().p.hits or 0; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["diana.passive.tip"],
     },
     -- Crescent Strike: a crescent bows counter-clockwise (1900) to a point within 900, hitting what it passes and
     -- bursting there: TotalDamage magic, Moonlight for 3 s
@@ -105,7 +105,7 @@ local kit = T.define("diana", {
                 dur = math.max(4, T.frames(len / T.lu(1) / DI.Q_SPEED)),
                 fx = T.vfx("Diana_Q_Mis", { pos = from, dir = ctx.dir, height = 60, track = 2 }) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["diana.Q.tip"],
     },
     -- Pale Cascade: a ShieldValue shield for 5 s and three orbs circling her that burst on enemies they touch
     -- (TotalDamage magic each); when the last one bursts, another ShieldValue on top and the duration refreshed
@@ -133,7 +133,7 @@ local kit = T.define("diana", {
             for i = 1, 3 do p.w.orbs[i] = { alive = true, fx = T.vfx("Diana_W_Orb", { pos = ctx.player.Position, height = 50, track = secs }) } end
             T.play("sfx_Diana_DianaShield_OnBuffActivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["diana.W.tip"],
     },
     -- Lunar Rush: dashes (2000) to an enemy within 825 for TotalDamage magic; it takes Moonlight off every enemy, and if
     -- any had it the cooldown drops to 0.25 s
@@ -169,7 +169,7 @@ local kit = T.define("diana", {
                 end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["diana.E.tip"],
     },
     -- Moonfall: pulls enemies within 475 to her and slows them SlowTooltip% for 2 s; after 1 s the moon falls:
     -- RExplosionDamage magic within 475 plus RMultiHitAmplification for each enemy pulled beyond the first (up to 4).
@@ -206,7 +206,7 @@ local kit = T.define("diana", {
                                      fx = T.vfx("Diana_R_Meteor", { model = true, track = sp.dv.Delay + 0.3 }) }
             T.play("sfx_Diana_DianaR_emp_buffactivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["diana.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { hits = 0, emp = 0, moon = {}, crescents = {} } end,

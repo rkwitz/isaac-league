@@ -34,10 +34,10 @@ local SPIDER = {
           tip = "Spider Form: Elise leaps at an enemy, dealing {BaseDamage} plus {MissingPct} missing Health magic damage." },
     W = { name = "Skittering Frenzy", spell = "EliseSpiderW", cast = 0, kind = "self", cd = 6,
           dv = { PassiveAttackSpeed = { 0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3 }, ActiveAttackSpeed = { 0.55, 0.7, 0.85, 1, 1.15, 1.3, 1.45 }, BuffDuration = 3 },
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["elise.W.tip"] },
     E = { name = "Rappel", spell = "EliseSpiderE", cast = 0, kind = "custom", range = 825, cd = { 22, 22, 21, 20, 19, 18, 17 },
           dv = { PBonusIncrease = { 0.25, 0.4, 0.55, 0.7, 0.85, 1, 1.15 }, BuffDuration = 5 },
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["elise.E.tip"] },
 }
 
 -- Spider Form / Human Form: swaps the three spells (their cooldowns are kept per form), her range and her body
@@ -350,7 +350,7 @@ local kit = T.define("elise", {
             Dmg = function(T, v, c) return T.calc(D.R, "PassiveTotalDamage", math.max(1, T.rank("R"))) end,
             Heal = function(T, v, c) return T.calc(D.R, "PassiveTotalHealing", math.max(1, T.rank("R"))) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["elise.passive.tip"],
     },
     -- Neurotoxin (human) / Venomous Bite (spider): EL.neurotoxin, EL.bite
     Q = {
@@ -368,7 +368,7 @@ local kit = T.define("elise", {
         fire = function(T, ctx)
             if EL.spider(T) then EL.bite(T, ctx) else EL.neurotoxin(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["elise.Q.tip"],
     },
     -- Volatile Spiderling (human) / Skittering Frenzy (spider): EL.volatile, EL.frenzy
     W = {
@@ -385,7 +385,7 @@ local kit = T.define("elise", {
             if EL.spider(T) then EL.frenzy(T, ctx)
             else T.vo("vo_Elise_EliseHumanW_cast3D", 0.3); EL.volatile(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["elise.W.tip_2"],
     },
     -- Cocoon (human) / Rappel (spider): EL.cocoon, EL.rappel
     E = {
@@ -403,7 +403,7 @@ local kit = T.define("elise", {
             else T.vo("vo_Elise_EliseHumanE_cast3D", 0.3); EL.cocoon(T, ctx) end
         end,
         recast = function(T, rc, player, aim) return EL.descend(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["elise.E.tip_2"],
     },
     -- Spider Form: the swap (EL.swap)
     R = {
@@ -418,7 +418,7 @@ local kit = T.define("elise", {
             SpiderlingTotalDamage = function(T, v, c) return v("SpiderlingBaseDamage") + v("SpiderlingAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) EL.swap(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["elise.R.tip"],
     },
     ranks = { maxR = 4, freeR = true },   -- League: she starts with Spider Form, which ranks up at 6, 11 and 16
     hooks = {

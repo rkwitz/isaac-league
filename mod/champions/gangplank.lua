@@ -125,7 +125,7 @@ local kit = T.define("gangplank", {
         cdTotal = function(T) return T.frames(D.passive.dv.Cooldown) end,
         ready = function(T) return (T.state().p.pCd or 1) <= 0 end,
         text = function(T) local p = T.state().p; return p.serpents and tostring(p.serpents) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gangplank.passive.tip"],
     },
     -- Parrrley: a shot (2600) at an enemy or keg within 625 for ShotDamage physical, critting like an attack; a kill
     -- (also by a keg it set off) plunders GoldProc gold and SSProc Silver Serpents (GP.plunder)
@@ -170,7 +170,7 @@ local kit = T.define("gangplank", {
                 end })
         end,
         -- (League's tooltip here is a game-mode stringtable switch; this one says what the kit does)
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gangplank.Q.tip"],
     },
     -- Remove Scurvy: heals BaseHealth plus PercentHeal% of missing health (the cleanse has no Isaac crowd control to
     -- lift from him)
@@ -193,7 +193,7 @@ local kit = T.define("gangplank", {
             T.play("sfx_Gangplank_GangplankW_foley", 0.7)
             T.play("sfx_Gangplank_GangplankWAudioCleanse_OnBuffCast", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gangplank.W.tip"],
     },
     -- Powder Keg: ammo (MaxBarrels, one back every AmmoRechargeTime s, 0.5 s between kegs); a keg within 1000 that
     -- lasts 25 s (GP.keg). Blasts (325) slow BarrelSlow% for 2 s, champions take BonusDamageToChampions more.
@@ -223,7 +223,7 @@ local kit = T.define("gangplank", {
             p.kegs[#p.kegs + 1] = k
             T.play("sfx_Gangplank_GangplankEBarrelLife_OnBuffCast", 0.6)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gangplank.E.tip"],
     },
     -- Cannon Barrage: anywhere in the room, 525; after 0.5 s a cluster of 3 waves (0.25 s apart) every 2 s, 12 waves in
     -- all, each OneWaveDamage magic to everything in it and a 30% slow for 0.5 s. Upgrades from Silver Serpents: Fire
@@ -281,7 +281,7 @@ local kit = T.define("gangplank", {
             end
             p.barrage = { pos = pos, untilF = T.frame() + T.frames(secs) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["gangplank.R.tip"],
     },
     hooks = {
         keep = { "serpents", "upgrades", "has" },   -- saved with the run (main.lua S.packKit)

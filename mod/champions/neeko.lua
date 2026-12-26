@@ -327,7 +327,7 @@ local kit = T.define("neeko", {
             SecondDamage = function(T, v, c) return v("SecondaryDamage") + 0.25 * T.ap() end,
         },
         fire = function(T, ctx) NK.burst(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["neeko.Q.tip"],
     },
     -- Shapesplitter: the third-attack bolt NK.thirdHit, the clone NK.split, its recast NK.order
     W = {
@@ -341,7 +341,7 @@ local kit = T.define("neeko", {
         },
         fire = function(T, ctx) NK.split(T, ctx) end,
         recast = function(T, rc, player, aim) return NK.order(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["neeko.W.tip"],
     },
     -- Tangle-Barbs: NK.barbs
     E = {
@@ -355,7 +355,7 @@ local kit = T.define("neeko", {
             BaseDamage = function(T, v, c) return v("Damage") + 0.65 * T.ap() end,
         },
         fire = function(T, ctx) NK.barbs(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["neeko.E.tip"],
     },
     -- Pop Blossom: NK.blossom, then NK.popTick (windup, leap, crash). Its shield was removed from League.
     R = {
@@ -368,7 +368,7 @@ local kit = T.define("neeko", {
             TotalDamage = function(T, v, c) return v("Damage") + 1.2 * T.ap() end,
         },
         fire = function(T, ctx) NK.blossom(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["neeko.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { calm = 0, pcd = 0, seeds = {}, blooms = {}, stacks = 0, invis = 0 } end,

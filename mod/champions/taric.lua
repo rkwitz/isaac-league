@@ -40,7 +40,7 @@ local kit = T.define("taric", {
             TotalDamage = function(T, v, c) return T.byLevel(25, 93) * v("BaseDamageMultiplierForModesBalance") + v("ArmorDamageValue") * T.bonusArmor() end,
             CDR = function(T, v, c) return 1 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taric.passive.tip"],
     },
     -- Starlight's Touch: a charge every 15 s (and per Bravado hit) up to MaxCharges; spends them all to heal
     -- HealingPerStack each
@@ -67,7 +67,7 @@ local kit = T.define("taric", {
             T.vfx("Taric_Q_tar_0" .. math.min(3, n), { model = true })
             T.play("sfx_Taric_TaricQ_heal" .. math.min(3, n), 0.9)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taric.Q.tip"],
     },
     -- Bastion: passive BonusArmor; with no ally to bind, the active shields himself for ShieldHPRatio% of his max health
     W = {
@@ -86,7 +86,7 @@ local kit = T.define("taric", {
             T.shield(T.maxHp() * T.calc(sp, "ShieldHPRatio", r) / 100, secs)
             T.vfx("Taric_W_buf_Shield", { model = true, track = secs })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taric.W.tip"],
     },
     -- Dazzle: a beam 575 long and 100 wide (the bin's) toward the cursor, bursting after 1 s to damage and stun
     -- (a freeze) every enemy on it; he can move meanwhile
@@ -108,7 +108,7 @@ local kit = T.define("taric", {
                 fx = T.vfx("Taric_E_Indicator", { model = true, dir = ctx.dir, track = secs + 0.1 }) }
             T.vfx("Taric_E_Cast", { model = true, dir = ctx.dir })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taric.E.tip"],
     },
     -- Cosmic Radiance: a star comes down over 2.5 s, then he's invulnerable for 2.5 s
     R = {
@@ -125,7 +125,7 @@ local kit = T.define("taric", {
             T.vfx("Taric_R_Indicator", { model = true })   -- the area, over the same 2.5 s
             p.rFx = T.vfx("Taric_R_Delay", { model = true, track = T.calc(sp, "InitialDelay", r) })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["taric.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { charges = 0, recharge = 0 } end,

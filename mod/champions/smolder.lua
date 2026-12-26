@@ -242,7 +242,7 @@ local kit = T.define("smolder", {
             EBonusDamage = function(T, v, c) return SM.stacks(T) * v("EDamagePerStack") * SM.critMult(T, 0.75) end,
             Stacks = function(T, v, c) return SM.stacks(T) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["smolder.passive.tip"],
     },
     Q = {
         name = "Super Scorcher Breath", spell = "SmolderQ",
@@ -268,7 +268,7 @@ local kit = T.define("smolder", {
                 vfx = tier >= 2 and "Smolder_Q_Mis_Lvl3" or tier == 1 and "Smolder_Q_Mis_Lvl2" or "Smolder_Q_Mis_Lvl1",
                 onArrive = function(T, c, e) SM.qLand(T, player, c, e) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["smolder.Q.tip"],
     },
     -- Achooo!: a sneeze through everything (1500, SM.W_SPEED); champions it hits explode in ExplosionRadius
     W = {
@@ -309,7 +309,7 @@ local kit = T.define("smolder", {
                     end
                 end } })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["smolder.W.tip"],
     },
     -- Flap, Flap, Flap: flies over terrain with MoveSpeed for Duration s, firing TotalNumberOfAttacks bolts (SM.eShot)
     E = {
@@ -334,7 +334,7 @@ local kit = T.define("smolder", {
             p.fly = { ctx = ctx, rank = ctx.rank, left = T.frames(sp.dv.Duration), n = n, every = math.max(1, math.floor(T.frames(sp.dv.Duration) / n)),
                 wait = 1, grid = ctx.player.GridCollisionClass }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["smolder.E.tip"],
     },
     R = {
         name = "MMOOOMMMM!", spell = "SmolderR",
@@ -359,7 +359,7 @@ local kit = T.define("smolder", {
             p.mom[#p.mom + 1] = { pos = start, dir = ctx.dir, left = T.lu(SM.R_LEN + sp.dv.MomDistBehindOffset), rank = ctx.rank,
                 delay = T.frames(sp.dv.MomSpawnDelay), hits = {} }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["smolder.R.tip"],
     },
     hooks = {
         keep = { "stacks" },   -- saved with the run (main.lua S.packKit)

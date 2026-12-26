@@ -39,7 +39,7 @@ local kit = T.define("brand", {
             ExplosionDamage = function(T, v, c) return (T.byLevel(6, 12) + 0.02 * T.ap()) * (0.01) end,
         },
         pct = { ExplosionDamage = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["brand.passive.tip"],
     },
     -- Sear: a fireball (1100, the first enemy hit); stuns 1.75 s if it was already ablaze
     Q = {
@@ -55,7 +55,7 @@ local kit = T.define("brand", {
         snd = { cast = "sfx_Brand_BrandQ_OnCast", mis = "sfx_Brand_BrandQMissile_OnMissileLaunch", hit = "sfx_Brand_BrandQMissile_hit" },
         vo = "vo_Brand_BrandQ_cast3D",
         onHit = function(T, ctx, e) if Ablaze(T, e) > 0 then T.stun(e, T.calc(ctx.sp, "StunDuration", ctx.rank)) end end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["brand.Q.tip"],
     },
     -- Pillar of Flame: a pillar at a point within 900 (radius 240) erupts after 0.625 s; ablaze enemies take 25% more
     W = {
@@ -76,7 +76,7 @@ local kit = T.define("brand", {
             T.zone(ctx, ctx.point, { radius = sp.radius, delay = sp.delay, vfx = "Brand_W_POF_charge",
                 onLand = function(_, _, z) T.vfx("Brand_W_POF_tar", { pos = z.pos }); T.play("sfx_Brand_BrandW_buffactivate", 0.9) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["brand.W.tip"],
     },
     -- Conflagration: blasts an enemy within 675 and everyone within 375 of it (750 if it was ablaze)
     E = {
@@ -105,7 +105,7 @@ local kit = T.define("brand", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["brand.E.tip"],
     },
     -- Pyroclasm: a fireball at an enemy within 750 that bounces 5 times among enemies within 600 (to the same one when
     -- it's alone), preferring those short of 3 stacks; ablaze enemies are slowed SlowAmount for 0.25 s
@@ -144,7 +144,7 @@ local kit = T.define("brand", {
             end
             T.launch(ctx, { target = ctx.target, speed = sp.speed, onArrive = arrive })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["brand.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { blaze = {} } end,

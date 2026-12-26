@@ -79,7 +79,7 @@ local kit = T.define("vladimir", {
             ApproximateAPBonusAvoidingRecursion = function(T, v, c) return T.state().p.pactAp or 0 end,
             ApproximateHPBonusAvoidingRecursion = function(T, v, c) return T.state().p.pactHp or 0 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vladimir.passive.tip"],
     },
     -- Transfusion: magic damage to an enemy within 600 and a heal. Every second cast builds Crimson Rush: for 2.5 s
     -- the next one deals 185% and heals more (+30 -> 220 by level, a straight line here: the bin's curve is a hashed
@@ -129,7 +129,7 @@ local kit = T.define("vladimir", {
                 T.recache()
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vladimir.Q.tip"],
     },
     -- Sanguine Pool (15% current health): 2 s in a pool of blood, untargetable (nothing hits him) and ghosted, no
     -- attacks or casts, 37.5% speed fading over 1 s. Enemies in the pool (350, the wiki's; the bin's castRadius is
@@ -153,7 +153,7 @@ local kit = T.define("vladimir", {
             T.S.attackTarget = nil
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vladimir.W.tip"],
     },
     -- Tides of Blood: charges (up to 1.5 s, recast to let go early) for 8% of his max health, paid as it charges and
     -- not below 12%; after 1 s he's 20% slower. Release: VL.release.
@@ -178,7 +178,7 @@ local kit = T.define("vladimir", {
             T.state().s.E.recast = { left = T.frames(sp.dv.MaxChannelTime) + 5 }
         end,
         recast = function(T, rc, player) VL.release(player, "recast"); return true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vladimir.E.tip"],
     },
     -- Hemoplague: enemies within 375 of the point take 10% more damage for 4 s, then Damage magic. He heals Damage
     -- for the first champion it hits and 40% of it for each one after (League gives nothing for other monsters).
@@ -228,7 +228,7 @@ local kit = T.define("vladimir", {
                 end
             end }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vladimir.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { pactAp = 0, pactHp = 0, rush = 0, plague = {}, later = {} } end,

@@ -111,7 +111,7 @@ local kit = T.define("vex", {
         },
         pct = { GloomMinionMod = true },
         ready = function(T) local K = T.state(); return K ~= nil and K.p.doom == true end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vex.passive.tip"],
     },
     -- Mistral Bolt: a wave through everything, 500 out at 600 (180 wide), then to 1200 at 3200 (80 wide)
     Q = {
@@ -147,7 +147,7 @@ local kit = T.define("vex", {
                     vfx = doom and "Vex_Q_Mis_Pt2_Fear" or "{7a558919}", spec = { onHit = hit } })
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vex.Q.tip"],
     },
     -- Personal Space: ShieldCalc for ShieldDuration s and WDamageCalc magic within AOERadius
     W = {
@@ -180,7 +180,7 @@ local kit = T.define("vex", {
             end
             if hit then T.play("sfx_Vex_VexW_hit", 0.8) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vex.W.tip"],
     },
     -- Looming Darkness: Shadow flies to the point (800, 1300) and bursts, StartingRadius to MaxRadius by distance:
     -- EDamageCalc, a slow and Gloom (it can't consume it)
@@ -209,7 +209,7 @@ local kit = T.define("vex", {
             T.vfx(doom and "Vex_E_Tell_Fear" or "Vex_E_Tell", { pos = to, track = secs })
             p.eLand[#p.eLand + 1] = { at = to, left = math.max(1, T.frames(secs)), rad = rad, doom = doom, rank = ctx.rank }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vex.E.tip"],
     },
     -- Shadow Surge: a bolt (range by rank, 1600) to the first enemy: RDamageCalc and a 4 s mark; recast to dash
     -- there (2200) for RecastDamageCalc. A kill within TakedownWindow s of its damage resets the cooldown
@@ -264,7 +264,7 @@ local kit = T.define("vex", {
             end })
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vex.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { gloom = {}, doom = false, doomCd = T.frames(15), eLand = {}, rHit = {}, eHit = {}, dashLock = {} } end,

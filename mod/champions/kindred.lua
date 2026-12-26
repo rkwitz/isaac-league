@@ -327,7 +327,7 @@ local kit = T.define("kindred", {
             EMarkBonus = function(T, v, c) return KD.marks(T) * v("EDamagePerMark") / 100 end,
         },
         pct = { QMarkBonus = true, WMarkBonus = true, EMarkBonus = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kindred.passive.tip"],
     },
     -- Dance of Arrows: vault, then arrows at up to 3 enemies and attack speed; quicker inside Wolf's Frenzy (KD.dance)
     Q = {
@@ -343,7 +343,7 @@ local kit = T.define("kindred", {
         },
         pct = { TotalQAttackSpeed = true },
         fire = function(T, ctx) KD.dance(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kindred.Q.tip"],
     },
     -- Wolf's Frenzy: Wolf claims a spot for 8.5 s and bites there; passive Hunter's Vigor (KD.frenzy / KD.vigorHit)
     W = {
@@ -360,7 +360,7 @@ local kit = T.define("kindred", {
         },
         pct = { PercentWolfDamage = true },
         fire = function(T, ctx) KD.frenzy(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kindred.W.tip"],
     },
     -- Mounting Dread: slow and a count; her third attack after it sends Wolf pouncing (KD.dread / KD.dreadHit)
     E = {
@@ -378,7 +378,7 @@ local kit = T.define("kindred", {
         },
         pct = { PercentBiteDamage = true },
         fire = function(T, ctx) KD.dread(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kindred.E.tip"],
     },
     -- Lamb's Respite: a 4 s zone where no one drops under 10% health, then a heal for all inside (KD.respite)
     R = {
@@ -389,7 +389,7 @@ local kit = T.define("kindred", {
         vo = "vo_Kindred_KindredR_cast3D", voChance = 0.8,
         dv = { HealFlat = { 150, 225, 300, 375, 450, 525, 600 }, BuffDuration = 4, AoERadius = 530, Effect1Amount = { 225, 225, 300, 375, 400, 400, 400 }, Effect2Amount = { 4, 4, 4, 4, 0, 0, 0 }, Effect3Amount = { 530, 530, 530, 530, 0, 0, 0 }, Effect4Amount = 400 },
         fire = function(T, ctx) KD.respite(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kindred.R.tip"],
     },
     hooks = {
         keep = { "marks" },   -- saved with the run (main.lua S.packKit)

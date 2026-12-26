@@ -139,7 +139,7 @@ local kit = T.define("annie", {
         calc = {
             StunDuration = function(T, v, c) return T.breakpoints(1.25, 0, { { 6, 0, 0.25 }, { 11, 0, 0.25 } }) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["annie.passive.tip"],
     },
     -- Disintegrate: a fireball at an enemy; a kill refunds the mana and half the cooldown
     Q = {
@@ -160,7 +160,7 @@ local kit = T.define("annie", {
                 st.cd = math.floor(st.cd * 0.5)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["annie.Q.tip"],
     },
     -- Incinerate: a cone of fire
     W = {
@@ -175,7 +175,7 @@ local kit = T.define("annie", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("APRatio") * T.ap() end,
         },
         dmg = { calc = "TotalDamage", type = "magic" },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["annie.W.tip"],
     },
     -- Molten Shield: on herself and Tibbers; a burst of decaying move speed; enemies that hit the shield are burned
     -- (DamageReturn, once each)
@@ -200,7 +200,7 @@ local kit = T.define("annie", {
             T.play("sfx_Annie_AnnieE_OnBuffActivate", 0.7)
             if p.tib then T.petVfx(p.tib, "Annie_E_Tibbers_buf", sec) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["annie.E.tip"],
     },
     -- Summon: Tibbers: a burst where he lands, then the bear (AN.summon / AN.tibTick); recast to send him
     R = {
@@ -235,7 +235,7 @@ local kit = T.define("annie", {
             T.petOrder(tib, t, not t and aim or nil)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["annie.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { stacks = 0, ready = false } ; AN.prime(T) end,

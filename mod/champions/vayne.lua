@@ -80,7 +80,7 @@ local kit = T.define("vayne", {
         name = "Night Hunter",
         dv = { MovementSpeed = 30, Range = 2000 },
         ready = function(T) return (T.state().p.nh or 0) > 0 end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vayne.passive.tip"],
     },
     -- Tumble: rolls 300 toward the cursor (resets the attack); the next attack within 3 s deals ADRatioBonus more.
     -- In Final Hour its cooldown is TumbleCDReduction% shorter and she turns invisible for 1 s.
@@ -108,7 +108,7 @@ local kit = T.define("vayne", {
                 T.play("sfx_Vayne_VayneTumbleFade_OnBuffActivate", 0.7)
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vayne.Q.tip"],
     },
     -- Silver Bolts: passive only (see VY.bolt)
     W = {
@@ -121,7 +121,7 @@ local kit = T.define("vayne", {
         },
         pct = { TotalDamage = true },
         canCast = function() return false end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vayne.W.tip"],
     },
     -- Condemn: a bolt (2200) at an enemy near the cursor (550): TotalDamage, shoved 475 away; a wall stops it for
     -- EmpoweredDamageTT more and a 1.5 s stun. Bosses aren't shoved.
@@ -152,7 +152,7 @@ local kit = T.define("vayne", {
                     end
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vayne.E.tip"],
     },
     -- Final Hour: BonusAttackDamage for BaseDuration; a champion (boss) she damaged in the last 3 s dying adds 4 s,
     -- up to the full duration. Night Hunter gives 90; Tumble's cooldown drops and it turns her invisible.
@@ -182,7 +182,7 @@ local kit = T.define("vayne", {
                     T.play("sfx_Vayne_VayneInquisition_OnBuffDeactivate", 0.7)
                 end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["vayne.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { nh = 0, stealth = 0, marked = {} } end,

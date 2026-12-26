@@ -50,7 +50,7 @@ local kit = T.define("olaf", {
             MaxLifeSteal = function(T, v, c) return T.byLevel(0.08, 0.25) end,
         },
         pct = { MaxAttackSpeed = true, MaxLifeSteal = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["olaf.passive.tip"],
     },
     -- Undertow: the axe flies (1600, 90 wide) to the point, 425 to 1000 away, through every enemy: damage and a slow
     -- for 1 s (thrown 400 or less) to 3 s (800 or more). It stays where it lands; walking over it brings the cooldown
@@ -92,7 +92,7 @@ local kit = T.define("olaf", {
             T.slow(e, T.calc(sp, "SlowAmount", r), secs)
             T.vfx("olaf_waterLog_Slow_BV2", { follow = e, height = 0, track = secs })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["olaf.Q.tip"],
     },
     -- Tough It Out: attack speed for 5 s and a shield of BaseShield + 17.5% of missing health (counted up to 70%
     -- missing) for 2.5 s
@@ -122,7 +122,7 @@ local kit = T.define("olaf", {
             T.vfx("Olaf_W_shield", { model = true, track = ss })
             T.play("sfx_Olaf_OlafW_OnBuffActivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["olaf.W.tip"],
     },
     -- Reckless Swing: TotalDamage true damage to an enemy within 325 for 40% of it in health (given back on a kill);
     -- each attack takes 1 s off its cooldown
@@ -149,7 +149,7 @@ local kit = T.define("olaf", {
             if not e:Exists() or e:IsDead() or e.HitPoints <= 0 then T.heal(ctx.player, cost)
             elseif T.isChampion(e) then Extend(T) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["olaf.E.tip"],
     },
     -- Ragnarok: always Resists armor and magic resist. Active: AD for 3 s, 2.5 s more each time an attack or
     -- Reckless Swing hits a champion (Isaac's bosses and champion monsters), and Haste move speed for 1 s while he
@@ -179,7 +179,7 @@ local kit = T.define("olaf", {
                 T.vfxStop(q.rFx); q.rFx = nil
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["olaf.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { rHaste = 0 } end,

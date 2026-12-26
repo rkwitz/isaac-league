@@ -147,7 +147,7 @@ local kit = T.define("fiora", {
             RDamageTotal = function(T, v, c) return (c("PassiveDamageTotal")) * (4) end,
         },
         pct = { PassiveDamageTotal = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiora.passive.tip"],
     },
     -- Lunge: a dash of 50 to 400 toward the cursor, then a stab at an enemy within 420 of where she lands (a Vital
     -- facing her first, then the Grand Challenge target, then one under 20% health, else the nearest): TotalDamage
@@ -192,7 +192,7 @@ local kit = T.define("fiora", {
                 st.cd = math.floor(st.cd * (1 - sp.dv.CDRefundPercent))
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiora.Q.tip"],
     },
     -- Riposte: 0.75 s in place blocking every hit, then a thrust (3200, 140 wide) out to 900 through enemies until the
     -- first champion: StabDamage magic; that champion is slowed 50% for 2 s. (Its stun needs a blocked immobilize,
@@ -240,7 +240,7 @@ local kit = T.define("fiora", {
                     end } })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiora.W.tip"],
     },
     -- Bladework: her next two attacks within 3 s get ASPercent attack speed and +25 range; it resets her attack. The
     -- first slows 30% for 1 s; the second strikes for AttackTwoPercentTAD of her damage.
@@ -259,7 +259,7 @@ local kit = T.define("fiora", {
             T.resetAttack()
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiora.E.tip"],
     },
     -- Grand Challenge: all four Vitals on an enemy within 500 for 8 s (after 0.5 s); she keeps the speed while near it.
     -- Popping all four, or the enemy dying after at least one, leaves a 600 Victory Zone for 5 s that heals her
@@ -285,7 +285,7 @@ local kit = T.define("fiora", {
             p.r = { e = e, rank = ctx.rank, left = T.frames(ctx.sp.dv.MarkDuration), wait = T.frames(FI.R_DELAY), hit = 0, marks = {} }
             T.vfx("Fiora_R_ALL_Warning", { follow = e, height = T.midHeight(e), track = FI.R_DELAY })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fiora.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { nextIn = 1 } end,

@@ -443,7 +443,7 @@ local kit = T.define("aphelios", {
         },
         pct = { AttackSpeed = true, AttackSpeedMax = true },
         text = function(T) local p = T.state().p; return p.main and tostring(p.ammo[p.main] or 0) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aphelios.passive.tip"],
     },
     -- the main-hand weapon's ability: Moonshot, Onslaught, Binding Eclipse, Duskwave or Sentry (AP.moonshot ...);
     -- 60 mana and 10 Moonlight; each weapon keeps its own cooldown (AP.QCD, by level)
@@ -505,7 +505,7 @@ local kit = T.define("aphelios", {
             AP.equip(T, p.main)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aphelios.W.tip"],
     },
     -- the off-hand weapon's slot: no ability of its own (its rank is the Lethality stat)
     E = {
@@ -541,7 +541,7 @@ local kit = T.define("aphelios", {
             T.vfx("Aphelios_R_cas_" .. AP.p(T).main, { model = true })
             AP.vigil(T, ctx)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["aphelios.R.tip"],
     },
     ranks = { max = 6, free = { Q = true, W = true } },
     hooks = {

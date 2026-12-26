@@ -25,6 +25,7 @@ isaac-league/
     champ_info.py       one champion's numbers out of the extracted bins (stats, spells, calculations, effects, sounds)
     champ_lua.py        writes a first mod/champions/<champ>.lua from those numbers (kinds and extras are then hand-finished)
     add_champion.py     runs every asset step for a champion (extract, model, hud, vfx, sounds, players.xml, select)
+    league_text.py      tooltips: writes mod/league_text.lua (ignored) from your League files and scripts/league_text.json
     smoke_test.py       plays each champion against a mock Isaac API (scripts/smoke/) and checks effect and sound names
     bodies_test.py      checks that enemies made of several parts are attacked as one target
     item_test.py        checks each League item's effect against League's numbers on the same mock
@@ -138,5 +139,6 @@ The toolkit (`main.lua`, the "Champion toolkit" section, inside a `do` block bec
 rest: casting (cooldowns with haste, charges, recasts, cast times), missiles, zones, dashes, channels, buffs, shields,
 empowered autos, crowd control, indicators, the ability bar and tooltips. The DLL reads the files
 (`IsaacLeagueNative.listdir("champions", ".lua")` and `include`) because AB+ has no mod-relative `require`.
-A new champion: `python scripts/add_champion.py <champ>`, then `python scripts/champ_lua.py <champ>`, finish the TODOs
-and run `python scripts/smoke_test.py <champ>`.
+A new champion: `python scripts/add_champion.py <champ>`, then `python scripts/champ_lua.py <champ>`, finish the TODOs,
+run `python scripts/league_text.py take mod/champions/<champ>.lua` (League's words must not be committed) and
+`python scripts/smoke_test.py <champ>`.

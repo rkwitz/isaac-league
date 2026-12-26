@@ -109,7 +109,7 @@ local kit = T.define("twitch", {
             DamagePerSecond = function(T, v, c) return T.breakpoints(1, 0, { { 5, 0, 1 }, { 9, 0, 1 }, { 13, 0, 1 }, { 17, 0, 1 }, { 21, 0, 1 }, { 25, 0, 1 }, { 29, 0, 1 } }) + v("APRatio") * T.ap() end,
             DamagePerSecondMax = function(T, v, c) return (c("DamagePerSecond")) * (v("MaxStacks")) end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twitch.passive.tip"],
     },
     -- Ambush: camouflaged for StealthDuration (enemies lose him), MoveSpeedMod% faster, HiddenSpeed% with an enemy within
     -- 1000. An attack or another ability ends it: AttackSpeedMod attack speed for 6 s. A boss or champion enemy dying
@@ -133,7 +133,7 @@ local kit = T.define("twitch", {
             T.play("sfx_Twitch_TwitchHideInShadows_OnBuffActivate", 0.7)
             T.buff("Q", { ms = sp.dv.MoveSpeedMod / 100, seconds = dur })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twitch.Q.tip"],
     },
     -- Venom Cask: a cask (1400) to a point within 950: a venom stack on everyone within 300, then a cloud for Duration
     -- that slows by TotalSlowAmount% and adds a stack each second
@@ -168,7 +168,7 @@ local kit = T.define("twitch", {
                     ring = T.vfx("Twitch_W_indicator_ally_01", { pos = pos, track = sp.dv.Duration }) }
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twitch.W.tip"],
     },
     -- Contaminate: every poisoned enemy within 1200: BaseDamage plus PhysicalDamagePerStack physical and
     -- MagicDamagePerStack magic for each venom stack
@@ -207,7 +207,7 @@ local kit = T.define("twitch", {
                 end
             end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twitch.E.tip"],
     },
     -- Spray and Pray: for Duration, BonusRange range and BonusAD attack damage; his attacks are bolts through every
     -- enemy on the line, 10% less per enemy after the first (down to 60%)
@@ -227,7 +227,7 @@ local kit = T.define("twitch", {
             T.buff("R", { ad = T.val(sp.dv.BonusAD, ctx.rank), seconds = sp.dv.Duration,
                 onEnd = function(T) T.play("sfx_Twitch_TwitchFullAutomatic_OnBuffDeactivate", 0.7) end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["twitch.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { venom = {}, clouds = {} } end,

@@ -27,11 +27,11 @@ function ND.cougar(T) return ND.p(T).cougar == true end
 local HUMAN = {}
 local COUGAR = {
     Q = { name = "Takedown", spell = "Takedown", cast = 0, kind = "custom",
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["nidalee.Q.tip"] },
     W = { name = "Pounce", spell = "Pounce", cast = 0, kind = "custom",
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["nidalee.W.tip"] },
     E = { name = "Swipe", spell = "Swipe", cast = 0.25, kind = "custom",
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["nidalee.E.tip"] },
 }
 -- Aspect of the Cougar: swaps the three spells (their cooldowns are kept per form), her range and her body (the
 -- cougar is its own model, drawn where she stands)
@@ -328,7 +328,7 @@ local kit = T.define("nidalee", {
     -- Takedown and Pounce are stronger against it (ND.hunt). Isaac has no brush, so that half is left out
     passive = {
         name = "Prowl",
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nidalee.passive.tip"],
     },
     -- Javelin Toss (human) / Takedown (cougar) (ND.javelin / ND.takedown)
     Q = {
@@ -345,7 +345,7 @@ local kit = T.define("nidalee", {
         fire = function(T, ctx)
             if ND.cougar(T) then ND.takedown(T) else ND.javelin(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nidalee.Q.tip_2"],
     },
     -- Bushwhack (human) / Pounce (cougar) (ND.bushwhack / ND.pounce)
     W = {
@@ -361,7 +361,7 @@ local kit = T.define("nidalee", {
         fire = function(T, ctx)
             if ND.cougar(T) then ND.pounce(T, ctx) else ND.bushwhack(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nidalee.W.tip_2"],
     },
     -- Primal Surge (human, on herself) / Swipe (cougar) (ND.surge / ND.swipe)
     E = {
@@ -377,7 +377,7 @@ local kit = T.define("nidalee", {
         fire = function(T, ctx)
             if ND.cougar(T) then ND.swipe(T, ctx) else ND.surge(T, ctx) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nidalee.E.tip_2"],
     },
     -- Aspect of the Cougar: swap forms (ND.swap); the cougar's spells rank with it
     R = {
@@ -392,7 +392,7 @@ local kit = T.define("nidalee", {
             TotalTakedownDamage = function(T, v, c) return v("TakedownBaseDamage") + v("TakedownADRatio") * T.totalAd() + v("TakedownAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) ND.swap(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["nidalee.R.tip"],
     },
     ranks = { maxR = 4, freeR = true },   -- League: she starts with Aspect of the Cougar, which ranks up at 6, 11 and 16
     hooks = {

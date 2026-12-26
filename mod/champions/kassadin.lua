@@ -31,7 +31,7 @@ local kit = T.define("kassadin", {
     passive = {
         name = "Void Stone",
         dv = { DamageReductionPercent = 0.1 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kassadin.passive.tip"],
     },
     -- Null Sphere: an orb (1400/s) at an enemy within 650 for TotalDamage magic; TotalShield against magic damage
     -- (Isaac's lasers, explosions and fire) for ShieldDuration s from the start of the cast
@@ -47,7 +47,7 @@ local kit = T.define("kassadin", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + 0.8 * T.ap() end,
         },
         dmg = { calc = "TotalDamage", type = "magic" },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kassadin.Q.tip"],
     },
     -- Nether Blade. Passive: attacks add OnHitDamage magic. Active: an attack reset; the next attack within 5 s
     -- (+50 range) adds ActiveDamage magic instead and restores MissingManaRatio% of missing mana
@@ -71,7 +71,7 @@ local kit = T.define("kassadin", {
             T.play("sfx_Kassadin_NetherBlade_OnBuffActivate", 0.7)
             T.S.attackCooldown = 0
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kassadin.W.tip"],
     },
     -- Force Pulse: a 78 degree, 600 cone for TotalDamage magic and a SlowAmount% slow for SlowDuration s. Its cooldown
     -- drops ReductionPerSpellCast s whenever he casts (no other champions cast in Isaac)
@@ -87,7 +87,7 @@ local kit = T.define("kassadin", {
         },
         dmg = { calc = "TotalDamage", type = "magic" },
         onHit = function(T, ctx, e) T.slow(e, T.val(ctx.sp.dv.SlowAmount, ctx.rank) / 100, ctx.sp.dv.SlowDuration) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kassadin.E.tip"],
     },
     -- Riftwalk: blinks to a spot within CastRange for BaseDamage magic within 270; each cast within RStackDuration s
     -- adds a stack (MaxStacks): BonusDamage more per stack and the mana cost doubled per stack
@@ -117,7 +117,7 @@ local kit = T.define("kassadin", {
             p.rStacks = math.min(sp.dv.MaxStacks, p.rStacks + 1)
             p.rLeft = T.frames(sp.dv.RStackDuration)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["kassadin.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { rStacks = 0, rLeft = 0, mShield = 0 } end,

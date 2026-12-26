@@ -290,7 +290,7 @@ local kit = T.define("ivern", {
         },
         fire = function(T, ctx) IV.vine(T, ctx) end,
         recast = function(T, rc, player, aim) return IV.jump(T, player) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ivern.Q.tip"],
     },
     -- Brushmaker: IV.brush / IV.brushTick (3 charges; the bonus damage is hooks.onAutoHit)
     W = {
@@ -305,7 +305,7 @@ local kit = T.define("ivern", {
             BrushRecharge = function(T, v, c) return IV.W_RECHARGE end,
         },
         fire = function(T, ctx) IV.brush(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ivern.W.tip"],
     },
     -- Triggerseed: IV.seed / IV.seedTick (himself, or Daisy under the cursor)
     E = {
@@ -319,7 +319,7 @@ local kit = T.define("ivern", {
             TotalDamage = function(T, v, c) return v("BaseDamage") + v("DamageAPRatio") * T.ap() end,
         },
         fire = function(T, ctx) IV.seed(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ivern.E.tip"],
     },
     -- Daisy!: IV.daisy (a pet), her slam IV.daisyHit, the recast IV.order
     R = {
@@ -334,7 +334,7 @@ local kit = T.define("ivern", {
         },
         fire = function(T, ctx) IV.daisy(T, ctx) end,
         recast = function(T, rc, player, aim) return IV.order(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["ivern.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { seeds = {}, brushes = {}, inBrush = 0 } end,

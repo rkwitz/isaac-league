@@ -170,7 +170,7 @@ local kit = T.define("draven", {
             DravenPassiveGoldEarned = function(T, v, c) local K = T.state(); return K and K.p.gold or 0 end,
             DravenPassiveHighestBounty = function(T, v, c) local K = T.state(); return K and K.p.best or 0 end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["draven.passive.tip"],
     },
     -- Spinning Axe: the next attack deals TotalDamage more and ricochets up, landing 1.2 s later in his path (or by
     -- him when standing); standing in the reticle as it lands catches it: another axe, Blood Rush refreshed, a stack
@@ -187,7 +187,7 @@ local kit = T.define("draven", {
             T.vfx("Draven_Q_activation", { model = true })
             DR.addAxe(T)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["draven.Q.tip"],
     },
     -- Blood Rush: Temp_MSMod% move speed decaying over 1.5 s and Temp_AS% attack speed for 3 s
     W = {
@@ -204,7 +204,7 @@ local kit = T.define("draven", {
             T.play("sfx_Draven_DravenFuryBuff_OnBuffActivate", 0.6)
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["draven.W.tip"],
     },
     -- Stand Aside: an axe 1100 out (1400, 130 wide) through everything: TotalDamage, knocked aside off its path, slowed
     E = {
@@ -228,7 +228,7 @@ local kit = T.define("draven", {
             T.knockUp(e, sp.dv.KnockbackDuration)
             T.knockback(e, e.Position - side * 10, DR.E_KNOCK)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["draven.E.tip"],
     },
     -- Whirling Death: two axes (2000, 160 wide) to the room's edge or the first champion, then (or on recast after
     -- 1 s) back to him; each pass RCalculatedDamage, 5% less per enemy before, at least 50%; executes champions left
@@ -263,7 +263,7 @@ local kit = T.define("draven", {
             DR.rReverse(T, r)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["draven.R.tip"],
     },
     hooks = {
         keep = { "stacks", "gold", "best" },   -- saved with the run (main.lua S.packKit)

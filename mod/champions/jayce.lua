@@ -32,18 +32,18 @@ local CANNON = {
               Damage = function(T, v, c) return v("BaseDamage") + v("ADRatio") * T.bonusAd() end,
               EmpoweredDamage = function(T, v, c) return (v("BaseDamage") + v("ADRatio") * T.bonusAd()) * v("EmpowerMultiplier") end,
           },
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["jayce.Q.tip"] },
     W = { name = "Hyper Charge", spell = "JayceHyperCharge", cast = 0, kind = "self", anim = "jayce_ranged_spell2_attack1",
           cd = { 14.6, 13, 11.4, 9.8, 8.2, 6.6, 5 }, cost = 40,
           dv = { DamagePerc = { 0.62, 0.7, 0.78, 0.86, 0.94, 1.02, 1.1 }, NumAttacks = 3, Duration = 3.6, PercentIncreasedAS = 3.6 },
           calc = { ActualDamage = function(T, v, c) return v("DamagePerc") * T.totalAd() end },
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["jayce.W.tip"] },
     E = { name = "Acceleration Gate", spell = "JayceAccelerationGate", cast = 0.25, kind = "circle", anim = "jayce_ranged_spell3",
           range = JA.E_RANGE, radius = 100, cd = 16, cost = 50,
           dv = { MovementSpeed = { 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6 }, Duration = 4, ShockBlastAmp = 0.4, HasteDuration = 3, GateWidth = 750 },
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["jayce.E.tip"] },
     R = { name = "Mercury Hammer", spell = "JayceStanceGtH",
-          tip = "League's tooltip text (taken out of the history)" },
+          tip = LeagueText["jayce.R.tip"] },
 }
 local FIELDS = { "name", "spell", "cast", "kind", "anim", "range", "radius", "width", "cd", "cost", "tip" }
 
@@ -286,7 +286,7 @@ local kit = T.define("jayce", {
     passive = {
         name = "Hextech Capacitor",
         dv = { FlatMovementSpeed = 30, MovementSpeedDuration = 0.75 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jayce.passive.tip"],
     },
     -- To the Skies! (hammer) / Shock Blast (cannon): JA.leap, JA.blast
     Q = {
@@ -299,7 +299,7 @@ local kit = T.define("jayce", {
             Damage = function(T, v, c) return v("BaseDamage") + 1.35 * T.bonusAd() end,
         },
         fire = function(T, ctx) if JA.cannon(T) then JA.blast(T, ctx) else JA.leap(T, ctx) end end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jayce.Q.tip_2"],
     },
     -- Lightning Field (hammer) / Hyper Charge (cannon): JA.field, JA.hyperCharge
     W = {
@@ -312,7 +312,7 @@ local kit = T.define("jayce", {
             Damage = function(T, v, c) return v("BaseDamage") + 1 * T.ap() end,
         },
         fire = function(T, ctx) if JA.cannon(T) then JA.hyperCharge(T, ctx) else JA.field(T, ctx) end end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jayce.W.tip_2"],
     },
     -- Thundering Blow (hammer) / Acceleration Gate (cannon): JA.blow, JA.gate
     E = {
@@ -325,7 +325,7 @@ local kit = T.define("jayce", {
             FlatDamage = function(T, v, c) return 1 * T.bonusAd() end,
         },
         fire = function(T, ctx) if JA.cannon(T) then JA.gate(T, ctx) else JA.blow(T, ctx) end end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jayce.E.tip_2"],
     },
     -- Mercury Cannon / Mercury Hammer: the swap (JA.swap)
     R = {
@@ -341,7 +341,7 @@ local kit = T.define("jayce", {
         },
         pct = { RangedFormShred = true },
         fire = function(T, ctx) JA.swap(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["jayce.R.tip_2"],
     },
     ranks = { max = 6, maxR = 1, freeR = true },   -- League: Transform from level 1 (it grows with his level); Q/W/E go to 6
     hooks = {

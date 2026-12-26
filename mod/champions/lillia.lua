@@ -155,7 +155,7 @@ local kit = T.define("lillia", {
             ChampionHeal = function(T, v, c) return T.byLevel(1, 15) + 0.05 * T.ap() end,
             ChampionHealTT = function(T, v, c) return (T.byLevel(1, 15) + 0.05 * T.ap()) * v("DotTicks") end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lillia.passive.tip"],
     },
     -- Blooming Blows: TotalDamage in 485 around her, BonusTrueDamage more in the outer ring (past 225). Passive:
     -- Prance (LL.prance)
@@ -196,7 +196,7 @@ local kit = T.define("lillia", {
             if outer then T.play("sfx_Lillia_LilliaQ_Outer_hit", 0.9); T.vfx("Lillia_Q_Heal", { model = true }) end
             if inner then T.play("sfx_Lillia_LilliaQ_Inner_hit", 0.8) end
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lillia.Q.tip"],
     },
     -- Watch Out! Eep!: she winds up (0.6-0.75 s by distance) and strikes the point (500): FlatDamage in 250,
     -- SweetSpotBonus times that in the 65 middle
@@ -244,7 +244,7 @@ local kit = T.define("lillia", {
                 if not inner and not outer then T.play("sfx_Lillia_LilliaW_Miss_hit", 0.7) end
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lillia.W.tip"],
     },
     -- Swirlseed: lobbed to the point (700 at 1400); LL.seedLands
     E = {
@@ -268,7 +268,7 @@ local kit = T.define("lillia", {
             ctx.hits = {}
             p.seeds[#p.seeds + 1] = { at = to, ctx = ctx, left = math.max(1, T.frames(secs)) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lillia.E.tip"],
     },
     -- Lilting Lullaby: everything with Dream Dust (League: champions) goes Drowsy, then to sleep (LL.sleep)
     R = {
@@ -299,7 +299,7 @@ local kit = T.define("lillia", {
             end
             T.play("sfx_Lillia_LilliaR_Drowsey_buffactivate", 0.8)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lillia.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { dust = {}, drowsy = {}, sleep = {}, seeds = {}, prance = 0, pranceLeft = 0 } end,

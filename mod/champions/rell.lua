@@ -310,7 +310,7 @@ local kit = T.define("rell", {
             StealFloor = function(T, v, c) return T.byLevel(1.5, 3) end,
             OnHitDamage = function(T, v, c) return 0.05 * T.armor() + 0.05 * T.mr() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rell.passive.tip"],
     },
     Q = {
         name = "Shattering Strike", spell = "RellQ",
@@ -342,7 +342,7 @@ local kit = T.define("rell", {
             end
             T.dash(ctx, player.Position + ctx.dir * T.lu(RE.Q_LUNGE), 1000, {})
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rell.Q.tip"],
     },
     -- Ferromancy: Crash Down (mounted) / Mount Up (dismounted): RE.crash, RE.land, RE.mountUp, RE.flip
     W = {
@@ -365,7 +365,7 @@ local kit = T.define("rell", {
             end
             T.recache()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rell.W.tip"],
     },
     -- Full Tilt: RE.eTick, RE.explode
     E = {
@@ -389,7 +389,7 @@ local kit = T.define("rell", {
             T.vfx("Rell_E_Ring_Solo", { model = true, track = sp.dv.Duration })
             T.play("sfx_Rell_RellE_buffactivate", 0.7)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rell.E.tip"],
     },
     -- Magnet Storm: RE.rTick
     R = {
@@ -421,7 +421,7 @@ local kit = T.define("rell", {
                     fx = T.vfx("Rell_R_AOE", { follow = player, track = sp.dv.Duration }),
                     buf = T.vfx("Rell_R_Buf", { model = true }) }
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rell.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { mounted = true, mold = {}, amp = { a = 0, m = 0 } } end,

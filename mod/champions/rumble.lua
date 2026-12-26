@@ -144,7 +144,7 @@ local kit = T.define("rumble", {
             MonsterCapScaling = function(T, v, c) return T.byLevel(90, 175) end,
         },
         pct = { OverheatAS = true },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rumble.passive.tip"],
     },
     Q = {
         name = "Flamespitter", spell = "RumbleFlameThrower",
@@ -171,7 +171,7 @@ local kit = T.define("rumble", {
                 fx = T.vfx(dz and "Rumble_Q_cas_02" or "Rumble_Q_cas_01", { pos = ctx.player.Position, dir = ctx.dir, height = 40, track = sp.dv.FlamespitterDuration }) }
             RU.heat(T, sp.dv.InitialHeatCost)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rumble.Q.tip"],
     },
     W = {
         name = "Scrap Shield", spell = "RumbleShield",
@@ -199,7 +199,7 @@ local kit = T.define("rumble", {
             T.buff("ScrapShield", { ms = T.val(sp.dv.MoveSpeed, r) * mult, seconds = sp.dv.MoveSpeedDuration })
             RU.heat(T, sp.dv.HeatCost)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rumble.W.tip"],
     },
     -- Electro Harpoon: 950 at 2000, the first enemy; an enemy still slowed by it takes the empowered Slow. Its
     -- Magic Resist shred does nothing (Isaac's enemies have none)
@@ -240,7 +240,7 @@ local kit = T.define("rumble", {
                 end })
             RU.heat(T, sp.dv.FirstCastHeatCost)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rumble.E.tip"],
     },
     -- The Equalizer: NumMissiles rockets to a RU.R_LEN line from the cursor point, away from Rumble (League's
     -- click-and-drag reads as the cast direction); the trail burns RU.rTick
@@ -274,7 +274,7 @@ local kit = T.define("rumble", {
             end
             p.r[#p.r + 1] = r
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["rumble.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { heat = 0, over = 0, cool = 0, eSlowed = {}, r = {} } end,

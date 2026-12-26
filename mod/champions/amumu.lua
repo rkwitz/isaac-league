@@ -51,7 +51,7 @@ local kit = T.define("amumu", {
     passive = {
         name = "Cursed Touch",
         dv = { DebuffDuration = 3, DamageAmp = 0.1 },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["amumu.passive.tip"],
     },
     -- Bandage Toss: a bandage (1100 at 2000, 80 wide); the first enemy hit takes damage and is stunned (a freeze),
     -- and he pulls himself to it at 1800. Two charges.
@@ -81,7 +81,7 @@ local kit = T.define("amumu", {
                     onEnd = function() T.vfxStop(beam); T.vfxStop(fly) end })
             end })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["amumu.Q.tip"],
     },
     -- Despair: toggle, 8 mana a second: every second BaseDamage + TotalHealthDamage% max health magic damage within
     -- 300, refreshing Curse
@@ -108,7 +108,7 @@ local kit = T.define("amumu", {
             K.s.W.cd = T.frames(D.W.dv.ToggleCooldown)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["amumu.W.tip"],
     },
     -- Tantrum: passive, physical hits on him are DamageReduction smaller (at most halved) and take 0.75 s off its
     -- cooldown; active, magic damage within 350
@@ -124,7 +124,7 @@ local kit = T.define("amumu", {
         },
         dmg = { calc = "TantrumDamage", type = "magic" },
         snd = { cast = "sfx_Amumu_Tantrum_OnCast", mis = false, hit = "sfx_Amumu_Tantrum_hit" },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["amumu.E.tip"],
     },
     -- Curse of the Sad Mummy: everything within 550 is stunned (a freeze) 1.5 s, damaged and cursed
     R = {
@@ -143,7 +143,7 @@ local kit = T.define("amumu", {
             T.stun(e, T.calc(ctx.sp, "RDuration", ctx.rank))
             Curse(T, e)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["amumu.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { curse = {} } end,

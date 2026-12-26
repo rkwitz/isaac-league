@@ -267,7 +267,7 @@ local kit = T.define("fizz", {
             DamageReductionCalc = function(T, v, c) return v("DamageReduction") + v("APRatio") * T.ap() end,
             MonsterDamageReductionCalc = function(T, v, c) return v("MonsterDamageReduction") + v("APRatio") * T.ap() end,
         },
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fizz.passive.tip"],
     },
     -- Urchin Strike: dash through an enemy, hitting it with his attack plus magic damage (FZ.urchin)
     Q = {
@@ -283,7 +283,7 @@ local kit = T.define("fizz", {
             TotalDamage = function(T, v, c) return 1 * T.totalAd() end,
         },
         fire = function(T, ctx) FZ.urchin(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fizz.Q.tip"],
     },
     -- Seastone Trident: attacks bleed; the active empowers the next attack (FZ.onAutoHit / FZ.tridentHit)
     W = {
@@ -306,7 +306,7 @@ local kit = T.define("fizz", {
             T.vfx("Fizz_W_buff_self", { model = true, track = 4 })
             T.resetAttack()
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fizz.W.tip"],
     },
     -- Playful / Trickster: untargetable on the trident, then a slowing splash, or recast for a quick small one
     E = {
@@ -323,7 +323,7 @@ local kit = T.define("fizz", {
         pct = { SlowAmount = true },
         fire = function(T, ctx) FZ.playful(T, ctx) end,
         recast = function(T, rc, player, aim) return FZ.trickster(T, player, aim) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fizz.E.tip"],
     },
     -- Chum the Waters: a fish that hooks the first enemy or lands; a shark sized by its flight erupts 2 s later
     R = {
@@ -339,7 +339,7 @@ local kit = T.define("fizz", {
             BigSharkDamage = function(T, v, c) return (c("SmallSharkDamage")) * (v("LargeDamageMulti")) end,
         },
         fire = function(T, ctx) FZ.chum(T, ctx) end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["fizz.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { bleeds = {}, fish = {} } end,

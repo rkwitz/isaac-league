@@ -186,7 +186,7 @@ local kit = T.define("lissandra", {
             TotalDamage = function(T, v, c) return T.breakpoints(120, 20, { { 13, 30, 0 } }) + 0.5 * T.ap() end,
         },
         text = function(T) local n = #T.state().p.thralls; return n > 0 and tostring(n) or "" end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lissandra.passive.tip"],
     },
     -- Ice Shard: a spear (2200) out to 700 that breaks on the first enemy; the shards fly on to 950 through everyone
     -- behind. TotalDamage magic and a SlowPercentage slow for SlowDuration to each enemy hit.
@@ -216,7 +216,7 @@ local kit = T.define("lissandra", {
             T.slow(e, -T.val(sp.dv.SlowPercentage, ctx.rank), sp.dv.SlowDuration, { 0.6, 0.75, 0.95 })
             T.vfx("Lissandra_Q_slow", { follow = e, height = T.midHeight(e), track = sp.dv.SlowDuration })
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lissandra.Q.tip"],
     },
     -- Ring of Frost: instant (League has no cast time on it), TotalDamage magic and a SnareDuration root around her
     W = {
@@ -244,7 +244,7 @@ local kit = T.define("lissandra", {
             T.vfx(champ and "Lissandra_W_root_champion" or "Lissandra_W_root_minion", { follow = e, track = dur })
             T.play(champ and "sfx_Lissandra_LissandraWFrozen_root_champ" or "sfx_Lissandra_LissandraWFrozen_root_minion", 0.5)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lissandra.W.tip"],
     },
     -- Glacial Path: a claw (1200 slowing to 640) out to 1025 through everyone, TotalDamage magic. From 0.5 s in, until
     -- just after it sinks, press E again to blink to it.
@@ -284,7 +284,7 @@ local kit = T.define("lissandra", {
             LI.blink(T, player)
             return true
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lissandra.E.tip"],
     },
     -- Frozen Tomb: aim at an enemy within 550 to stun it for EnemyCastDuration, or at herself for SelfCastDuration of
     -- stasis healing HealAmount, up to double at 100% missing Health. Either way dark ice spreads from the target
@@ -350,7 +350,7 @@ local kit = T.define("lissandra", {
                 onEnd = function(T, ch, reason) local q = T.state().p; T.vfxStop(q.rFx); q.rFx, q.rHeal = nil, nil end })
             LI.field(T, ctx, player.Position)
         end,
-        tip = "League's tooltip text (taken out of the history)",
+        tip = LeagueText["lissandra.R.tip"],
     },
     hooks = {
         reset = function(T, K) K.p = { thralls = {}, fields = {} } end,
